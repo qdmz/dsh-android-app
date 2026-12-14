@@ -85,8 +85,12 @@ DSH_PAIR_TEXT='dshpair://v1?data=...' ./gradlew :core:test --tests '*LiveHostTes
 ./gradlew :app:assembleRelease
 ```
 
-CI（`.github/workflows/android.yml`）：每次推送跑单元测试并构建 release APK；签名密钥来自仓库 Secrets
-`DSH_KEYSTORE_BASE64` / `DSH_KEYSTORE_PASSWORD` / `DSH_KEY_ALIAS` / `DSH_KEY_PASSWORD`；推送 `v*` 标签时自动创建 GitHub Release 并附上 APK。
+CI（`.github/workflows/android.yml`）：每次推送跑单元测试并构建 release APK（上传为 Artifact）。
+签名密钥取自仓库 Secrets `DSH_KEYSTORE_BASE64`（keystore 的 base64）/ `DSH_KEYSTORE_PASSWORD` / `DSH_KEY_ALIAS` / `DSH_KEY_PASSWORD`；
+配置了这 4 个 Secrets 后，推送 `v*` 标签会自动用发布密钥签名并创建 GitHub Release。未配置时 CI 用临时 debug 密钥签名，只产出 Artifact。
+
+正式发布的 APK 签名证书（SHA-256）：`DF:C4:62:C0:0F:3A:1C:0A:98:DD:C3:29:D9:81:2A:41:BF:F3:4E:16:38:59:CC:8E:CE:BB:6D:7A:BD:73:A0:13`
+（CN=DSH Mobile, O=qdmz, C=CN）。Release 页的 APK 用它签名；Actions Artifact 在未配置 Secrets 时是 debug 签名，两者不能互相覆盖安装。
 
 项目结构：
 
