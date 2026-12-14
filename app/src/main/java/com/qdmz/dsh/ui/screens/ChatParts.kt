@@ -1,0 +1,369 @@
+package com.qdmz.dsh.ui.screens
+
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.qdmz.dsh.core.*
+import com.qdmz.dsh.ui.Nav
+import com.qdmz.dsh.ui.Route
+import com.qdmz.dsh.ui.components.*
+import com.qdmz.dsh.ui.theme.DshColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
+
+/** 一条消息。普通消息按 role 画气泡；特殊行按 kind 画系统行。 */
+@Composable
+fun MessageItem(m: JsonObject, api: DshApi, sessionId: String, onStep: (JsonObject) -> Unit, onRetry: (JsonObject) -> Unit) {
+    val kind = m.str("kind")
+    val role = m.str("role")
+    when {
+        kind == "turn-error" -> SystemCard(Icons.Default.ErrorOutline, "本轮出错", m.str("message").ifBlank { m.str("text") }, error = true)
+        kind == "command" -> SystemLine("命令 /${m.str("name")}" + (m.str("status").takeIf { it.isNotEmpty() }?.let { " · $it" } ?: ""))
+        kind == "compaction" -> SystemLine("上下文已压缩" + m.str("text").takeIf { it.isNotEmpty() }?.let { "：${it.take(80)}" }.orEmpty())
+        kind == "retry" -> SystemLine("模型请求重试中…" + m.str("message").take(80))
+        kind == "wake" -> SystemLine("定时任务唤醒" + m.str("text").take(60).let { if (it.isEmpty()) "" else "：$it" })
+        kind == "question-reply" -> QuestionReplyView(m)
+        role == "user" -> UserBubble(m, api, sessionId, onRetry)
+        role == "assistant" -> AssistantBlock(m, api, sessionId, onStep)
+        kind.isNotEmpty() -> SystemLine("[$kind] " + m.str("text").ifBlank { m.str("message") }.take(160))
+        else -> if (m.str("text").isNotBlank()) AssistantBlock(m, api, sessionId, onStep)
+    }
+}
+
+@Composable
+private fun SystemLine(text: String) {
+    Text(text, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.outline)
+}
+
+@Composable
+private fun SystemCard(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, text: String, error: Boolean = false) {
+    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = if (error) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant)) {
+        Row(Modifier.padding(12.dp)) {
+            Icon(icon, null, tint = if (error) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(8.dp))
+            Column {
+                Text(title, fontWeight = FontWeight.SemiBold)
+                if (text.isNotBlank()) SelectionContainer { Text(text, style = MaterialTheme.typography.bodySmall) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UserBubble(m: JsonObject, api: DshApi, sessionId: String, onRetry: (JsonObject) -> Unit) {
+    val local = m.str("localState")
+    Column(Modifier.fillMaxWidth().padding(start = 48.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), horizontalAlignment = Alignment.End) {
+        val imgs = m.objs("images") + m.objs("localBlocks").filter { it.str("type") == "image" }
+        imgs.forEach { MessageImage(it, api, sessionId) }
+        if (m.str("text").isNotBlank()) Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(16.dp, 4.dp, 16.dp, 16.dp)) {
+            SelectionContainer { Text(m.str("text"), Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.onPrimaryContainer) }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            when {
+                local == "sending" -> Text("发送中…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+                local.startsWith("failed") -> TextButton(onClick = { onRetry(m) }) {
+                    Icon(Icons.Default.Refresh, null, Modifier.size(14.dp), tint = DshColors.del)
+                    Text("发送失败，点按重试（${local.removePrefix("failed:").take(40)}）", color = DshColors.del, style = MaterialTheme.typography.labelSmall)
+                }
+                else -> Text(formatTime(m.long("time")), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AssistantBlock(m: JsonObject, api: DshApi, sessionId: String, onStep: (JsonObject) -> Unit) {
+    val clip = LocalClipboardManager.current
+    val ctx = LocalContext.current
+    Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 24.dp, top = 6.dp, bottom = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("DSH", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.width(6.dp))
+            AiLabel()
+            Spacer(Modifier.width(6.dp))
+            Text(formatTime(m.long("time")), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+            Spacer(Modifier.weight(1f))
+            if (m.str("text").isNotBlank()) IconButton(onClick = { clip.setText(AnnotatedString(m.str("text"))); toast(ctx, "已复制") }, Modifier.size(28.dp)) {
+                Icon(Icons.Default.ContentCopy, "复制", Modifier.size(14.dp))
+            }
+        }
+        m.o("turnProcess")?.let { tp -> if (tp.objs("steps").isNotEmpty()) StepsView(tp.objs("steps"), tp.int("count"), onStep) }
+        m.objs("blocks").filter { it.str("type") == "tool-call" }.forEach { b -> ToolCallChip(b) }
+        m.objs("images").forEach { MessageImage(it, api, sessionId) }
+        if (m.str("text").isNotBlank()) MarkdownText(m.str("text"), Modifier.padding(top = 4.dp))
+        val files = m.objs("presentedFiles")
+        if (files.isNotEmpty()) {
+            Spacer(Modifier.height(4.dp))
+            files.forEach { f ->
+                AssistChip(onClick = { Nav.push(Route.FilePreview(f.str("path"), sessionId)) },
+                    label = { Text(f.str("name").ifBlank { f.str("path").substringAfterLast('/') } + (f.longOrNull("size")?.let { " · " + formatBytes(it) } ?: ""), maxLines = 1) },
+                    leadingIcon = { Icon(Icons.Default.Description, null, Modifier.size(16.dp)) })
+            }
+        }
+        m.objs("unavailableImages").takeIf { it.isNotEmpty() }?.let { Text("${it.size} 张图片暂时取不回", style = MaterialTheme.typography.labelSmall) }
+    }
+}
+
+@Composable
+private fun ToolCallChip(b: JsonObject) {
+    val phase = b.o("phase")
+    val label = buildString {
+        append(b.str("name").ifBlank { "工具" })
+        if (phase != null) append(" · ${phase.int("index")}/${phase.int("total")} ${phase.str("label")}")
+        when (b.str("state")) { "running" -> append(" · 运行中"); "error" -> append(" · 出错"); "stopped" -> append(" · 已停止") }
+    }
+    Text("⚙ $label", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 2.dp))
+}
+
+/** 过程清单（工具调用 / 思考），点开取详情。 */
+@Composable
+fun StepsView(steps: List<JsonObject>, count: Int, onStep: (JsonObject) -> Unit, live: Boolean = false) {
+    var open by remember { mutableStateOf(live) }
+    Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Column(Modifier.padding(8.dp)) {
+            Row(Modifier.fillMaxWidth().clickable { open = !open }, verticalAlignment = Alignment.CenterVertically) {
+                if (live) CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp) else Icon(Icons.Default.Build, null, Modifier.size(14.dp))
+                Spacer(Modifier.width(6.dp))
+                val running = steps.lastOrNull()?.str("summary")?.takeIf { live } ?: ""
+                Text(if (live) "进行中 · ${steps.size} 步 ${running.take(30)}" else "过程 · ${maxOf(count, steps.size)} 步", style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, Modifier.size(16.dp))
+            }
+            if (open) steps.forEach { s ->
+                val state = s.str("state")
+                Row(Modifier.fillMaxWidth().clickable { onStep(s) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val icon = when { s.str("kind") == "think" -> Icons.Default.Psychology; state == "error" -> Icons.Default.Error; state == "running" -> Icons.Default.HourglassTop; else -> Icons.Default.CheckCircleOutline }
+                    Icon(icon, null, Modifier.size(14.dp), tint = if (state == "error") DshColors.del else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.width(6.dp))
+                    Text((if (s.str("kind") == "think") "思考" else s.str("name").ifBlank { "工具" }) + "  " + s.str("summary"),
+                        style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StepDetailSheet(api: DshApi, sessionId: String, step: JsonObject, onDismiss: () -> Unit) {
+    val loader = rememberLoader(step) { api.step(sessionId, step).o("step") ?: throw ApiError(0, "bad-response", "过程详情缺少 step") }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().heightIn(min = 200.dp, max = 640.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            Text(if (step.str("kind") == "think") "思考过程" else step.str("name").ifBlank { "工具调用" }, style = MaterialTheme.typography.titleMedium)
+            Text(step.str("summary"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+            val st = loader.state
+            when {
+                st.loading && st.data == null -> CircularProgressIndicator()
+                st.error != null && st.data == null -> Text(st.error, color = MaterialTheme.colorScheme.error)
+                st.data != null -> {
+                    val d = st.data
+                    Row { AiLabel(); Spacer(Modifier.width(6.dp)); Text("状态：${d.str("state").ifBlank { step.str("state") }}" + if (d.bool("live")) "（进行中）" else "", style = MaterialTheme.typography.labelSmall) }
+                    if (d.str("text").isNotBlank()) { Spacer(Modifier.height(8.dp)); MarkdownText(d.str("text")) }
+                    if (d.str("argsRaw").isNotBlank()) { SectionLabel("参数"); CodeBlock(prettyJson(d.str("argsRaw")), "json", maxLines = 200) }
+                    d.objs("diffs").forEach { f ->
+                        SectionLabel("改动：" + f.str("path"))
+                        TextDiff(f.strOrNull("oldText"), f.strOrNull("newText"))
+                    }
+                    if (d.str("output").isNotBlank()) { SectionLabel("输出"); CodeBlock(d.str("output"), "", maxLines = 400) }
+                    if (d.bool("truncated")) Text("（内容过长，已截断）", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            Spacer(Modifier.height(32.dp))
+        }
+    }
+}
+
+@Composable
+private fun SectionLabel(t: String) {
+    Text(t, Modifier.padding(top = 12.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+}
+
+fun prettyJson(s: String): String = try {
+    kotlinx.serialization.json.Json { prettyPrint = true }.encodeToString(kotlinx.serialization.json.JsonElement.serializer(), DshJson.parseToJsonElement(s))
+} catch (_: Exception) { s }
+
+/** 消息图片：内联 base64 直接解；引用模式按 attachmentId 去 /session/attachment 取。 */
+@Composable
+fun MessageImage(img: JsonObject, api: DshApi, sessionId: String) {
+    var bytes by remember(img) { mutableStateOf<ByteArray?>(null) }
+    var failed by remember(img) { mutableStateOf(false) }
+    var full by remember { mutableStateOf(false) }
+    LaunchedEffect(img) {
+        try {
+            val data = img.str("data").ifEmpty {
+                val aid = img.str("attachmentId")
+                if (aid.isNotEmpty()) api.attachment(sessionId, aid).str("data") else ""
+            }
+            bytes = if (data.isNotEmpty()) withContext(Dispatchers.Default) { java.util.Base64.getMimeDecoder().decode(data) } else null
+            if (bytes == null) failed = true
+        } catch (_: Exception) { failed = true }
+    }
+    val data = bytes
+    when {
+        data != null -> {
+            // Coil 解码（支持 ByteArray 模型，自动下采样）
+            coil.compose.AsyncImage(model = data, contentDescription = img.str("name"),
+                modifier = Modifier.padding(vertical = 4.dp).sizeIn(maxWidth = 240.dp, maxHeight = 240.dp).clickable { full = true }, contentScale = ContentScale.Fit)
+            if (full) androidx.compose.ui.window.Dialog(onDismissRequest = { full = false }) {
+                coil.compose.AsyncImage(model = data, contentDescription = null, modifier = Modifier.fillMaxWidth().clickable { full = false }, contentScale = ContentScale.Fit)
+            }
+        }
+        failed -> Text("🖼 图片不可读（${img.str("name")}）", style = MaterialTheme.typography.labelSmall)
+        else -> Box(Modifier.size(120.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(20.dp)) }
+    }
+}
+
+@Composable
+private fun QuestionReplyView(m: JsonObject) {
+    val qr = m.o("questionReply") ?: return
+    val answers = qr.objs("answers").associateBy { it.str("id") }
+    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+        Column(Modifier.padding(12.dp)) {
+            Text("问答记录", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            qr.objs("questions").forEach { q ->
+                Text(q.str("question"), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                val a = answers[q.str("id")]
+                val txt = (a.strs("selected") + listOfNotNull(a.strOrNull("custom"))).joinToString("、")
+                Text("→ " + txt.ifBlank { "（未答）" }, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+/** 审批卡：允许一次 / 拒绝（可附理由）。 */
+@Composable
+fun ApprovalCardView(card: ApprovalCard, onAnswer: (allow: Boolean, reason: String?) -> Unit) {
+    var rejecting by remember { mutableStateOf(false) }
+    Card(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+        Column(Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Shield, null, tint = DshColors.warn); Spacer(Modifier.width(6.dp))
+                Text("需要审批：" + card.toolName.ifBlank { "工具调用" }, fontWeight = FontWeight.SemiBold)
+            }
+            if (card.reason.isNotBlank()) Text(card.reason, style = MaterialTheme.typography.bodySmall)
+            if (card.fact.isNotBlank()) Text(card.fact, style = MaterialTheme.typography.bodySmall, color = if (card.factHighlight) DshColors.del else MaterialTheme.colorScheme.onSecondaryContainer)
+            if (card.command.isNotBlank()) { Spacer(Modifier.height(4.dp)); CodeBlock(card.command, "sh", maxLines = 12) }
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
+                OutlinedButton(onClick = { rejecting = true }) { Text("拒绝") }
+                Spacer(Modifier.width(8.dp))
+                Button(onClick = { onAnswer(true, null) }) { Text("允许一次") }
+            }
+        }
+    }
+    if (rejecting) InputDialog("拒绝理由（可选）", label = "告诉 AI 为什么拒绝", onDismiss = { rejecting = false }) { onAnswer(false, it) }
+}
+
+/** 提问卡 / 计划评审卡：每题恰好一条 { id, selected[], custom? }。 */
+@Composable
+fun QuestionCardView(card: QuestionCard, onSubmit: (List<JsonObject>) -> Unit) {
+    val selected = remember(card.rpcId) { mutableStateMapOf<String, Set<String>>() }
+    val custom = remember(card.rpcId) { mutableStateMapOf<String, String>() }
+    var showPlan by remember { mutableStateOf<String?>(null) }
+    Card(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
+        Column(Modifier.padding(12.dp).heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+            card.questions.forEach { q ->
+                val plan = q.intentKind == "plan-review"
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(if (plan) Icons.Default.Assignment else Icons.Default.HelpOutline, null); Spacer(Modifier.width(6.dp))
+                    Text(q.header.ifBlank { if (plan) "计划评审" else "AI 提问" }, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.width(6.dp)); AiLabel()
+                }
+                Text(q.question, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 4.dp))
+                if (q.detail.isNotBlank()) {
+                    if (plan) TextButton(onClick = { showPlan = q.detail }) { Text("查看计划全文") }
+                    else MarkdownText(q.detail.take(2000))
+                }
+                q.options.forEach { o ->
+                    val cur = selected[q.id] ?: emptySet()
+                    val on = o.label in cur
+                    Row(Modifier.fillMaxWidth().clickable {
+                        selected[q.id] = if (q.multiSelect) (if (on) cur - o.label else cur + o.label) else setOf(o.label)
+                    }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (q.multiSelect) Checkbox(on, null) else RadioButton(on, null)
+                        Column { Text(o.label); if (o.description.isNotBlank()) Text(o.description, style = MaterialTheme.typography.labelSmall) }
+                    }
+                }
+                OutlinedTextField(custom[q.id] ?: "", { custom[q.id] = it }, Modifier.fillMaxWidth(), placeholder = { Text("自定义回答（可选）") }, maxLines = 4)
+                if (plan && q.intentApprove.isNotBlank()) {
+                    Button(onClick = { onSubmit(listOf(jsonOf("id" to q.id, "selected" to listOf(q.intentApprove)))) }, Modifier.padding(top = 4.dp)) { Text("同意计划") }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            Button(onClick = {
+                onSubmit(card.questions.map { q ->
+                    jsonOf("id" to q.id, "selected" to (selected[q.id] ?: emptySet()).toList(), "custom" to custom[q.id]?.takeIf { it.isNotBlank() })
+                })
+            }, Modifier.align(Alignment.End)) { Text("提交回答") }
+        }
+    }
+    showPlan?.let { p ->
+        AlertDialog(onDismissRequest = { showPlan = null }, confirmButton = { TextButton(onClick = { showPlan = null }) { Text("关闭") } },
+            title = { Row { Text("计划全文"); Spacer(Modifier.width(6.dp)); AiLabel() } },
+            text = { Column(Modifier.verticalScroll(rememberScrollState())) { MarkdownText(p) } })
+    }
+}
+
+/** 模型选择：分组 → 模型 → 推理强度。 */
+@Composable
+fun ModelPickerDialog(info: JsonObject, onDismiss: () -> Unit, onPick: (provider: String, model: String, effort: String?) -> Unit) {
+    val cur = info.o("current")
+    var pickedModel by remember { mutableStateOf<Pair<JsonObject, JsonObject>?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (pickedModel == null) "切换模型" else "推理强度") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                val pm = pickedModel
+                if (pm == null) {
+                    if (info.boolOrNull("routable") == false) Text("宿主报告当前没有可路由的模型渠道", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    info.objs("groups").forEach { g ->
+                        Text(g.str("name").ifBlank { g.str("id") }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
+                        g.objs("models").forEach { mm ->
+                            val isCur = cur.str("provider") == g.str("id") && cur.str("model") == mm.str("id")
+                            Row(Modifier.fillMaxWidth().clickable {
+                                val efforts = mm.o("reasoning").objs("efforts")
+                                if (efforts.isEmpty()) { onDismiss(); onPick(g.str("id"), mm.str("id"), null) } else pickedModel = g to mm
+                            }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(isCur, null)
+                                Column { Text(mm.str("name").ifBlank { mm.str("id") }); if (mm.str("description").isNotBlank()) Text(mm.str("description"), style = MaterialTheme.typography.labelSmall) }
+                            }
+                        }
+                    }
+                } else {
+                    val (g, mm) = pm
+                    val r = mm.o("reasoning")
+                    r.objs("efforts").forEach { e ->
+                        Row(Modifier.fillMaxWidth().clickable { onDismiss(); onPick(g.str("id"), mm.str("id"), e.str("id")) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(cur.str("reasoningEffort") == e.str("id") || (cur.str("reasoningEffort").isEmpty() && r.str("defaultEffort") == e.str("id")), null)
+                            Text(e.str("name").ifBlank { e.str("id") })
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}

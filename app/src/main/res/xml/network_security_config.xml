@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 局域网直连常是 http://192.168.x.x：链路本身已有 v2 端到端加密（AES-256-GCM + HMAC 签名），故放行明文传输层 -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors><certificates src="system" /></trust-anchors>
+    </base-config>
+</network-security-config>

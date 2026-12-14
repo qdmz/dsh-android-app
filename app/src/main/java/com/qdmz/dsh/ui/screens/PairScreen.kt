@@ -1,0 +1,107 @@
+package com.qdmz.dsh.ui.screens
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
+import com.qdmz.dsh.core.userText
+import com.qdmz.dsh.data.AppState
+import com.qdmz.dsh.notify.HostWatcher
+import com.qdmz.dsh.ui.Nav
+import com.qdmz.dsh.ui.Route
+import com.qdmz.dsh.ui.components.toast
+import kotlinx.coroutines.launch
+
+@Composable
+fun PairScreen(initialText: String?) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val clip = LocalClipboardManager.current
+    var text by remember(initialText) { mutableStateOf(initialText ?: "") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val hosts by AppState.hosts.collectAsState()
+
+    fun doPair(raw: String) {
+        if (raw.isBlank() || busy) return
+        busy = true; error = null
+        scope.launch {
+            try {
+                val s = AppState.pair(raw)
+                AppState.pendingPairText.value = null
+                HostWatcher.resetForHost()
+                toast(ctx, "已配对：${s.hostName.ifBlank { s.instanceId }}")
+                Nav.root(Route.Sessions)
+            } catch (e: Exception) {
+                error = e.userText()
+            } finally { busy = false }
+        }
+    }
+
+    LaunchedEffect(initialText) { if (!initialText.isNullOrBlank()) doPair(initialText) }
+
+    val scan = rememberLauncherForActivityResult(ScanContract()) { r ->
+        val c = r.contents
+        if (c != null) { text = c; doPair(c) }
+    }
+
+    Column(
+        Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.height(24.dp))
+        Text("DSH 移动端", style = MaterialTheme.typography.headlineMedium)
+        Spacer(Modifier.height(6.dp))
+        Text("与电脑上的 DeepSeek Harness 配对：在电脑 DSH 的「移动端」插件面板打开配对二维码，然后扫码；或复制面板 / 终端（dsh-mobile-plugin-pair）里的 dshpair:// 邀请文本粘贴到下面。",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(24.dp))
+        Button(
+            onClick = {
+                scan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("对准电脑上的 DSH 配对二维码")
+                    .setBeepEnabled(false).setOrientationLocked(false))
+            },
+            enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp),
+        ) { Icon(Icons.Default.QrCodeScanner, null); Spacer(Modifier.width(8.dp)); Text("扫码配对") }
+        Spacer(Modifier.height(20.dp))
+        OutlinedTextField(
+            value = text, onValueChange = { text = it }, label = { Text("或粘贴配对邀请文本（dshpair://…）") },
+            minLines = 3, maxLines = 6, modifier = Modifier.fillMaxWidth(),
+            trailingIcon = { IconButton(onClick = { clip.getText()?.text?.let { text = it } }) { Icon(Icons.Default.ContentPaste, "粘贴") } },
+        )
+        Spacer(Modifier.height(12.dp))
+        FilledTonalButton(onClick = { doPair(text) }, enabled = !busy && text.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+            if (busy) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)); Text("正在配对…") }
+            else Text("用邀请文本配对")
+        }
+        error?.let {
+            Spacer(Modifier.height(12.dp))
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                Text(it, Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onErrorContainer)
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+        Text("连接方式：二维码里的局域网 / 直连地址优先（同一 Wi-Fi 最快），中转兜底；配对与之后的每条请求都走协议 v2 端到端加密（AES-256-GCM + HMAC 签名），中转看不到内容。",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(12.dp))
+        TextButton(onClick = { Nav.push(Route.SelfTest) }) { Icon(Icons.Default.VerifiedUser, null); Spacer(Modifier.width(4.dp)); Text("运行加密协议自检") }
+        if (hosts.isNotEmpty()) {
+            TextButton(onClick = { AppState.pendingPairText.value = null; if (Nav.top == Route.Pair) Nav.pop() else Nav.root(Route.Sessions) }) {
+                Text("返回（已配对 ${hosts.size} 台电脑）")
+            }
+        }
+    }
+}

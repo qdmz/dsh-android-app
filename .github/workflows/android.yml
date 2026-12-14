@@ -1,0 +1,103 @@
+name: Android CI
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: '发布的 Release 标签（如 v1.0.0；留空只构建不发布）'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      DSH_VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Version name
+        id: ver
+        run: |
+          REF="${{ github.event.inputs.release_tag }}"
+          if [ -z "$REF" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then REF="${GITHUB_REF#refs/tags/}"; fi
+          if [ -n "$REF" ]; then NAME="${REF#v}"; else NAME="1.0.0"; fi
+          echo "tag=$REF" >> "$GITHUB_OUTPUT"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "DSH_VERSION_NAME=$NAME" >> "$GITHUB_ENV"
+
+      - name: Unit tests (protocol vectors, pairing, envelopes)
+        run: ./gradlew --no-daemon :core:test :app:testReleaseUnitTest
+
+      - name: Decode signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.DSH_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.DSH_KEYSTORE_PASSWORD }}
+          K_ALIAS: ${{ secrets.DSH_KEY_ALIAS }}
+          K_PASS: ${{ secrets.DSH_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "DSH_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "DSH_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
+            echo "DSH_KEY_ALIAS=$K_ALIAS" >> "$GITHUB_ENV"
+            echo "DSH_KEY_PASSWORD=$K_PASS" >> "$GITHUB_ENV"
+            echo "使用仓库 Secrets 中的发布密钥签名"
+          else
+            echo "::warning::未配置 DSH_KEYSTORE_BASE64，release 包将使用临时 debug 密钥签名"
+          fi
+
+      - name: Build release APK
+        run: ./gradlew --no-daemon :app:assembleRelease
+
+      - name: Verify signature & collect APK
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/apksigner verify --print-certs "$APK" | head -5
+          mkdir -p dist
+          cp "$APK" "dist/dsh-android-${{ steps.ver.outputs.name }}.apk"
+          sha256sum dist/*.apk | tee dist/SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dsh-android-${{ steps.ver.outputs.name }}
+          path: dist/*
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-reports
+          path: |
+            core/build/reports/tests/
+            app/build/reports/tests/
+          if-no-files-found: ignore
+
+      - name: GitHub Release
+        if: steps.ver.outputs.tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: DSH 移动端 ${{ steps.ver.outputs.tag }}
+          body_path: RELEASE_NOTES.md
+          files: |
+            dist/*.apk
+            dist/SHA256SUMS.txt

@@ -1,0 +1,374 @@
+package com.qdmz.dsh.ui.screens
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.qdmz.dsh.core.*
+import com.qdmz.dsh.data.AppState
+import com.qdmz.dsh.ui.Route
+import com.qdmz.dsh.ui.components.*
+import com.qdmz.dsh.ui.theme.DshColors
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonObject
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GitScreen(r: Route.Git) {
+    val api = AppState.api ?: return
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val ws = r.workspaceId
+    var repo by remember { mutableStateOf(r.repo) }
+    val repoInfo = rememberLoader(repo) { api.gitRepo(ws, repo) }
+    var tab by remember { mutableIntStateOf(0) }
+    var repoMenu by remember { mutableStateOf(false) }
+    val info = repoInfo.state.data
+    ScreenScaffold(
+        title = r.title,
+        subtitle = info?.let { "⎇ ${it.str("branch").ifBlank { if (it.bool("detached")) "游离 HEAD" else "?" }}" +
+            (it.strOrNull("upstream")?.let { u -> " → $u" } ?: "") +
+            (it.longOrNull("ahead")?.takeIf { a -> a > 0 }?.let { a -> " ↑$a" } ?: "") +
+            (it.longOrNull("behind")?.takeIf { b -> b > 0 }?.let { b -> " ↓$b" } ?: "") },
+        actions = {
+            val repos = info?.objs("repos") ?: emptyList()
+            if (repos.size > 1) Box {
+                IconButton(onClick = { repoMenu = true }) { Icon(Icons.Default.SwapHoriz, "切换仓库") }
+                DropdownMenu(repoMenu, { repoMenu = false }) {
+                    repos.forEach { rp -> DropdownMenuItem(text = { Text(rp.str("name").ifBlank { rp.str("relative").ifBlank { rp.str("root") } }) }, onClick = { repoMenu = false; repo = rp.str("root") }) }
+                }
+            }
+            IconButton(onClick = { repoInfo.reload() }) { Icon(Icons.Default.Refresh, "刷新") }
+        },
+    ) { pad ->
+        Column(Modifier.padding(pad)) {
+            repoInfo.state.error?.let { Text(it, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
+            TabRow(tab) {
+                listOf("变更", "历史", "分支", "PR").forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t) }) }
+            }
+            when (tab) {
+                0 -> GitChanges(api, ws, repo) { repoInfo.reload(true) }
+                1 -> GitHistory(api, ws, repo)
+                2 -> GitBranches(api, ws, repo) { repoInfo.reload(true) }
+                3 -> GitPrs(api, ws, repo)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GitChanges(api: DshApi, ws: String, repo: String?, onChanged: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val status = rememberLoader(repo) { api.gitStatus(ws, repo) }
+    var diffFor by remember { mutableStateOf<Pair<JsonObject, Boolean>?>(null) }
+    var message by remember { mutableStateOf("") }
+    var aiWritten by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var pickModel by remember { mutableStateOf(false) }
+
+    fun applyStatus(j: JsonObject) { status.set(j.o("status") ?: j) }
+
+    fun genMessage(sel: String) {
+        val (p, m) = sel.split("|", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+        busy = true
+        scope.launch {
+            try { message = api.gitCommitMessage(ws, repo, p, m).str("message"); aiWritten = true }
+            catch (e: Exception) { toast(ctx, e.userText()) }
+            busy = false
+        }
+    }
+
+    LoadView(status) { st ->
+        LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+            item {
+                Card(Modifier.fillMaxWidth().padding(12.dp)) {
+                    Column(Modifier.padding(12.dp)) {
+                        OutlinedTextField(message, { message = it; aiWritten = false }, Modifier.fillMaxWidth(), label = { Text("提交信息") }, minLines = 2, maxLines = 6)
+                        if (aiWritten) Row(Modifier.padding(top = 4.dp)) { AiLabel(); Spacer(Modifier.width(4.dp)); Text("由模型根据改动生成，请检查后提交", style = MaterialTheme.typography.labelSmall) }
+                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedButton(onClick = { val saved = AppState.store.commitModel; if (saved.isNotEmpty()) genMessage(saved) else pickModel = true }, enabled = !busy) {
+                                Icon(Icons.Default.AutoAwesome, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("AI 写信息")
+                            }
+                            IconButton(onClick = { pickModel = true }) { Icon(Icons.Default.Tune, "选模型") }
+                            Spacer(Modifier.weight(1f))
+                            Button(onClick = {
+                                busy = true
+                                scope.launch {
+                                    try { val h = api.gitCommit(ws, repo, message.trim()); toast(ctx, "已提交 ${h.str("shortHash").ifBlank { h.str("hash").take(7) }}"); message = ""; aiWritten = false; status.reload(true); onChanged() }
+                                    catch (e: Exception) { toast(ctx, e.userText()) }
+                                    busy = false
+                                }
+                            }, enabled = !busy && message.isNotBlank() && st.objs("staged").isNotEmpty()) { Text("提交") }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { scope.act(ctx, onDone = onChanged) { applyStatus(api.gitStage(ws, repo, emptyList(), false)) } }) { Text("全部暂存") }
+                            TextButton(onClick = { scope.act(ctx, onDone = onChanged) { applyStatus(api.gitStage(ws, repo, emptyList(), true)) } }) { Text("全部取消暂存") }
+                            TextButton(onClick = {
+                                busy = true
+                                scope.launch {
+                                    try { val p = api.gitPush(ws, repo); toast(ctx, "已推送 ${p.str("branch")}"); onChanged() } catch (e: Exception) { toast(ctx, e.userText()) }
+                                    busy = false
+                                }
+                            }) { Icon(Icons.Default.CloudUpload, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("推送") }
+                        }
+                        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
+                }
+            }
+            listOf("conflicted" to "冲突", "staged" to "已暂存", "unstaged" to "未暂存", "untracked" to "未跟踪").forEach { (key, label) ->
+                val files = st.objs(key)
+                if (files.isNotEmpty()) {
+                    item { SectionHeader("$label（${files.size}）") }
+                    items(files, key = { key + it.str("path") }) { f ->
+                        ListItem(
+                            modifier = Modifier.clickable { diffFor = f to (key == "staged") },
+                            leadingContent = { Text(f.str("status").take(1).uppercase().ifBlank { "?" }, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
+                                color = when (f.str("status").take(1).uppercase()) { "A", "?" -> DshColors.add; "D" -> DshColors.del; else -> DshColors.warn }) },
+                            headlineContent = { Text(f.str("path").substringAfterLast('/'), maxLines = 1) },
+                            supportingContent = { Text(f.str("path") + if (f.bool("binary")) " · 二进制" else " · +${f.int("additions")} −${f.int("deletions")}", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall) },
+                            trailingContent = {
+                                if (key != "conflicted") IconButton(onClick = {
+                                    scope.act(ctx, onDone = onChanged) { applyStatus(api.gitStage(ws, repo, listOf(f.str("path")), key == "staged")) }
+                                }) { Icon(if (key == "staged") Icons.Default.Remove else Icons.Default.Add, if (key == "staged") "取消暂存" else "暂存") }
+                            },
+                        )
+                    }
+                }
+            }
+            if (listOf("conflicted", "staged", "unstaged", "untracked").all { st.objs(it).isEmpty() }) item { EmptyBox("工作区干净，没有改动") }
+        }
+    }
+    diffFor?.let { (f, staged) -> GitDiffSheet(api, ws, repo, f.str("path"), staged, null) { diffFor = null } }
+    if (pickModel) LlmModelPicker(onDismiss = { pickModel = false }) { sel -> AppState.store.commitModel = sel; genMessage(sel) }
+}
+
+/** 宿主模型目录（/llm/models）里挑一个 provider|model，用于 AI 提交信息。 */
+@Composable
+fun LlmModelPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
+    val api = AppState.api ?: return
+    val loader = rememberLoader { api.llmModels() }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("选择写提交信息的模型") },
+        text = {
+            Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
+                loader.state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (loader.state.loading) CircularProgressIndicator()
+                loader.state.data?.objs("groups")?.forEach { g ->
+                    val provider = g.str("provider").ifBlank { g.str("id") }
+                    Text(g.str("displayName").ifBlank { g.str("name").ifBlank { provider } }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
+                    g.objs("models").forEach { m ->
+                        val sel = "$provider|${m.str("id")}"
+                        Row(Modifier.fillMaxWidth().clickable { onDismiss(); onPick(sel) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(AppState.store.commitModel == sel, null); Text(m.str("name").ifBlank { m.str("id") })
+                        }
+                    }
+                }
+            }
+        }, confirmButton = {}, dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } })
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GitDiffSheet(api: DshApi, ws: String, repo: String?, path: String, staged: Boolean, commit: String?, onDismiss: () -> Unit) {
+    val loader = rememberLoader(path, staged, commit) { api.gitDiff(ws, repo, path, staged, commit) }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().heightIn(min = 240.dp, max = 680.dp).padding(horizontal = 8.dp)) {
+            Text(path, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(8.dp))
+            val d = loader.state.data
+            when {
+                d == null && loader.state.loading -> CircularProgressIndicator(Modifier.padding(16.dp))
+                d == null -> Text(loader.state.error ?: "", color = MaterialTheme.colorScheme.error)
+                d.bool("binary") -> Text("二进制文件，无法显示差异", Modifier.padding(16.dp))
+                else -> {
+                    val lines = remember(d) {
+                        d.objs("hunks").flatMap { h ->
+                            listOf(DiffLine('@', h.str("header"))) + h.objs("lines").map { l ->
+                                DiffLine(when (l.str("kind")) { "add" -> '+'; "del" -> '-'; else -> ' ' }, l.str("text"))
+                            }
+                        }
+                    }
+                    Text("+${d.int("additions")} −${d.int("deletions")}" + if (d.bool("truncated")) " · 已截断" else "", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp))
+                    Column(Modifier.verticalScroll(rememberScrollState())) { DiffLines(lines) }
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GitHistory(api: DshApi, ws: String, repo: String?) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var commits by remember(repo) { mutableStateOf<List<JsonObject>>(emptyList()) }
+    var hasMore by remember(repo) { mutableStateOf(true) }
+    var loading by remember { mutableStateOf(false) }
+    var showFor by remember { mutableStateOf<String?>(null) }
+    fun more() {
+        if (loading) return
+        loading = true
+        scope.launch {
+            try { val p = api.gitLog(ws, repo, commits.size, 40); commits = commits + p.objs("commits"); hasMore = p.bool("hasMore") } catch (e: Exception) { toast(ctx, e.userText()); hasMore = false }
+            loading = false
+        }
+    }
+    LaunchedEffect(repo) { more() }
+    LazyColumn {
+        items(commits, key = { it.str("hash") }) { c ->
+            ListItem(modifier = Modifier.clickable { showFor = c.str("hash") },
+                headlineContent = { Text(c.str("subject"), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                supportingContent = { Text("${c.str("shortHash")} · ${c.str("author")} · ${formatTime(isoToMs(c.str("time")))}", style = MaterialTheme.typography.labelSmall) })
+        }
+        if (hasMore) item { TextButton(onClick = { more() }, Modifier.fillMaxWidth()) { Text(if (loading) "加载中…" else "加载更多") } }
+    }
+    showFor?.let { h ->
+        val loader = rememberLoader(h) { api.gitShow(ws, repo, h).o("commit")!! }
+        var diffPath by remember { mutableStateOf<String?>(null) }
+        ModalBottomSheet(onDismissRequest = { showFor = null }) {
+            Column(Modifier.fillMaxWidth().heightIn(max = 640.dp).verticalScroll(rememberScrollState()).padding(16.dp)) {
+                val c = loader.state.data
+                if (c == null) { if (loader.state.loading) CircularProgressIndicator() else Text(loader.state.error ?: "") }
+                else {
+                    Text(c.str("subject"), style = MaterialTheme.typography.titleMedium)
+                    Text("${c.str("hash")}\n${c.str("author")} · ${c.str("time")}", style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace)
+                    if (c.str("message").isNotBlank()) Text(c.str("message"), Modifier.padding(vertical = 8.dp))
+                    Text("${c.int("filesChanged")} 个文件 · +${c.int("additions")} −${c.int("deletions")}", style = MaterialTheme.typography.labelMedium)
+                    c.objs("files").forEach { f ->
+                        Text("${f.str("status")}  ${f.str("path")}", Modifier.fillMaxWidth().clickable { diffPath = f.str("path") }.padding(vertical = 6.dp), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+        diffPath?.let { p -> GitDiffSheet(api, ws, repo, p, false, h) { diffPath = null } }
+    }
+}
+
+@Composable
+private fun GitBranches(api: DshApi, ws: String, repo: String?, onChanged: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val loader = rememberLoader(repo) { api.gitBranches(ws, repo) }
+    var creating by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf<String?>(null) }
+    LoadView(loader) { b ->
+        LazyColumn {
+            item {
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("当前：" + (b.strOrNull("current") ?: if (b.bool("detached")) "游离 HEAD" else "—"), Modifier.weight(1f))
+                    OutlinedButton(onClick = { creating = true }) { Text("新建分支") }
+                }
+            }
+            val (local, remote) = b.objs("branches").partition { !it.bool("remote") }
+            item { SectionHeader("本地（${local.size}）") }
+            items(local, key = { "l" + it.str("name") }) { br -> BranchRow(br) { if (!br.bool("current")) confirm = br.str("name") } }
+            if (remote.isNotEmpty()) {
+                item { SectionHeader("远端（${remote.size}，只读）") }
+                items(remote, key = { "r" + it.str("name") }) { br -> BranchRow(br) {} }
+            }
+        }
+    }
+    if (creating) InputDialog("新建并切换到分支", label = "分支名", onDismiss = { creating = false }) { n ->
+        if (n.isNotBlank()) scope.act(ctx, "已切换到 $n", { loader.reload(); onChanged() }) { api.gitCheckout(ws, repo, n.trim(), true) }
+    }
+    confirm?.let { n -> ConfirmDialog("切换分支", "切换到 $n？有未提交改动时宿主会拒绝。", "切换", onDismiss = { confirm = null }) {
+        scope.act(ctx, "已切换到 $n", { loader.reload(); onChanged() }) { api.gitCheckout(ws, repo, n, false) }
+    } }
+}
+
+@Composable
+private fun BranchRow(br: JsonObject, onClick: () -> Unit) {
+    ListItem(modifier = Modifier.clickable(onClick = onClick),
+        leadingContent = { Icon(if (br.bool("current")) Icons.Default.CheckCircle else Icons.Default.CallSplit, null) },
+        headlineContent = { Text(br.str("name"), fontWeight = if (br.bool("current")) FontWeight.Bold else null) },
+        supportingContent = {
+            Text(listOfNotNull(br.strOrNull("upstream")?.let { "→ $it" }, br.longOrNull("ahead")?.takeIf { it > 0 }?.let { "↑$it" },
+                br.longOrNull("behind")?.takeIf { it > 0 }?.let { "↓$it" }, br.strOrNull("lastCommitShort"),
+                br.strOrNull("lastCommitTime")?.let { formatTime(isoToMs(it)) }).joinToString(" · "), style = MaterialTheme.typography.labelSmall)
+        })
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GitPrs(api: DshApi, ws: String, repo: String?) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var state by remember { mutableStateOf("open") }
+    val loader = rememberLoader(repo, state) { api.gitPrs(ws, repo, state) }
+    var detail by remember { mutableStateOf<JsonObject?>(null) }
+    Column {
+        Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("open" to "进行中", "closed" to "已关闭", "merged" to "已合并", "all" to "全部").forEach { (k, l) -> FilterChip(state == k, { state = k }, label = { Text(l) }) }
+        }
+        LoadView(loader) { d ->
+            LazyColumn {
+                if (d.bool("notGithub")) item { EmptyBox("这个仓库的远端不是 GitHub，PR 功能不可用") }
+                else if (d.objs("prs").isEmpty()) item { EmptyBox("当前分支没有 PR") }
+                items(d.objs("prs"), key = { it.int("number") }) { pr ->
+                    ListItem(modifier = Modifier.clickable { detail = pr },
+                        headlineContent = { Text("#${pr.int("number")} ${pr.str("title")}") },
+                        supportingContent = { Text("${pr.str("headBranch")} → ${pr.str("baseBranch")} · ${pr.str("author")}" + if (pr.bool("draft")) " · 草稿" else "", style = MaterialTheme.typography.labelSmall) },
+                        trailingContent = { Tag(when (pr.str("state")) { "open" -> "进行中"; "merged" -> "已合并"; else -> "已关闭" }) })
+                }
+            }
+        }
+    }
+    detail?.let { pr ->
+        val n = pr.int("number")
+        val checks = rememberLoader(n) { api.gitPrChecks(ws, repo, n).objs("checks") }
+        val comments = rememberLoader(n) { api.gitPrComments(ws, repo, n).objs("comments") }
+        var merge by remember { mutableStateOf(false) }
+        ModalBottomSheet(onDismissRequest = { detail = null }) {
+            Column(Modifier.fillMaxWidth().heightIn(max = 680.dp).verticalScroll(rememberScrollState()).padding(16.dp)) {
+                Text("#$n ${pr.str("title")}", style = MaterialTheme.typography.titleMedium)
+                Text("${pr.str("headBranch")} → ${pr.str("baseBranch")} · 可合并：" + when (pr.boolOrNull("mergeable")) { true -> "是"; false -> "否"; null -> "计算中" }, style = MaterialTheme.typography.labelSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
+                    if (pr.str("url").isNotEmpty()) OutlinedButton(onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pr.str("url")))) }) { Text("在浏览器打开") }
+                    if (pr.bool("draft") && pr.str("state") == "open") OutlinedButton(onClick = { scope.act(ctx, "已标为可评审", { loader.reload(); detail = null }) { api.gitPrReady(ws, repo, n) } }) { Text("标为可评审") }
+                    if (pr.str("state") == "open") Button(onClick = { merge = true }) { Text("合并") }
+                }
+                SectionHeader("检查")
+                checks.state.data?.let { list ->
+                    if (list.isEmpty()) Text("没有检查", style = MaterialTheme.typography.bodySmall)
+                    list.forEach { c ->
+                        val concl = c.str("conclusion")
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
+                            Icon(when (concl) { "success" -> Icons.Default.CheckCircle; "pending" -> Icons.Default.HourglassTop; "failure" -> Icons.Default.Cancel; else -> Icons.Default.RemoveCircleOutline }, null,
+                                Modifier.size(16.dp), tint = when (concl) { "success" -> DshColors.add; "failure" -> DshColors.del; else -> MaterialTheme.colorScheme.outline })
+                            Spacer(Modifier.width(6.dp)); Text(c.str("name"), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                } ?: Text(checks.state.error ?: "加载中…", style = MaterialTheme.typography.bodySmall)
+                SectionHeader("评论")
+                comments.state.data?.let { list ->
+                    if (list.isEmpty()) Text("没有评论", style = MaterialTheme.typography.bodySmall)
+                    list.forEach { c ->
+                        Text("${c.str("author")} · ${formatTime(isoToMs(c.str("createdAt")))}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        MarkdownText(c.str("body"), Modifier.padding(bottom = 8.dp))
+                    }
+                } ?: Text(comments.state.error ?: "加载中…", style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+        if (merge) ChoiceDialog("合并方式", listOf("squash" to "Squash 合并", "merge" to "Merge 提交"), null, { merge = false }) { m ->
+            scope.act(ctx, "已合并 #$n", { loader.reload(); detail = null }) { api.gitPrMerge(ws, repo, n, m) }
+        }
+    }
+}

@@ -1,0 +1,54 @@
+package com.qdmz.dsh.ui
+
+import androidx.compose.runtime.mutableStateListOf
+import kotlinx.serialization.json.JsonObject
+
+sealed interface Route {
+    data object Sessions : Route
+    data object Archived : Route
+    data class Chat(val sessionId: String, val title: String = "") : Route
+    data class Subagents(val sessionId: String) : Route
+    data class SubagentChat(val parentSessionId: String, val childSessionId: String, val mode: String, val title: String) : Route
+    data object Workspaces : Route
+    data class Files(val path: String? = null, val sessionId: String? = null, val title: String = "文件") : Route
+    data class FilePreview(val path: String, val sessionId: String? = null) : Route
+    data class Git(val workspaceId: String, val repo: String? = null, val title: String = "Git") : Route
+    data object Plugins : Route
+    data object Channels : Route
+    data object HostSettings : Route
+    data object Schedules : Route
+    data class ScheduleEdit(val record: JsonObject? = null, val sessionId: String? = null) : Route
+    data object PresetsSkills : Route
+    data object Devices : Route
+    data object Console : Route
+    data object Settings : Route
+    data object SelfTest : Route
+    data object Pair : Route
+    data object Stats : Route
+}
+
+object Nav {
+    val stack = mutableStateListOf<Route>(Route.Sessions)
+
+    val top: Route get() = stack.last()
+    val canPop: Boolean get() = stack.size > 1
+
+    fun push(r: Route) { stack.add(r) }
+
+    fun pop(): Boolean {
+        if (stack.size <= 1) return false
+        stack.removeAt(stack.lastIndex)
+        return true
+    }
+
+    /** 顶层切换（抽屉菜单）：清栈只留目标页。 */
+    fun root(r: Route) {
+        stack.clear()
+        stack.add(r)
+    }
+
+    fun openSessionFromNotification(sessionId: String) {
+        root(Route.Sessions)
+        push(Route.Chat(sessionId))
+    }
+}
