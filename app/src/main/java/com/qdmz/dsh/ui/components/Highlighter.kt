@@ -5,6 +5,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.withStyle
 
 /** 通用代码高亮：关键字 / 字符串 / 注释 / 数字，按语言族挑关键字表与注释语法。 */
 object Highlighter {
