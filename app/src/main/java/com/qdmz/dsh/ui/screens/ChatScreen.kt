@@ -107,6 +107,8 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(6)) { uris -> uris.forEach { addUri(it, true) } }
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> uris.forEach { addUri(it, false) } }
 
+    val voice = rememberVoiceInput { t -> input = if (input.isBlank()) t else "$input$t" }
+
     // 外部分享进来的内容
     val share by AppState.pendingShare.collectAsState()
     LaunchedEffect(share) {
@@ -150,6 +152,9 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
                     DropdownMenuItem(text = { Text("导出会话日志") }, leadingIcon = { Icon(Icons.Default.Download, null) }, onClick = {
                         menu = false; scope.act(ctx) { exportLog(ctx, api, sessionId) }
                     })
+                    DropdownMenuItem(text = { Text("过程时间线（本轮）") }, leadingIcon = { Icon(Icons.Default.Timeline, null) }, onClick = {
+                        menu = false; scope.act(ctx) { infoDialog = "过程时间线" to (api.runTimeline(sessionId).o("run") ?: jsonOf()) }
+                    })
                     DropdownMenuItem(text = { Text("会话目标") }, leadingIcon = { Icon(Icons.Default.Flag, null) }, onClick = {
                         menu = false; scope.act(ctx) { infoDialog = "会话目标" to api.sessionGoal(sessionId) }
                     })
@@ -191,6 +196,28 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
                     Modifier.align(Alignment.BottomEnd).padding(12.dp)) { Icon(Icons.Default.KeyboardArrowDown, "到底部") }
             }
             c.interactionError?.let { Text(it, Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            // 后台任务条（session/jobs）：运行中的可取消
+            if (c.jobs.isNotEmpty()) Card(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f))) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Text("后台任务（${c.jobs.size}）", style = MaterialTheme.typography.labelLarge)
+                    c.jobs.take(6).forEach { j ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (j.str("status") == "running") CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 2.dp) else Icon(Icons.Default.TaskAlt, null, Modifier.size(14.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(j.str("label"), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                j.strOrNull("detail")?.let { Text(it, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            }
+                            StatusChip(jobStatusLabel(j.str("status")), ok = when (j.str("status")) { "completed" -> true; "failed", "killed" -> false; else -> null })
+                            if (j.str("status") == "running") TextButton(onClick = { scope.act(ctx, "已请求取消") { api.jobsCancel(sessionId.takeIf { !isSub }, j.str("id")) } }) { Text("取消") }
+                        }
+                    }
+                }
+            }
+            c.workflowRuns.filter { it.str("status") == "running" }.take(3).forEach { w ->
+                InfoBanner("工作流运行中：" + w.str("title").ifBlank { w.str("name").ifBlank { w.str("id") } })
+            }
             c.approvals.forEach { card -> ApprovalCardView(card) { allow, reason -> scope.launch { c.answerApproval(card, allow, reason) } } }
             c.questions.forEach { card -> QuestionCardView(card) { answers -> scope.launch { c.answerQuestion(card, answers) } } }
             // 附件条
@@ -227,7 +254,12 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
                                 })
                             }
                         }
-                        OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(if (c.running) "补充说明…" else "发消息给 DSH") }, maxLines = 6)
+                        OutlinedTextField(input, { input = it }, Modifier.weight(1f),
+                            placeholder = { Text(if (voice.listening) (voice.partial.ifBlank { "正在听…" }) else if (c.running) "补充说明…" else "发消息给 DSH") }, maxLines = 6,
+                            shape = MaterialTheme.shapes.large)
+                        IconButton(onClick = { if (voice.listening) voice.stop() else voice.start() }) {
+                            Icon(if (voice.listening) Icons.Default.GraphicEq else Icons.Default.Mic, "语音输入", tint = if (voice.listening) MaterialTheme.colorScheme.error else LocalContentColor.current)
+                        }
                         if (c.running && input.isBlank() && attachments.isEmpty()) {
                             IconButton(onClick = { scope.act(ctx) { c.stopTurn() } }, enabled = !c.stopping) { Icon(Icons.Default.StopCircle, "停止", tint = MaterialTheme.colorScheme.error) }
                         } else {
@@ -257,7 +289,10 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
     }
     infoDialog?.let { (t, j) ->
         AlertDialog(onDismissRequest = { infoDialog = null }, confirmButton = { TextButton(onClick = { infoDialog = null }) { Text("关闭") } },
-            title = { Text(t) }, text = { Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) { JsonTree(j, startExpanded = true) } })
+            title = { Text(t) }, text = { Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) { ReadableData(j) } })
     }
 }
 
+private fun jobStatusLabel(s: String) = when (s) {
+    "running" -> "运行中"; "stopping" -> "停止中"; "completed" -> "已完成"; "killed" -> "已取消"; "failed" -> "失败"; else -> s
+}

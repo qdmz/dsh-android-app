@@ -27,6 +27,34 @@ class ProbeTest {
             "host-settings" to { api.hostSettings() },
             "stats-overview" to { api.statsOverview() },
             "status" to { api.status() },
+            "deepseek-account" to { api.deepseekAccount("1.0.2") },
+            "plugin-update-status" to { api.pluginUpdateStatus() },
+            "credentials" to { api.raw("GET", "/credentials", emptyList(), null) },
+            "disc-inline" to { api.raw("POST", "/channels/discover", emptyList(), jsonOf("protocol" to "openai-completions", "baseUrl" to "http://127.0.0.1:18999/v1", "apiKey" to "dummy-key-123")) },
+            "save-probe" to { api.channelSave(null, "probe", "openai-completions", "http://127.0.0.1:18999/v1", listOf(jsonOf("id" to "m1", "name" to "m1"))) },
+            "disc-probe" to { api.channelDiscover("probe", "openai-completions", "http://127.0.0.1:18999/v1") },
+            "host-web" to { api.hostWeb() },
+            "preview-webapp" to {
+                val hw = api.hostWeb()
+                val proxy = api.previewProxy(hw.int("port"), webapp = true)
+                try {
+                    val c = java.net.URL(proxy.url("/?token=" + hw.str("token"))).openConnection() as java.net.HttpURLConnection
+                    c.connectTimeout = 20000; c.readTimeout = 30000
+                    val code = c.responseCode
+                    val body = (if (code < 400) c.inputStream else c.errorStream)?.readBytes()?.decodeToString() ?: ""
+                    "local=${proxy.localPort} code=$code len=${body.length} head=${body.take(160).replace("\n", " ")} err=${proxy.lastError}"
+                } finally { proxy.close() }
+            },
+            "preview-port" to {
+                val proxy = api.previewProxy(18080)
+                try {
+                    val c = java.net.URL(proxy.url("/")).openConnection() as java.net.HttpURLConnection
+                    c.connectTimeout = 20000; c.readTimeout = 30000
+                    "local=${proxy.localPort} code=${c.responseCode} body=${c.inputStream.readBytes().decodeToString().take(120)}"
+                } finally { proxy.close() }
+            },
+            "del-probe" to { api.channelDelete("probe") },
+            "discover-nokey" to { api.channelDiscover(null, "openai-completions", "https://api.deepseek.com") },
         )
         runBlocking {
             for ((name, block) in calls) {

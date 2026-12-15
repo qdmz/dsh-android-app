@@ -139,7 +139,14 @@ object HostWatcher {
             if (!primed || !notify || before == now) continue
             if (AppState.appInForeground && AppState.openSessionId == id) continue
             val title = s.str("title").ifBlank { "会话" }
+            val isSub = s.str("parentSessionId").isNotEmpty() || s.str("parentId").isNotEmpty()
+            val st = AppState.store
             when {
+                now.startsWith("pending:") && !st.notifyApproval -> {}
+                (now.startsWith("done:") || now.startsWith("error:")) && isSub && !st.notifySubagent -> {}
+                (now.startsWith("done:") || now.startsWith("error:")) && !isSub && !st.notifyDone -> {}
+                isSub && now.startsWith("done:") && (before == "running" || before?.startsWith("pending") == true) ->
+                    Notifier.notifySession(ctx, id, "子代理已完成 · $title", s.o("lastMessage").str("text").take(120).ifBlank { "点按查看" } + "（AI 生成）", false, Notifier.CH_SUBAGENT)
                 now.startsWith("pending:") -> {
                     val what = when (now.removePrefix("pending:")) { "approval" -> "等待你审批工具调用"; "plan-review" -> "计划等你评审"; else -> "有问题等你回答" }
                     Notifier.notifySession(ctx, id, title, what, attention = true)

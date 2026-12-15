@@ -95,7 +95,7 @@ fun SchedulesScreen() {
                 Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
                     h.state.data?.let { d ->
                         val runs = d.objs("runs").ifEmpty { d.objs("items") }.ifEmpty { d.objs("history") }
-                        if (runs.isEmpty()) JsonTree(d, startExpanded = true)
+                        if (runs.isEmpty()) ReadableData(d)
                         runs.forEach { run ->
                             Text((run.strOrNull("startedAt") ?: run.strOrNull("at") ?: run.long("time").let { formatFullTime(it) }) + " · " + run.str("status").ifBlank { run.str("outcome") },
                                 style = MaterialTheme.typography.bodySmall)

@@ -13,6 +13,7 @@ class DshApp : Application() {
     override fun onCreate() {
         super.onCreate()
         AppState.init(this)
+        com.qdmz.dsh.ui.L.init(this)
         Notifier.createChannels(this)
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {

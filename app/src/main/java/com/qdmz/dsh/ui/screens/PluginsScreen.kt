@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.qdmz.dsh.ui.screens
 
 import androidx.compose.foundation.clickable
@@ -34,7 +36,7 @@ fun PluginsScreen() {
     var tab by remember { mutableIntStateOf(0) }
     ScreenScaffold("插件管理", navigationIcon = { DrawerButton() }) { pad ->
         Column(Modifier.padding(pad)) {
-            TabRow(tab) { listOf("已安装", "插件市场", "移动端插件").forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t) }) } }
+            DshTabs(listOf("已安装", "插件市场", "移动端插件"), tab) { tab = it }
             when (tab) { 0 -> InstalledPlugins(); 1 -> PluginMarket(); 2 -> MobilePluginSelf() }
         }
     }
@@ -127,9 +129,8 @@ private fun InstalledPlugins() {
                 }
             }
             data.marketError?.let { e ->
-                item {
-                    ErrorCard(e.userText() + "\n\n下面先列出宿主正在运行的插件模块（只读）；安装 / 卸载 / 启停需要插件管理器可用。", e) { loader.reload() }
-                }
+                item { ErrorCard(e.userText(), e) { loader.reload() } }
+                item { InfoBanner("插件管理器不可用：安装、卸载、启停、更新按钮已停用。下面是宿主正在运行的模块（只读）。", "warn") }
             }
             items(bundles, key = { "b:" + it.str("name") }) { b ->
                 val name = b.str("name")
@@ -154,16 +155,17 @@ private fun InstalledPlugins() {
                             }) { Text("安装") }
                         }
                         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (b["update"] != null && b["update"] !is kotlinx.serialization.json.JsonNull && b.bool("installed")) StatusChip("可更新", ok = true)
                             if (b.bool("installed")) StatusChip(if (b.bool("enabled")) "运行中" else "已停用", ok = if (b.bool("enabled")) true else null)
                             if (b.bool("official")) Tag("官方")
                             if (b.bool("optional")) Tag("可选")
                             if (b.bool("protectedSelf")) Tag("本 App 依赖")
-                            b.strOrNull("availability")?.let { Tag(it) }
-                            b.o("error")?.let { Tag("错误：" + it.str("code"), MaterialTheme.colorScheme.errorContainer) }
+                            b.strOrNull("availability")?.let { Tag(availabilityLabel(it)) }
+                            b.o("error")?.let { if (it.str("code") != "management-required") Tag("错误：" + it.str("code"), MaterialTheme.colorScheme.errorContainer) }
                         }
                         val desc = localizedText(b["description"])
                         if (desc.isNotBlank()) Text(desc, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall, maxLines = if (expanded) 20 else 2, overflow = TextOverflow.Ellipsis)
-                        if (expanded) Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (expanded) androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             OutlinedButton(onClick = { scope.act(ctx) {
                                 val d = api.pluginDetail(name)
                                 readme = if (d.str("status") == "none") "这个插件没有说明文档" else d.str("markdown").ifBlank { "（宿主没有返回说明文档）" }
@@ -179,10 +181,25 @@ private fun InstalledPlugins() {
             val rt = data.runtime
             if (rt.isNotEmpty()) {
                 item { SectionHeader("运行中的插件模块（${rt.size}）") }
+                val key = rt.filter { !it.bool("enabled") && it.str("moduleName") in KEY_MODULES }
+                if (key.isNotEmpty()) item {
+                    InfoBanner("关键模块被停用：" + key.joinToString("、") { KEY_MODULES[it.str("moduleName")] ?: it.str("moduleName") } +
+                        "。这通常说明 DSH 没按 profile 方式启动，宿主设置 / 渠道 / 插件管理都会受影响（修复步骤见上方或「宿主设置」页）。", "error")
+                }
                 items(rt, key = { "rt:" + it.str("entryId") }) { p ->
-                    ListItem(headlineContent = { Text(p.str("moduleName").ifBlank { p.str("entryId") }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        supportingContent = { Text(p.str("entryId") + (p.strOrNull("fiberPhase")?.let { " · $it" } ?: ""), style = MaterialTheme.typography.labelSmall, maxLines = 1) },
-                        trailingContent = { StatusChip(if (p.bool("enabled")) "启用" else "停用", ok = if (p.bool("enabled")) true else null) })
+                    val managerDown = data.bundles == null
+                    ListItem(leadingContent = { PluginAvatar(p.str("moduleName").substringAfterLast('/').ifBlank { p.str("entryId") }, 34) },
+                        headlineContent = { Text(p.str("moduleName").ifBlank { p.str("entryId") }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        supportingContent = { Text(listOfNotNull(KEY_MODULES[p.str("moduleName")], p.str("entryId"), phaseLabel(p.strOrNull("fiberPhase"))).joinToString(" · "),
+                            style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        trailingContent = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                StatusChip(if (p.bool("enabled")) "启用" else "停用", ok = if (p.bool("enabled")) true else false.takeIf { p.str("moduleName") in KEY_MODULES })
+                                if (managerDown) IconButton(onClick = { toast(ctx, "启停 / 卸载 / 更新需要宿主的插件管理器；它当前没有运行（见上方修复步骤）") }) {
+                                    Icon(Icons.Default.MoreVert, "管理（不可用）", tint = MaterialTheme.colorScheme.outline)
+                                }
+                            }
+                        })
                 }
             } else data.runtimeError?.let { e -> item { ErrorCard("运行模块清单读取失败：" + e.userText(), e) } }
         }
@@ -369,7 +386,23 @@ private fun InstallConfirmDialog(spec: String, onDismiss: () -> Unit, onConfirm:
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } })
 }
 
-/** dsh-mobile-plugin 自身：版本、检查更新、应用更新、自动更新、推迟。 */
+/** 模块名 → 中文说明：这几个被停用时，宿主设置 / 渠道 / 插件管理就不可用。 */
+private val KEY_MODULES = mapOf(
+    "@deepseek-ai/dsh-settings" to "设置服务",
+    "@deepseek-ai/dsh-config-editor" to "配置写入",
+    "@deepseek-ai/dsh-plugin-manager" to "插件管理器",
+    "@deepseek-ai/dsh-hmr" to "热重载",
+)
+
+private fun phaseLabel(p: String?) = when (p) { null, "" -> null; "active" -> "运行中"; "pending" -> "等待依赖"; "failed" -> "加载失败"; "disposed" -> "已卸下"; else -> p }
+
+private fun availabilityLabel(a: String) = when (a) { "installation" -> "随宿主安装"; "profile" -> "profile 插件"; "builtin" -> "内置"; else -> a }
+
+private fun applyStateLabel(s: String?) = when (s) {
+    null, "" -> null; "applied" -> "已生效"; "installed" -> "已安装"; "failed" -> "失败"; "rolled-back" -> "已回滚"; "skipped" -> "已跳过"; "pending" -> "等待中"; else -> s
+}
+
+/** dsh-mobile-plugin 自身：版本徽章、更新状态（人话）、上次更新、待确认更新、操作按钮。 */
 @Composable
 private fun MobilePluginSelf() {
     val api = AppState.api ?: return
@@ -378,29 +411,91 @@ private fun MobilePluginSelf() {
     val self = rememberLoader { api.pluginSelf() }
     val status = rememberLoader { api.pluginUpdateStatus() }
     var checkResult by remember { mutableStateOf<JsonObject?>(null) }
+    var checking by remember { mutableStateOf(false) }
+    val p = self.state.data?.o("plugin")
+    val st = status.state.data?.o("status")
+    val supported = (st ?: p)?.bool("supported") == true
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-        SectionHeader("插件信息") { TextButton(onClick = { self.reload(); status.reload() }) { Text("刷新") } }
-        self.state.data?.o("plugin")?.let { p ->
-            KeyValue("版本", p.str("version").ifBlank { p.str("runningVersion") })
-            p.boolOrNull("autoUpdate")?.let { on ->
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("自动更新（约每 2 分钟检查一次）", Modifier.weight(1f))
-                    Switch(on, { v -> scope.act(ctx, onDone = { self.reload(true) }) { api.pluginSelfAuto(v) } })
+        // 版本卡
+        Card(Modifier.fillMaxWidth().padding(12.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(Icons.Default.PhoneAndroid, MaterialTheme.colorScheme.primary, 48)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("移动端插件 dsh-mobile-plugin", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    val ver = st?.strOrNull("runningVersion") ?: p?.strOrNull("runningVersion") ?: p?.strOrNull("version")
+                    Text(ver?.let { "v$it" } ?: "版本未知", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    val inst = st?.strOrNull("installedVersion") ?: p?.strOrNull("installedVersion")
+                    if (inst != null && inst != ver) Text("盘上已装 v$inst（重启 DSH 后生效）", style = MaterialTheme.typography.labelMedium, color = com.qdmz.dsh.ui.theme.DshColors.warn)
                 }
-            } ?: Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("自动更新", Modifier.weight(1f))
-                TextButton(onClick = { scope.act(ctx, "已开启", { self.reload(true) }) { api.pluginSelfAuto(true) } }) { Text("开启") }
-                TextButton(onClick = { scope.act(ctx, "已关闭", { self.reload(true) }) { api.pluginSelfAuto(false) } }) { Text("关闭") }
+                IconButton(onClick = { self.reload(); status.reload() }) { Icon(Icons.Default.Refresh, "刷新") }
             }
-            JsonTree(p, "详情", startExpanded = false)
-        } ?: self.state.error?.let { Text(it, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
-        SectionHeader("更新")
-        status.state.data?.o("status")?.let { JsonTree(it, "更新状态", startExpanded = true) } ?: status.state.error?.let { Text(it, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
-        Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { scope.act(ctx) { checkResult = api.pluginUpdateCheck(); status.reload(true) } }) { Text("检查更新") }
-            Button(onClick = { scope.act(ctx, "已开始更新，DSH 将就地换代", { status.reload(true) }) { api.pluginUpdateApply() } }) { Text("立即更新") }
-            TextButton(onClick = { scope.act(ctx, "已推迟 24 小时") { api.pluginUpdateDefer(24 * 60) } }) { Text("推迟") }
         }
-        checkResult?.let { JsonTree(it.o("update") ?: it, "检查结果", startExpanded = true) }
+        if (self.state.loading && p == null) SkeletonList(2)
+        self.state.error?.let { ErrorCard(it, self.state.cause) { self.reload() } }
+        // 更新状态
+        if (p != null || st != null) {
+            InfoBanner(
+                if (supported) "这台宿主支持就地自更新：检查到新版后可直接在手机上更新，DSH 会自动换代。"
+                else "当前宿主不支持自更新：插件不是装在 profile 里（例如无头 host.js 直接运行源码），装了新版也没法立即生效。请在电脑上更新插件后重启 DSH。",
+                if (supported) "ok" else "warn")
+            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Column(Modifier.padding(14.dp)) {
+                    Text("更新状态", style = MaterialTheme.typography.titleSmall)
+                    LabeledRow("就地自更新", if (supported) "支持" else "不支持", ok = supported)
+                    (st?.strOrNull("source") ?: p?.strOrNull("source"))?.let { LabeledRow("安装来源", when (it) { "npm" -> "npm 注册表"; "installed" -> "profile 安装"; "market" -> "插件市场"; else -> it }) }
+                    LabeledRow("上次应用", (st?.strOrNull("appliedAt") ?: p?.strOrNull("appliedAt"))?.let { humanValue("appliedAt", kotlinx.serialization.json.JsonPrimitive(it)) } ?: "从未在手机上更新过")
+                    (st?.o("lastApply") ?: p?.o("lastApply"))?.let { la ->
+                        val label = listOfNotNull(applyStateLabel(la.strOrNull("state")),
+                            la.strOrNull("beforeVersion")?.let { b -> "v$b → v" + (la.strOrNull("installedVersion") ?: "?") },
+                            if (la.bool("restartRequired")) "需要重启 DSH" else null,
+                            if (la.bool("rolledBack")) "已回滚到 v" + la.str("runningAfterRollback") else null).joinToString(" · ")
+                        LabeledRow("上次结果", label.ifBlank { "—" }, ok = if (la.o("failure") != null || la.bool("rolledBack")) false else null)
+                        la.o("failure")?.let { f -> LabeledRow("失败原因", f.str("message").ifBlank { f.str("code") }) }
+                    }
+                    if ((st ?: p)?.bool("shellChanged") == true) LabeledRow("外壳", "新版本包含外壳改动，下次启动 DSH 才完全生效")
+                    val pending = st?.o("pendingUpdate")
+                    LabeledRow("待确认更新", pending?.let { pu -> (pu.strOrNull("version")?.let { "v$it" } ?: "有") + (pu.strOrNull("deferredUntil")?.let { " · 推迟到 " + humanValue("deferredUntil", kotlinx.serialization.json.JsonPrimitive(it)) } ?: "") } ?: "无")
+                }
+            }
+            // 自动更新
+            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("自动更新", style = MaterialTheme.typography.titleSmall)
+                        Text(if (supported) "约每 ${((p?.longOrNull("autoIntervalMs") ?: 120000L) / 60000).coerceAtLeast(1)} 分钟检查一次，有新版先问你" else "需要宿主支持自更新", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(p?.bool("autoUpdate") == true, { v -> scope.act(ctx, if (v) "已开启自动更新" else "已关闭自动更新", { self.reload(true) }) { api.pluginSelfAuto(v) } }, enabled = supported)
+                }
+            }
+            // 检查结果
+            checkResult?.let { cr ->
+                val u = cr.o("update")
+                Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
+                    Column(Modifier.padding(14.dp)) {
+                        when {
+                            u == null -> Text("检查失败：" + cr.o("error").str("message"), color = MaterialTheme.colorScheme.error)
+                            u.bool("updateAvailable") -> {
+                                Text("有新版本 v${u.str("latestVersion")}", style = MaterialTheme.typography.titleSmall, color = com.qdmz.dsh.ui.theme.DshColors.add)
+                                val notes = u.o("releaseNotes")?.o("notes")
+                                val text = notes?.strOrNull("zh") ?: notes?.strOrNull("zh-CN") ?: notes?.values?.firstOrNull()?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+                                if (text != null) MarkdownText(text) else Text("这版没有提供更新说明", style = MaterialTheme.typography.bodySmall)
+                            }
+                            else -> Text("已是最新（v${u.str("installedVersion").ifBlank { u.str("latestVersion") }}）", color = com.qdmz.dsh.ui.theme.DshColors.add)
+                        }
+                        u?.strOrNull("checkedAt")?.let { Text("检查于 " + humanValue("checkedAt", kotlinx.serialization.json.JsonPrimitive(it)), style = MaterialTheme.typography.labelSmall) }
+                    }
+                }
+            }
+            androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { checking = true; scope.launch {
+                    try { checkResult = api.pluginUpdateCheck(); status.reload(true) } catch (e: Exception) { toast(ctx, friendlyMessage(e.userText(), e)) }
+                    checking = false } }, enabled = !checking) { Icon(Icons.Default.Search, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(if (checking) "检查中…" else "检查更新") }
+                Button(onClick = { scope.act(ctx, "已开始更新，DSH 将就地换代", { status.reload(true) }) { api.pluginUpdateApply() } }, enabled = supported) {
+                    Icon(Icons.Default.SystemUpdate, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("立即更新") }
+                TextButton(onClick = { scope.act(ctx, "已推迟 24 小时", { status.reload(true) }) { api.pluginUpdateDefer(24 * 60) } }, enabled = supported) { Text("推迟 24 小时") }
+            }
+            if (!supported) Text("「立即更新 / 推迟 / 自动更新」需要宿主支持自更新，当前已停用。", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }

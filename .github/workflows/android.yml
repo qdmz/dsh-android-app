@@ -23,8 +23,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    env:
-      DSH_VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
 
@@ -40,7 +38,7 @@ jobs:
         run: |
           REF="${{ github.event.inputs.release_tag }}"
           if [ -z "$REF" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then REF="${GITHUB_REF#refs/tags/}"; fi
-          if [ -n "$REF" ]; then NAME="${REF#v}"; else NAME="1.0.1"; fi
+          if [ -n "$REF" ]; then NAME="${REF#v}"; else NAME="1.0.2"; fi
           echo "tag=$REF" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "DSH_VERSION_NAME=$NAME" >> "$GITHUB_ENV"
@@ -78,6 +76,17 @@ jobs:
           mkdir -p dist
           cp "$APK" "dist/dsh-android-${{ steps.ver.outputs.name }}.apk"
           sha256sum dist/*.apk | tee dist/SHA256SUMS.txt
+          for f in dist/*.apk; do sha256sum "$f" | awk -v n="$(basename "$f")" '{print $1"  "n}' > "$f.sha256"; done
+          APKF=$(ls dist/*.apk | head -1)
+          python3 - "$APKF" "${{ steps.ver.outputs.tag }}" "${{ steps.ver.outputs.name }}" <<'PY'
+          import json, os, sys, hashlib, re
+          apk, tag, name = sys.argv[1], sys.argv[2] or ("v" + sys.argv[3]), sys.argv[3]
+          code = int(re.search(r'\?: "(\d+)"\)\.toInt\(\)', open("app/build.gradle.kts").read()).group(1))
+          notes = open("RELEASE_NOTES.md", encoding="utf-8").read() if os.path.exists("RELEASE_NOTES.md") else ""
+          json.dump({"tag": tag, "versionName": name, "versionCode": code, "apk": os.path.basename(apk), "size": os.path.getsize(apk),
+                     "sha256": hashlib.sha256(open(apk, "rb").read()).hexdigest(), "notes": notes},
+                    open("dist/latest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+          PY
 
       - uses: actions/upload-artifact@v4
         with:
@@ -102,4 +111,6 @@ jobs:
           body_path: RELEASE_NOTES.md
           files: |
             dist/*.apk
+            dist/*.apk.sha256
+            dist/latest.json
             dist/SHA256SUMS.txt

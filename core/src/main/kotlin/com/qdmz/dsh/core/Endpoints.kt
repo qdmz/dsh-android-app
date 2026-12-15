@@ -135,6 +135,13 @@ class DshApi(val client: ApiClient) {
     suspend fun gitPrReady(ws: String, repo: String?, number: Int) = post("/git/pr/ready", gb(ws, repo, "number" to number))
     suspend fun gitPrMerge(ws: String, repo: String?, number: Int, method: String) = post("/git/pr/merge", gb(ws, repo, "number" to number, "method" to method))
 
+    /* ── 后台任务 / 过程时间线 / 监控 ── */
+    suspend fun jobsCancel(sessionId: String?, jobId: String) = post("/jobs/cancel", jsonOf("sessionId" to sessionId?.ifBlank { null }, "jobId" to jobId))
+    suspend fun runTimeline(sessionId: String, turn: Int? = null) = get("/session/run-timeline", "sessionId" to sessionId, "turn" to turn?.toString())
+    suspend fun monitor(rev: String? = null) = get("/monitor", "rev" to rev)
+    suspend fun sideQuestion(body: JsonObject) = post("/session/side-question", body)
+    suspend fun teamMode(body: JsonObject) = post("/session/team-mode", body)
+
     /* ── 子代理 ── */
     suspend fun subagents(sessionId: String) = get("/subagents", "sessionId" to sessionId)
     suspend fun subagentPrompt(parent: String, child: String, content: List<JsonObject>, clientMessageId: String) =
@@ -205,7 +212,17 @@ class DshApi(val client: ApiClient) {
     suspend fun channelSave(id: String?, name: String, protocol: String, baseUrl: String, models: List<JsonObject>) =
         post("/channels/save", jsonOf("id" to id?.ifBlank { null }, "name" to name, "protocol" to protocol, "baseUrl" to baseUrl, "models" to models))
     suspend fun channelDelete(id: String) = post("/channels/delete", jsonOf("id" to id))
-    suspend fun deepseekAccount() = get("/deepseek-account")
+    /**
+     * DeepSeek 账号（只读）。宿主强制要求 version / locale / timezoneOffsetSeconds 三个查询参数
+     * （缺一个就回 400 bad-request），timezone（IANA 名）可选。
+     */
+    suspend fun deepseekAccount(
+        version: String,
+        locale: String = java.util.Locale.getDefault().toLanguageTag(),
+        timezoneOffsetSeconds: Int = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 1000,
+        timezone: String? = java.util.TimeZone.getDefault().id,
+    ) = get("/deepseek-account", "version" to version.ifBlank { "0" }, "locale" to locale.ifBlank { "zh-CN" },
+        "timezoneOffsetSeconds" to timezoneOffsetSeconds.toString(), "timezone" to timezone?.ifBlank { null })
 
     /* ── 收件箱 / 上传 / 其它开关 ── */
     suspend fun inboxStatus() = get("/inbox/status")
@@ -215,6 +232,12 @@ class DshApi(val client: ApiClient) {
     suspend fun setNarration(enabled: Boolean) = post("/narration", jsonOf("enabled" to enabled))
     suspend fun projectWrites(path: String) = get("/project/writes", private = jsonOf("path" to path))
     suspend fun setProjectWrites(path: String, paused: Boolean) = post("/project/writes", jsonOf("path" to path, "paused" to paused))
+
+    /* ── 内置浏览器 / 网页版 ── */
+    /** 宿主网页版：{ available, port, token } 或 { available:false, reason }。需要 manage 权限。 */
+    suspend fun hostWeb() = get("/host-web")
+    fun previewProxy(port: Int, host: String = "localhost", scheme: String = "http", webapp: Boolean = false, onError: (String) -> Unit = {}) =
+        PreviewProxy(client, port, host, scheme, webapp, onError = onError)
 
     /* ── 中转控制 ── */
     suspend fun relayConfig() = get("/relay/config")

@@ -1,5 +1,9 @@
 package com.qdmz.dsh.ui
 
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -8,20 +12,52 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.qdmz.dsh.core.str
+import com.qdmz.dsh.core.objs
+import com.qdmz.dsh.core.userText
 import com.qdmz.dsh.data.AppState
+import com.qdmz.dsh.ui.components.toast
 import com.qdmz.dsh.ui.screens.*
 import com.qdmz.dsh.ui.theme.DshTheme
+import com.qdmz.dsh.update.UpdateDialog
+import com.qdmz.dsh.update.UpdateState
 import kotlinx.coroutines.launch
 
 val LocalDrawer = staticCompositionLocalOf<() -> Unit> { {} }
+/** 宽屏（侧栏常驻）时顶层页不再画菜单按钮。 */
+val LocalWide = staticCompositionLocalOf { false }
+
+/** 窗口宽度档位（Material WindowSizeClass 断点：<600 compact，600–840 medium，≥840 expanded）。 */
+enum class WidthClass { Compact, Medium, Expanded }
+
+@Composable
+fun widthClass(): WidthClass {
+    val w = LocalConfiguration.current.screenWidthDp
+    return when { w >= 840 -> WidthClass.Expanded; w >= 600 -> WidthClass.Medium; else -> WidthClass.Compact }
+}
 
 @Composable
 fun DshRoot() {
     val theme by AppState.theme.collectAsState()
     val host by AppState.host.collectAsState()
+    val ctx = LocalContext.current
+    // 屏幕方向（auto / portrait / landscape），持久化在偏好里
+    val orientation = AppState.orientation.collectAsState().value
+    LaunchedEffect(orientation) {
+        (ctx as? Activity)?.requestedOrientation = when (orientation) {
+            "portrait" -> ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
+            "landscape" -> ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
+            else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+    LaunchedEffect(Unit) { UpdateState.silentCheck() }
     DshTheme(theme) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             val pendingPair by AppState.pendingPairText.collectAsState()
@@ -30,87 +66,235 @@ fun DshRoot() {
                 BackHandler(enabled = host != null) { AppState.pendingPairText.value = null; if (Nav.top == Route.Pair) Nav.pop() }
             } else {
                 MainWithDrawer()
+                ShareTargetDialog()
             }
+            val upd by UpdateState.available.collectAsState()
+            val show by UpdateState.showDialog.collectAsState()
+            if (show) upd?.let { r -> UpdateDialog(r) { UpdateState.showDialog.value = false } }
         }
     }
 }
 
-private data class DrawerItem(val label: String, val icon: ImageVector, val route: Route)
+private data class DrawerItem(val zh: String, val en: String, val icon: ImageVector, val route: Route, val group: Int)
 
 private val drawerItems = listOf(
-    DrawerItem("会话", Icons.Default.Forum, Route.Sessions),
-    DrawerItem("工作区与文件", Icons.Default.Folder, Route.Workspaces),
-    DrawerItem("定时任务", Icons.Default.Schedule, Route.Schedules),
-    DrawerItem("插件管理", Icons.Default.Extension, Route.Plugins),
-    DrawerItem("模型与渠道", Icons.Default.Hub, Route.Channels),
-    DrawerItem("宿主设置", Icons.Default.Tune, Route.HostSettings),
-    DrawerItem("Agent 预设与技能", Icons.Default.Psychology, Route.PresetsSkills),
-    DrawerItem("设备与连接", Icons.Default.Devices, Route.Devices),
-    DrawerItem("用量统计", Icons.Default.BarChart, Route.Stats),
-    DrawerItem("接口控制台", Icons.Default.Terminal, Route.Console),
-    DrawerItem("App 设置", Icons.Default.Settings, Route.Settings),
+    DrawerItem("概览", "Overview", Icons.Default.Dashboard, Route.Home, 0),
+    DrawerItem("会话", "Sessions", Icons.Default.Forum, Route.Sessions, 0),
+    DrawerItem("工作区与文件", "Workspaces & files", Icons.Default.Folder, Route.Workspaces, 0),
+    DrawerItem("内置浏览器", "Browser", Icons.Default.Language, Route.Browser, 0),
+    DrawerItem("定时任务", "Schedules", Icons.Default.Schedule, Route.Schedules, 0),
+    DrawerItem("插件管理", "Plugins", Icons.Default.Extension, Route.Plugins, 1),
+    DrawerItem("模型与渠道", "Models & channels", Icons.Default.Hub, Route.Channels, 1),
+    DrawerItem("MCP 服务器", "MCP servers", Icons.Default.Cable, Route.Mcp, 1),
+    DrawerItem("技能", "Skills", Icons.Default.AutoStories, Route.Skills, 1),
+    DrawerItem("Agent 预设", "Agent presets", Icons.Default.Psychology, Route.PresetsSkills, 1),
+    DrawerItem("宿主设置", "Host settings", Icons.Default.Tune, Route.HostSettings, 1),
+    DrawerItem("设备与连接", "Devices & links", Icons.Default.Devices, Route.Devices, 2),
+    DrawerItem("用量统计", "Usage", Icons.Default.BarChart, Route.Stats, 2),
+    DrawerItem("接口控制台", "API console", Icons.Default.Terminal, Route.Console, 2),
+    DrawerItem("App 设置", "App settings", Icons.Default.Settings, Route.Settings, 2),
 )
+
+@Composable
+private fun DrawerContent(onPick: (Route) -> Unit) {
+    val host by AppState.host.collectAsState()
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+        Row(Modifier.padding(start = 24.dp, top = 24.dp, end = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            com.qdmz.dsh.ui.components.IconBadge(Icons.Default.Hub, MaterialTheme.colorScheme.primary, 40)
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(L.t("DSH 移动端", "DSH Mobile"), style = MaterialTheme.typography.titleLarge)
+                Text(host?.hostName?.ifBlank { null } ?: host?.instanceId?.take(12) ?: "", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        var lastGroup = -1
+        drawerItems.forEach { item ->
+            if (item.group != lastGroup) {
+                if (lastGroup >= 0) HorizontalDivider(Modifier.padding(horizontal = 28.dp, vertical = 6.dp))
+                Text(when (item.group) { 0 -> L.t("工作", "Work"); 1 -> L.t("宿主管理", "Host"); else -> L.t("其它", "More") },
+                    Modifier.padding(start = 28.dp, top = 8.dp, bottom = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                lastGroup = item.group
+            }
+            NavigationDrawerItem(
+                label = { Text(L.t(item.zh, item.en), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                icon = { Icon(item.icon, null) },
+                selected = Nav.stack.firstOrNull() == item.route,
+                onClick = { onPick(item.route) },
+                modifier = Modifier.padding(horizontal = 12.dp),
+            )
+        }
+    }
+}
 
 @Composable
 private fun MainWithDrawer() {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
-    val host by AppState.host.collectAsState()
+    val wc = widthClass()
+    val layout = AppState.layoutMode.collectAsState().value
+    val landscape = LocalConfiguration.current.screenWidthDp > LocalConfiguration.current.screenHeightDp
+    // 双栏：平板宽度自动开；「平板双栏」模式下手机横屏也开；「手机单栏」强制关
+    val twoPane = when (layout) { "single" -> false; "dual" -> wc != WidthClass.Compact || landscape; else -> wc != WidthClass.Compact }
+    Nav.twoPane = twoPane
     BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
     BackHandler(enabled = !drawerState.isOpen && Nav.canPop) { Nav.pop() }
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        gesturesEnabled = !Nav.canPop,
-        drawerContent = {
-            ModalDrawerSheet {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text("DSH 移动端", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 24.dp, top = 24.dp))
-                    Text(host?.hostName?.ifBlank { null } ?: host?.instanceId?.take(12) ?: "", style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 24.dp, bottom = 12.dp))
-                    drawerItems.forEach { item ->
-                        NavigationDrawerItem(
-                            label = { Text(item.label) },
-                            icon = { Icon(item.icon, null) },
-                            selected = Nav.stack.firstOrNull() == item.route,
-                            onClick = { scope.launch { drawerState.close() }; Nav.root(item.route) },
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
+    if (twoPane) {
+        Row(Modifier.fillMaxSize()) {
+            if (wc == WidthClass.Expanded) {
+                PermanentDrawerSheet(Modifier.width(264.dp).fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))) {
+                    DrawerContent { Nav.root(it) }
+                }
+            } else {
+                NavigationRail(Modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))) {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        drawerItems.forEach { item ->
+                            NavigationRailItem(selected = Nav.stack.firstOrNull() == item.route, onClick = { Nav.root(item.route) },
+                                icon = { Icon(item.icon, L.t(item.zh, item.en)) },
+                                label = { Text(L.t(item.zh, item.en).take(4), maxLines = 1, style = MaterialTheme.typography.labelSmall) })
+                        }
                     }
                 }
             }
-        },
-    ) {
-        CompositionLocalProvider(LocalDrawer provides { scope.launch { drawerState.open() } }) {
-            when (val r = Nav.top) {
-                Route.Sessions -> SessionListScreen(archived = false)
-                Route.Archived -> SessionListScreen(archived = true)
-                is Route.Chat -> key(r.sessionId) { ChatScreen(r.sessionId, r.title) }
-                is Route.Subagents -> SubagentsScreen(r.sessionId)
-                is Route.SubagentChat -> key(r.childSessionId) { SubagentChatScreen(r) }
-                Route.Workspaces -> WorkspacesScreen()
-                is Route.Files -> key(r.path) { FilesScreen(r) }
-                is Route.FilePreview -> key(r.path) { FilePreviewScreen(r) }
-                is Route.Git -> key(r.workspaceId, r.repo) { GitScreen(r) }
-                Route.Plugins -> PluginsScreen()
-                Route.Channels -> ChannelsScreen()
-                Route.HostSettings -> HostSettingsScreen()
-                Route.Schedules -> SchedulesScreen()
-                is Route.ScheduleEdit -> ScheduleEditScreen(r)
-                Route.PresetsSkills -> PresetsSkillsScreen()
-                Route.Devices -> DevicesScreen()
-                Route.Console -> ConsoleScreen()
-                Route.Settings -> SettingsScreen()
-                Route.SelfTest -> SelfTestScreen()
-                Route.Stats -> StatsScreen()
-                Route.Pair -> PairScreen(null)
+            CompositionLocalProvider(LocalWide provides true) {
+                Box(Modifier.weight(1f)) { TwoPaneContent() }
             }
+        }
+    } else {
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            gesturesEnabled = !Nav.canPop,
+            drawerContent = { ModalDrawerSheet { DrawerContent { scope.launch { drawerState.close() }; Nav.root(it) } } },
+        ) {
+            CompositionLocalProvider(LocalDrawer provides { scope.launch { drawerState.open() } }) { RouteContent(Nav.top) }
         }
     }
 }
 
-/** 顶层页左上角的菜单按钮。 */
+/** 宽屏：会话列表 + 聊天左右并排；其它页面整块显示。 */
+@Composable
+private fun TwoPaneContent() {
+    val top = Nav.top
+    val base = Nav.stack.firstOrNull()
+    if ((base == Route.Sessions || base == Route.Archived) && (top is Route.Chat || top == base)) {
+        Row(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(0.4f)) { RouteContent(base) }
+            VerticalDivider()
+            Box(Modifier.weight(0.6f)) {
+                if (top is Route.Chat) RouteContent(top)
+                else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Default.Forum, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.outline)
+                    Text(L.t("选择左侧的会话", "Pick a session on the left"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    } else RouteContent(top)
+}
+
+@Composable
+private fun RouteContent(r: Route) {
+    when (r) {
+        Route.Home -> HomeScreen()
+        Route.Browser -> BrowserScreen()
+        Route.Mcp -> McpScreen()
+        Route.Skills -> SkillsScreen()
+        Route.Sessions -> SessionListScreen(archived = false)
+        Route.Archived -> SessionListScreen(archived = true)
+        is Route.Chat -> key(r.sessionId) { ChatScreen(r.sessionId, r.title) }
+        is Route.Subagents -> SubagentsScreen(r.sessionId)
+        is Route.SubagentChat -> key(r.childSessionId) { SubagentChatScreen(r) }
+        Route.Workspaces -> WorkspacesScreen()
+        is Route.Files -> key(r.path) { FilesScreen(r) }
+        is Route.FilePreview -> key(r.path) { FilePreviewScreen(r) }
+        is Route.Git -> key(r.workspaceId, r.repo) { GitScreen(r) }
+        Route.Plugins -> PluginsScreen()
+        Route.Channels -> ChannelsScreen()
+        Route.HostSettings -> HostSettingsScreen()
+        Route.Schedules -> SchedulesScreen()
+        is Route.ScheduleEdit -> ScheduleEditScreen(r)
+        Route.PresetsSkills -> PresetsSkillsScreen()
+        Route.Devices -> DevicesScreen()
+        Route.Console -> ConsoleScreen()
+        Route.Settings -> SettingsScreen()
+        Route.SelfTest -> SelfTestScreen()
+        Route.Stats -> StatsScreen()
+        Route.Pair -> PairScreen(null)
+    }
+}
+
+/** 顶层页左上角的菜单按钮（宽屏侧栏常驻时不画）。 */
 @Composable
 fun DrawerButton() {
+    if (LocalWide.current) return
     val open = LocalDrawer.current
-    IconButton(onClick = open) { Icon(Icons.Default.Menu, "菜单") }
+    IconButton(onClick = open) { Icon(Icons.Default.Menu, L.t("菜单", "Menu")) }
+}
+
+/**
+ * 从其它 App 分享进来（文字 / 文件），且当前不在聊天页时：问发到哪里——新对话，或上传到某个工作区。
+ * 聊天页打开时由聊天页自己接住（附到输入框 / 附件）。
+ */
+@Composable
+private fun ShareTargetDialog() {
+    val share by AppState.pendingShare.collectAsState()
+    val i = share ?: return
+    if (Nav.top is Route.Chat) return
+    val api = AppState.api ?: return
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    @Suppress("DEPRECATION") val uri: Uri? = i.getParcelableExtra(Intent.EXTRA_STREAM)
+    val text = i.getStringExtra(Intent.EXTRA_TEXT)
+    var workspaces by remember { mutableStateOf<List<kotlinx.serialization.json.JsonObject>?>(null) }
+    var busy by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { workspaces = try { api.workspaces().objs("items") } catch (_: Exception) { emptyList() } }
+    AlertDialog(onDismissRequest = { if (busy == null) AppState.pendingShare.value = null },
+        icon = { Icon(Icons.Default.Share, null) },
+        title = { Text(L.t("收到分享", "Shared to DSH")) },
+        text = {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                Text(if (uri != null) L.t("文件：", "File: ") + (uri.lastPathSegment ?: "") else L.t("文字：", "Text: ") + (text ?: "").take(120), style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(8.dp))
+                busy?.let { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(it, style = MaterialTheme.typography.labelSmall) }
+                ListItem(headlineContent = { Text(L.t("发到新对话", "Start a new chat")) }, leadingContent = { Icon(Icons.Default.AddComment, null) },
+                    modifier = Modifier.padding(0.dp).let { m -> m },
+                    trailingContent = { TextButton(enabled = busy == null, onClick = {
+                        busy = L.t("新建会话…", "Creating session…")
+                        scope.launch {
+                            try {
+                                val id = api.newSession(AppState.store.defaultCwd.ifBlank { null }).str("sessionId")
+                                Nav.root(Route.Sessions); Nav.push(Route.Chat(id, L.t("新会话", "New chat"))) // 聊天页会接住这条分享
+                            } catch (e: Exception) { toast(ctx, e.userText()); AppState.pendingShare.value = null }
+                            busy = null
+                        }
+                    }) { Text(L.t("选择", "Go")) } })
+                if (uri != null) {
+                    Text(L.t("上传到工作区", "Upload to a workspace"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
+                    val ws = workspaces
+                    if (ws == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    (listOf(null) + (ws ?: emptyList())).forEach { w ->
+                        val label = w?.let { it.str("title").ifBlank { it.str("path").substringAfterLast('/') } } ?: L.t("电脑收件箱", "Host inbox")
+                        ListItem(headlineContent = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            supportingContent = { w?.str("path")?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall) } },
+                            leadingContent = { Icon(if (w == null) Icons.Default.Inbox else Icons.Default.Folder, null) },
+                            trailingContent = { TextButton(enabled = busy == null, onClick = {
+                                busy = L.t("上传中…", "Uploading…")
+                                scope.launch {
+                                    try {
+                                        val cr = ctx.contentResolver
+                                        val name = cr.query(uri, null, null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(c.getColumnIndexOrThrow(android.provider.OpenableColumns.DISPLAY_NAME)) else null } ?: "shared.bin"
+                                        val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cr.openInputStream(uri)!!.use { it.readBytes() } }
+                                        val r = api.upload(name, bytes.size.toLong(), { off, len -> bytes.copyOfRange(off.toInt(), off.toInt() + len) },
+                                            destPath = w?.str("path")?.ifBlank { null }) { done -> busy = L.t("上传中… ", "Uploading… ") + com.qdmz.dsh.ui.components.formatBytes(done) }
+                                        toast(ctx, L.t("已上传：", "Uploaded: ") + r.str("path").ifBlank { name })
+                                        AppState.pendingShare.value = null
+                                    } catch (e: Exception) { toast(ctx, e.userText()) }
+                                    busy = null
+                                }
+                            }) { Text(L.t("上传", "Upload")) } })
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = { AppState.pendingShare.value = null }, enabled = busy == null) { Text(L.t("取消", "Cancel")) } })
 }

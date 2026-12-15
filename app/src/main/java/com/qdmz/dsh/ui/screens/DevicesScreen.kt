@@ -81,7 +81,7 @@ private fun ConnectionTab() {
             )
         }
         SectionHeader("宿主状态") { TextButton(onClick = { status.reload() }) { Text("刷新") } }
-        status.state.data?.let { JsonTree(it, startExpanded = false) } ?: Text(status.state.error ?: "加载中…", Modifier.padding(16.dp))
+        status.state.data?.let { ReadableData(it, hideKeys = setOf("p2p", "cloudflare", "customRoutes", "forgeCapabilities", "subagentCapabilities", "relayUrls")) } ?: status.state.error?.let { ErrorCard(it, status.state.cause) { status.reload() } } ?: SkeletonList(2)
         SectionHeader("已配对的电脑（${hosts.size}）")
         hosts.forEach { hs ->
             ListItem(modifier = Modifier.clickable { AppState.switchTo(hs.instanceId); HostWatcher.resetForHost(); Nav.root(Route.Sessions) },
@@ -169,9 +169,9 @@ private fun RelayTab() {
                 OutlinedButton(onClick = { scope.act(ctx) { result = api.relayCheckPort() } }) { Text("检查端口") }
                 OutlinedButton(onClick = { scope.act(ctx, "已重启中转边车") { result = api.relayRestartSidecar() } }) { Text("重启边车") }
             }
-            result?.let { SectionHeader("结果"); JsonTree(it, startExpanded = true) }
+            result?.let { SectionHeader("结果"); ReadableData(it) }
             SectionHeader("完整配置")
-            JsonTree(c, startExpanded = false)
+            ReadableData(c)
         }
     }
     edit?.let { (key, cur) -> InputDialog("修改 $key", cur, number = key == "lanPort", onDismiss = { edit = null }) { v ->

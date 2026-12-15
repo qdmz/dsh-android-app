@@ -408,6 +408,18 @@ class ApiClient(
         return handle
     }
 
+    /**
+     * 打开一条 WebSocket 升级路由（/preview 等）：与普通请求同一套签名头，帧是裸字节（不另做信封）。
+     * 返回 null 表示当前没有可用地址。
+     */
+    fun openWebSocket(path: String, query: List<Pair<String, String>>, listener: okhttp3.WebSocketListener): okhttp3.WebSocket? {
+        val s = session
+        val base = s.candidates.getOrNull(s.activeCandidate)?.url ?: s.candidates.firstOrNull()?.url ?: return null
+        val b = build("GET", path, base, query)
+        val req = Request.Builder().url(b.url.toHttpUrl()).headers(b.headers).build()
+        return streamHttp.newWebSocket(req, listener)
+    }
+
     companion object {
         /** 只保留 RFC 3986 非保留字符，其余一律 %XX（大写），保证 OkHttp 不再改写、签名与线上一致。 */
         fun encodeComponent(s: String): String {

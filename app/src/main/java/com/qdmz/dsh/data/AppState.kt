@@ -26,6 +26,10 @@ object AppState {
     val hosts: StateFlow<List<HostSession>> = _hosts
 
     val theme = MutableStateFlow("system")
+    /** 屏幕方向：auto / portrait / landscape。 */
+    val orientation = MutableStateFlow("auto")
+    /** 布局：auto / single（手机单栏）/ dual（平板双栏，手机横屏也双栏）。 */
+    val layoutMode = MutableStateFlow("auto")
 
     @Volatile var api: DshApi? = null
         private set
@@ -41,6 +45,8 @@ object AppState {
     fun init(context: Context) {
         store = Store(context)
         theme.value = store.theme
+        orientation.value = store.prefs.getString("orientation", "auto") ?: "auto"
+        layoutMode.value = store.prefs.getString("layoutMode", "auto") ?: "auto"
         val list = store.hosts()
         _hosts.value = list
         val active = list.firstOrNull { it.instanceId == store.activeInstance } ?: list.firstOrNull()
@@ -122,4 +128,6 @@ object AppState {
     }
 
     fun setTheme(v: String) { store.theme = v; theme.value = v }
+    fun setOrientation(v: String) { store.prefs.edit().putString("orientation", v).apply(); orientation.value = v }
+    fun setLayoutMode(v: String) { store.prefs.edit().putString("layoutMode", v).apply(); layoutMode.value = v }
 }

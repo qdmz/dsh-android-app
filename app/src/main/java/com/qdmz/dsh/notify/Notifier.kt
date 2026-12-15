@@ -22,6 +22,7 @@ object Notifier {
     const val CH_ATTENTION = "attention"
     const val CH_DONE = "done"
     const val CH_SERVICE = "service"
+    const val CH_SUBAGENT = "subagent"
 
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -29,6 +30,7 @@ object Notifier {
             description = "宿主上的会话在等你审批或回答问题"
         })
         nm.createNotificationChannel(NotificationChannel(CH_DONE, "会话完成 / 出错", NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(NotificationChannel(CH_SUBAGENT, "子代理完成", NotificationManager.IMPORTANCE_DEFAULT))
         nm.createNotificationChannel(NotificationChannel(CH_SERVICE, "后台连接", NotificationManager.IMPORTANCE_MIN).apply {
             description = "保持与电脑的加密长连接"
             setShowBadge(false)
@@ -46,9 +48,9 @@ object Notifier {
         return PendingIntent.getActivity(ctx, sessionId?.hashCode() ?: 0, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
-    fun notifySession(ctx: Context, sessionId: String, title: String, text: String, attention: Boolean) {
+    fun notifySession(ctx: Context, sessionId: String, title: String, text: String, attention: Boolean, channel: String? = null) {
         if (!canPost(ctx)) return
-        val n = NotificationCompat.Builder(ctx, if (attention) CH_ATTENTION else CH_DONE)
+        val n = NotificationCompat.Builder(ctx, channel ?: if (attention) CH_ATTENTION else CH_DONE)
             .setSmallIcon(R.drawable.ic_notify)
             .setContentTitle(title)
             .setContentText(text)

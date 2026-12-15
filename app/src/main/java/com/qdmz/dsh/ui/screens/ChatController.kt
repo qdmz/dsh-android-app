@@ -37,6 +37,9 @@ class ChatController(val api: DshApi, val sessionId: String, private val scope: 
     var pendingSelection by mutableStateOf<JsonObject?>(null)
     var interactionError by mutableStateOf<String?>(null)
     var tailVersion by mutableStateOf(0)
+    /** 后台任务（session/jobs 整帧）与工作流运行（session/workflow-runs）。空数组 = 都结束了。 */
+    var jobs by mutableStateOf<List<JsonObject>>(emptyList())
+    var workflowRuns by mutableStateOf<List<JsonObject>>(emptyList())
 
     private var lastSeq = 0L
     private var stream: ApiClient.StreamHandle? = null
@@ -206,7 +209,9 @@ class ChatController(val api: DshApi, val sessionId: String, private val scope: 
             }
             "assistant/message" -> { streamingText = ""; schedulePull() }
             "session/resync-required" -> pullIncremental()
-            "session/turn-facts", "session/workflow-runs", "session/queue", "session/jobs", "session/event", "session/projection" -> {}
+            "session/jobs" -> jobs = p.objs("jobs")
+            "session/workflow-runs" -> workflowRuns = p.objs("runs")
+            "session/turn-facts", "session/queue", "session/event", "session/projection" -> {}
             else -> if (seq >= 0) schedulePull()
         }
     }

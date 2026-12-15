@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.qdmz.dsh.ui.components
 
 import android.content.Context
@@ -14,6 +16,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -94,7 +97,7 @@ fun <T> LoadView(loader: Loader<T>, modifier: Modifier = Modifier, content: @Com
                 content(st.data)
                 if (st.error != null) Text(st.error, color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp))
             }
-            st.loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+            st.loading -> SkeletonList()
             st.error != null -> ErrorBox(st.error, st.cause) { loader.reload() }
         }
         if (st.loading && st.data != null) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
@@ -103,29 +106,34 @@ fun <T> LoadView(loader: Loader<T>, modifier: Modifier = Modifier, content: @Com
 
 @Composable
 fun ErrorBox(msg: String, cause: Throwable? = null, onRetry: (() -> Unit)? = null) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Icon(Icons.Default.ErrorOutline, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(40.dp))
-        Spacer(Modifier.height(8.dp))
-        ErrorDetails(msg, cause)
-        if (onRetry != null) {
-            Spacer(Modifier.height(12.dp))
-            OutlinedButton(onClick = onRetry) { Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(4.dp)); Text("重试") }
-        }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp), verticalArrangement = Arrangement.Center) {
+        ErrorCard(msg, cause, onRetry = onRetry)
     }
 }
 
-/** 列表里内嵌的错误卡片：文案 + 诊断标签（HTTP 码 · 宿主 code · 端点）+ 复制诊断 + 可选重试。 */
+/**
+ * 统一的错误卡片：中文标题 + 原因 + 可照做的修复步骤（认得出的宿主问题）+ 诊断标签 / 复制诊断 + 重试。
+ * 宿主的英文原话收在「技术细节」里，不再直接糊在用户脸上。
+ */
 @Composable
 fun ErrorCard(msg: String, cause: Throwable? = null, modifier: Modifier = Modifier, onRetry: (() -> Unit)? = null) {
+    val hint = hostHintOf(cause)
     Card(modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f))) {
-        Column(Modifier.padding(12.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                Icon(Icons.Default.ErrorOutline, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)),
+        shape = MaterialTheme.shapes.medium) {
+        Column(Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.ErrorOutline, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f)) { ErrorDetails(msg, cause, center = false) }
+                Text(friendlyMessage(msg, cause), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
             }
-            if (onRetry != null) TextButton(onClick = onRetry, Modifier.align(Alignment.End)) { Icon(Icons.Default.Refresh, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("重试") }
+            Spacer(Modifier.height(6.dp))
+            if (hint != null) FixStepsView(hint)
+            else if (friendlyMessage(msg, cause) != msg) SelectionContainer { Text(msg, style = MaterialTheme.typography.bodySmall) }
+            ErrorDetails(msg, cause, center = false)
+            if (onRetry != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                FilledTonalButton(onClick = onRetry) { Icon(Icons.Default.Refresh, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(com.qdmz.dsh.ui.L.t("重试", "Retry")) }
+            }
         }
     }
 }
@@ -134,19 +142,25 @@ fun ErrorCard(msg: String, cause: Throwable? = null, modifier: Modifier = Modifi
 private fun ErrorDetails(msg: String, cause: Throwable?, center: Boolean = true) {
     val ctx = LocalContext.current
     val api = cause as? com.qdmz.dsh.core.ApiError
-    val align = if (center) Alignment.CenterHorizontally else Alignment.Start
-    Column(horizontalAlignment = align) {
-        SelectionContainer { Text(msg, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-        if (cause != null) {
-            Spacer(Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                api?.chip?.takeIf { it.isNotBlank() }?.let { StatusChip(it, ok = false) }
-                api?.endpoint?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    if (cause == null) return
+    var open by remember { mutableStateOf(false) }
+    Column(horizontalAlignment = if (center) Alignment.CenterHorizontally else Alignment.Start) {
+        FlowRow(verticalArrangement = Arrangement.Center) {
+            TextButton(onClick = { open = !open }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, Modifier.size(16.dp))
+                Text(com.qdmz.dsh.ui.L.t("技术细节", "Details"), style = MaterialTheme.typography.labelMedium)
             }
             TextButton(onClick = {
                 copyText(ctx, "DSH 错误诊断", cause.diagnosticText())
                 toast(ctx, "已复制诊断信息")
-            }) { Text("复制诊断信息", style = MaterialTheme.typography.labelMedium) }
+            }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text(com.qdmz.dsh.ui.L.t("复制诊断信息", "Copy diagnostics"), style = MaterialTheme.typography.labelMedium) }
+        }
+        if (open) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                api?.chip?.takeIf { it.isNotBlank() }?.let { StatusChip(it, ok = false) }
+                api?.endpoint?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            SelectionContainer { Text(api?.hostMessage?.ifBlank { null } ?: msg, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
@@ -177,8 +191,10 @@ fun StatusChip(text: String, ok: Boolean? = null) {
 
 @Composable
 fun EmptyBox(text: String) {
-    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(Modifier.fillMaxWidth().padding(36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(Icons.Default.Inbox, null, Modifier.size(44.dp), tint = MaterialTheme.colorScheme.outline)
+        Spacer(Modifier.height(8.dp))
+        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -198,7 +214,7 @@ fun ScreenScaffold(
             TopAppBar(
                 title = {
                     Column {
-                        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
                         if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -207,6 +223,7 @@ fun ScreenScaffold(
                     if (Nav.canPop) IconButton(onClick = { Nav.pop() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") }
                 },
                 actions = actions,
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface, scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer),
             )
         },
         floatingActionButton = fab,
@@ -222,7 +239,7 @@ fun AiLabel(modifier: Modifier = Modifier) {
         Row(Modifier.padding(horizontal = 5.dp, vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.AutoAwesome, null, Modifier.size(11.dp), tint = MaterialTheme.colorScheme.onTertiaryContainer)
             Spacer(Modifier.width(2.dp))
-            Text("AI 生成", fontSize = 10.sp, color = MaterialTheme.colorScheme.onTertiaryContainer)
+            Text(com.qdmz.dsh.ui.L.t("AI 生成", "AI-generated"), fontSize = 10.sp, color = MaterialTheme.colorScheme.onTertiaryContainer)
         }
     }
 }
@@ -302,8 +319,8 @@ fun ChoiceDialog(title: String, options: List<Pair<String, String>>, selected: S
 @Composable
 fun KeyValue(key: String, value: String, mono: Boolean = false) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-        Text(key, Modifier.width(110.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        SelectionContainer(Modifier.weight(1f)) {
+        Text(key, Modifier.weight(0.36f), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        SelectionContainer(Modifier.weight(0.64f)) {
             Text(value, style = MaterialTheme.typography.bodySmall, fontFamily = if (mono) FontFamily.Monospace else null)
         }
     }

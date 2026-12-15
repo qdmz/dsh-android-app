@@ -82,4 +82,39 @@ class Store(context: Context) {
     var commitModel: String
         get() = prefs.getString("commitModel", "") ?: ""
         set(v) { prefs.edit().putString("commitModel", v).apply() }
+
+    /** 启动时静默检查更新（每天至多一次）。 */
+    var autoUpdateCheck: Boolean
+        get() = prefs.getBoolean("autoUpdateCheck", true)
+        set(v) { prefs.edit().putBoolean("autoUpdateCheck", v).apply() }
+
+    var lastUpdateCheck: Long
+        get() = prefs.getLong("lastUpdateCheck", 0)
+        set(v) { prefs.edit().putLong("lastUpdateCheck", v).apply() }
+
+    /** 下载线路："" = 自动；"direct"；或镜像前缀。 */
+    var updateMirror: String
+        get() = prefs.getString("updateMirror", "") ?: ""
+        set(v) { prefs.edit().putString("updateMirror", v).apply() }
+
+    var skippedVersion: String
+        get() = prefs.getString("skippedVersion", "") ?: ""
+        set(v) { prefs.edit().putString("skippedVersion", v).apply() }
+
+    /** 浏览器最近打开的端口（逗号分隔）。 */
+    var recentPorts: String
+        get() = prefs.getString("recentPorts", "3000,5173,8080") ?: ""
+        set(v) { prefs.edit().putString("recentPorts", v).apply() }
+
+    var notifyApproval: Boolean
+        get() = prefs.getBoolean("notifyApproval", true)
+        set(v) { prefs.edit().putBoolean("notifyApproval", v).apply() }
+
+    var notifyDone: Boolean
+        get() = prefs.getBoolean("notifyDone", true)
+        set(v) { prefs.edit().putBoolean("notifyDone", v).apply() }
+
+    var notifySubagent: Boolean
+        get() = prefs.getBoolean("notifySubagent", true)
+        set(v) { prefs.edit().putBoolean("notifySubagent", v).apply() }
 }
