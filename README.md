@@ -1,3 +1,5 @@
+[English](README.en.md) | 简体中文
+
 # DSH 移动端（Android）
 
 [DeepSeek Harness（DSH）](https://github.com/WNLUO/dsh-mobile-plugin) 的 Android 原生客户端：Kotlin + Jetpack Compose + Material 3。
@@ -12,6 +14,24 @@
 - 每次提交的构建产物：仓库 **Actions** 页面 → 对应运行 → Artifacts
 
 要求 Android 8.0（API 26）及以上。安装时需允许「安装未知来源应用」。
+
+**App 内更新（1.0.2 起）**：「App 设置 → 检查更新」查询 GitHub Releases，显示更新说明，下载 APK（直连慢或失败时自动换国内镜像，可在「下载线路」里指定），按大小与 `.sha256` 附件校验后交给系统安装器；也可开启「启动时自动检查（每天最多一次）」。所有 Release APK 用同一把密钥签名，可直接覆盖安装。
+
+## 宿主要求
+
+- 电脑 / 服务器上运行 DeepSeek Harness（`@deepseek-ai/dsh`，例如 0.2.3-alpha.3）并安装 **dsh-mobile-plugin**。
+- **推荐用 profile 方式启动**（`dsh web …`）。用无头 `node host.js` / `dsh-mobile-plugin` 命令启动时，DSH 没有 profile 上下文，会自动停用**设置服务、插件管理器、热重载**，于是宿主设置、渠道增删改、默认模型、MCP 服务器、插件安装 / 启停都不可用（App 会显示中文修复步骤）。修复：
+
+```bash
+npm i -g @deepseek-ai/dsh                          # 与插件同一代
+dsh plugin --profile web add dsh-mobile-plugin     # 已装可跳过
+dsh web --no-open --port 3080 \
+  --patch ~/.dsh/profiles/web/node_modules/dsh-mobile-plugin/cordis.patch.yml \
+  --patch ~/.dsh/profiles/web/node_modules/dsh-mobile-plugin/cordis.mobile-host.yml
+```
+
+  DSH_HOME 保持原目录，配对与会话都在里面，无需重新配对。若本来就是 `dsh web` 启动，检查 `~/.dsh/profiles/<profile>/cordis.patch.yml` 里是否有把 `settings` / `config-editor` / `plugin-manager` 设成 `disabled: true` 的行。
+- **自建渠道的 API Key**：手机协议不传 Key。在电脑的 `~/.dsh/.env`（或自定义 DSH_HOME 下的 `.env`）追加 `OFM_<渠道ID大写>_KEY=sk-…` 后重启 DSH。App 新建渠道时可填 Key 由手机直接获取模型清单，保存后会给出这一行供复制。
 
 ## 与电脑配对
 
@@ -38,7 +58,7 @@
 | 模块 | 功能 |
 | --- | --- |
 | 会话 | 列表（置顶、运行中 / 待审批 / 出错 / 完成标记、事件流即时刷新）、标题 / 目录搜索 + 宿主正文检索、新建（选工作区 / Agent 预设）、重命名、置顶、归档 / 恢复（运行中确认后停止并归档）、清空已归档、分叉 |
-| 聊天 | SSE 流式输出、过程步骤（实时 live-steps，点开看参数 / 输出 / 文件 diff / 思考）、Markdown（代码高亮、表格、任务列表）、图片消息、交付文件预览、审批卡（允许一次 / 拒绝附理由）、提问卡与计划评审、运行中**排队 / 插话（steer）**、停止、失败重发（clientMessageId 去重）、断线轮询 + 指数退避重连、加载更早消息 |
+| 聊天 | **语音输入**（系统语音识别，zh-CN）、**后台任务条**（可取消）、过程时间线、SSE 流式输出、过程步骤（实时 live-steps，点开看参数 / 输出 / 文件 diff / 思考）、Markdown（代码高亮、表格、任务列表）、图片消息、交付文件预览、审批卡（允许一次 / 拒绝附理由）、提问卡与计划评审、运行中**排队 / 插话（steer）**、停止、失败重发（clientMessageId 去重）、断线轮询 + 指数退避重连、加载更早消息 |
 | 模型 | 会话内切换模型与推理强度（select-model，失败则随下一条消息带上） |
 | 附件 | 图片（大图自动压缩，超限走分片上传换 uploadId）、**任意文件**分片上传到电脑收件箱后以 `@路径` 提及；上传优先 **v3 二进制分片**，老宿主回落 v2 base64 分片 |
 | 子代理 | 列表（模式 / 活动 / 在线）、查看消息、续话（文本 + 图片，按宿主能力）、打断 |
@@ -46,19 +66,25 @@
 | 工作区与文件 | 工作区增删改、目录选择器（磁盘根 / 主目录 / 新建文件夹）、文件浏览、文件预览（代码高亮、Markdown、图片）、保存到手机、上传到当前目录、新建 / 重命名 / 删除文件、暂停插件写入项目、收件箱 |
 | Git | 状态（暂存 / 未暂存 / 未跟踪 / 冲突）、单文件 diff、暂存 / 取消暂存、提交、**AI 写提交信息**（可选模型）、推送、历史与提交详情、分支切换 / 新建、多仓库切换、**GitHub PR**：列表、检查、评论、标为可评审、合并（squash / merge） |
 | 插件管理 | 已安装插件（启用 / 停用、说明文档、版本列表与安全更新、卸载、npm 源选择）、运行中模块、**插件市场**搜索与安装（先 inspect 再装，进度轮询、可取消）、按包名 / git 地址安装、移动端插件自身（版本、检查 / 立即更新、自动更新开关、推迟） |
-| 模型与渠道 | 渠道列表（自建 / 外部）、**新建 / 编辑 / 删除自建渠道**（协议、Base URL、宿主代问模型清单、勾选模型）、官方内置渠道一键导入、**模型能力配置**（上下文 / 最大输出 / 读图 / 推理档位，可从公开参数库搜索填充）、默认模型等模型相关设置、提供方清单、DeepSeek 账号（只读） |
+| 概览 | 宿主在线状态、运行中 / 待处理会话、今日 Token 与对话数、宿主缺失模块提醒与修复步骤、快捷入口、多宿主快速切换 |
+| 内置浏览器 | 经加密 `/preview` 字节管道（App 内回环代理）打开电脑上的本地端口（如 dev server 5173）或 **DSH 网页版**（一次性登录令牌），地址栏、端口选择、前进 / 后退 / 刷新 |
+| MCP 服务器 | 列表、添加 / 编辑（stdio 命令 + 参数 + 环境变量，或 Streamable HTTP 地址 + 请求头）、启停、删除；写宿主 `mcp-manager.servers`，即时生效 |
+| 技能 | 列表、渲染查看 SKILL.md、**安装**（网址 / GitHub 目录、zip、粘贴）、编辑、停用（移入回收站）/ 恢复 |
+| 模型与渠道 | 渠道列表（自建 / 外部；设置服务缺失时回落只读提供方清单）、**新建 / 编辑 / 删除自建渠道**（协议、Base URL、API Key 输入、宿主代问或手机直取模型清单、勾选模型）、官方内置渠道一键导入、**模型能力配置**（上下文 / 最大输出 / 读图 / 推理档位，可从公开参数库搜索填充）、默认模型等模型相关设置、提供方清单、DeepSeek 账号（只读） |
 | 宿主设置 | 全部设置命名空间（含插件设置），按字段元数据画开关 / 点选 / 数字 / 文本，其余字段 JSON 编辑，按路径 set / unset，revision 乐观并发，密钥槽状态 |
 | 定时任务 | 列表、暂停 / 恢复、立即运行、删除、运行历史、新建 / 编辑（间隔、每天、每周、Cron、指定时刻、延时、RRULE；投递到指定会话 / 新会话），会话内快速创建 |
 | Agent 预设与技能 | 预设查看、复制、删除、设为默认；技能列表、查看 / 编辑（revision CAS）、新建、删除、回收站恢复 |
 | 设备与连接 | 当前电脑信息、连接线路管理、宿主状态、多台电脑切换、配对另一台、解除配对（吊销凭据）、已配对设备吊销、**中转与局域网配置**（开关、地址、端口、策略、重连、诊断、探测、检查端口、重启边车）、收件箱清理与自动清理、过程播报开关 |
-| 其它 | 用量统计、**接口控制台**（对任意契约端点发加密请求，排障 / 覆盖未做专门界面的端点）、浅色 / 深色 / 动态取色主题、本地通知（审批 / 提问 / 完成 / 出错）、后台保持连接（前台服务） |
+| 其它 | 分享到 App（发到新对话 / 上传到工作区）、平板与横屏双栏 + 侧栏导航、屏幕方向与布局设置、语言切换（简体中文 / English，逐步覆盖）、通知分类开关（审批 / 完成 / 子代理）、App 内更新、用量统计、**接口控制台**（对任意契约端点发加密请求，排障 / 覆盖未做专门界面的端点）、浅色 / 深色 / 动态取色主题、本地通知（审批 / 提问 / 完成 / 出错）、后台保持连接（前台服务） |
 
 ## 契约不支持 / 未实现的部分
 
 **契约本身不支持（App 无法做到）**
 
 - **远程推送**：宿主推送只走 APNs（`push-notify.js`），没有 FCM / 其它 Android 推送通道的 token 上报端点。App 只能在进程存活时（前台，或开启「后台保持连接」前台服务）由事件流驱动本地通知；进程被系统杀掉后收不到提醒。
-- **在手机上填写渠道 API Key**：`channels/*` 明确「鉴权 Key 不经过这里」，自建渠道的 Key 由电脑端凭据（引用名 `OFM_<渠道ID>_KEY`）提供；宿主设置接口对密钥只回「是否已设置」。App 在宿主设置里保留了「写入密钥槽」入口（走 settings.mutate），宿主不接受时会如实报错。
+- **把渠道 API Key 存到电脑**：`channels/*` 明确「鉴权 Key 不经过这里」（`/credentials/set` 只在权限表里登记、0.5.188 仍无实现）。App 里填的 Key 只用于手机直接获取模型清单，保存后提示在电脑 `.env` 里配置 `OFM_<渠道ID>_KEY`。
+- **远程开启被停用的宿主模块**：`/plugins` 只读，`/plugin/market/enabled` 依赖插件管理器本身，没有能挂载设置服务的端点；只能在电脑上按上面的步骤改启动方式。
+- **MCP 连接状态 / 测试连接**：契约未暴露，只能显示配置状态。技能「停用」用回收站实现（契约无启停开关）。
 - **DeepSeek 账号登录 / 充值**：`deepseek-account` 只读投影。
 - **v1 六位手输配对码**：契约明确新客户端不应实现，App 只支持扫码 / 粘贴 v2 邀请。
 - **压缩响应（`X-Dsh-Accept-Enc: g` / `z` 字段）**：契约标注「待补」，App 不协商压缩。
@@ -66,10 +92,10 @@
 
 **契约有、但本版没做专门界面（可在「接口控制台」直接调用）**
 
-- 扩展卡片与扩展市场（`/extension/*`）、宠物包（`/pet/*`）、语音（`/voice/*`，含 WebSocket 流）、手机控制（`/phone/*`）、内置浏览器预览（`/preview`，WebSocket 升级）
+- 扩展卡片与扩展市场（`/extension/*`）、宠物包（`/pet/*`）、宿主语音（`/voice/*`）、手机控制（`/phone/*`）
 - Forge 评审与官方工作树（`/git/forge/*`、`/git/worktree/*`）、`/git/overview`
-- 后台任务（`/jobs/*`）、总管账本（`/supervisor/*`）、换机同步券（`/sync/*`）、历史密钥离线快照（`historyKey` 只落盘不用）
-- 会话的 side-question、team-mode、model-option、queue/update、run-timeline、stop-summary、changes、artifacts 等细分端点
+- 总管账本（`/supervisor/*`，0.5.188 未注册路由）、换机同步券（`/sync/*`）、历史密钥离线快照
+- 会话的 side-question、team-mode、model-option、queue/update、stop-summary、changes、artifacts 等细分端点；桌面小组件
 - `/tunnel`、`/p2p/rendezvous` 点对点隧道（App 只走 HTTP 直连 / 中转两条路）、远程电脑（`/remote-computers/*`）
 
 ## 构建
@@ -98,6 +124,10 @@ CI（`.github/workflows/android.yml`）：每次推送跑单元测试并构建 r
 core/   协议核心（Kotlin/JVM）：Bytes、E2ee、Pairing、ApiClient（信封/签名/SSE/分块下载/v3 上传）、Endpoints、Frames、SelfTest
 app/    Android 应用：Compose 界面、EncryptedSharedPreferences 存储、事件流守望与本地通知、前台服务
 ```
+
+## 致谢
+
+后端契约来自 WNLUO/dsh-mobile-plugin（MIT）；部分功能思路参考了作者自己的鸿蒙客户端与 DSH 桌面端，仅参考功能设计，未复制其代码。
 
 ## 许可
 
