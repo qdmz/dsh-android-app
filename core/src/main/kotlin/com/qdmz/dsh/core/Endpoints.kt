@@ -58,7 +58,7 @@ class DshApi(val client: ApiClient) {
     suspend fun attachment(sessionId: String, attachmentId: String) =
         post("/session/attachment", jsonOf("sessionId" to sessionId, "attachmentId" to attachmentId))
     suspend fun sessionStats(sessionId: String) = get("/session/stats", "sessionId" to sessionId)
-    suspend fun statsOverview() = get("/stats/overview")
+    suspend fun statsOverview(range: String? = null) = get("/stats/overview", "range" to range)
     suspend fun commands(sessionId: String) = get("/commands", "sessionId" to sessionId)
     suspend fun skills(sessionId: String) = get("/skills", "sessionId" to sessionId)
     /** 会话日志 ZIP（分块信封下载）。 */

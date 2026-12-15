@@ -183,6 +183,28 @@ class ApiClient(
         privateParams: JsonObject? = null,
         body: JsonObject? = null,
         retriedSkew: Boolean = false,
+        retriedTransient: Boolean = false,
+    ): JsonObject {
+        try {
+            return requestOnce(method, path, query, privateParams, body, retriedSkew)
+        } catch (e: ApiError) {
+            if (e.endpoint.isEmpty()) e.endpoint = path.removePrefix(API_PREFIX)
+            // 只读请求遇到中转超时（502/504）或宿主服务刚起来（503）时自动再试一次：
+            // 冷启动的宿主第一次 listBundles / settings.describe 可能超过中转的等待上限。
+            if (!retriedTransient && method == "GET" && e.httpStatus in setOf(502, 503, 504)) {
+                Thread.sleep(1500)
+                return requestBlocking(method, path, query, privateParams, body, retriedSkew, true)
+            }
+            throw e
+        }
+    }
+
+    private fun requestOnce(
+        method: String, path: String,
+        query: List<Pair<String, String>>,
+        privateParams: JsonObject?,
+        body: JsonObject?,
+        retriedSkew: Boolean,
     ): JsonObject {
         var built: Built? = null
         val (status, text) = overCandidates { _, base ->
@@ -202,12 +224,12 @@ class ApiClient(
                 val st = serverTimeOf(json)
                 if (st > 0) {
                     updateSession(session.copy(clockOffsetMs = st - System.currentTimeMillis()))
-                    return requestBlocking(method, path, query, privateParams, body, true)
+                    return requestOnce(method, path, query, privateParams, body, true)
                 }
             }
             throw err
         }
-        if (json == null) throw ApiError(status, "bad-response", "宿主回包不是合法 JSON")
+        if (json == null) throw ApiError(status, "bad-response", "宿主回包不是合法 JSON（${text.length} 字节）：${text.take(80)}")
         if (json.boolOrNull("ok") == false) throw toApiError(status, json, text)
         val env = json.o("env")
         if (env != null) {

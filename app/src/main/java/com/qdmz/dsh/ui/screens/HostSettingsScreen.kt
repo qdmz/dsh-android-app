@@ -28,7 +28,7 @@ fun HostSettingsScreen() {
     var filter by remember { mutableStateOf("") }
     ScreenScaffold("宿主设置", navigationIcon = { DrawerButton() }, actions = { IconButton(onClick = { loader.reload() }) { Icon(Icons.Default.Refresh, "刷新") } }) { pad ->
         LoadView(loader, Modifier.padding(pad)) { d ->
-            val list = d.objs("namespaces").filter { filter.isBlank() || it.str("ns").contains(filter, true) }
+            val list = d.objs("namespaces").distinctBy { it.str("ns") }.filter { filter.isBlank() || it.str("ns").contains(filter, true) }
             LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
                 item {
                     Column(Modifier.padding(12.dp)) {
@@ -39,7 +39,7 @@ fun HostSettingsScreen() {
                             placeholder = { Text("按命名空间筛选，如 llm / permission / mcp") }, leadingIcon = { Icon(Icons.Default.Search, null) })
                     }
                 }
-                items(list, key = { it.str("ns") }) { ns -> HostNamespaceCard(ns, writable = d.boolOrNull("writable") != false) { loader.reload(true) } }
+                items(list, key = { "ns:" + it.str("ns") }) { ns -> HostNamespaceCard(ns, writable = d.boolOrNull("writable") != false) { loader.reload(true) } }
             }
         }
     }
@@ -85,7 +85,7 @@ fun HostNamespaceCard(ns: JsonObject, writable: Boolean = true, onChanged: () ->
                 Row(Modifier.fillMaxWidth().clickable(enabled = writable) { editJson = k to v }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(k, style = MaterialTheme.typography.bodyMedium)
-                        Text(v.display().take(160), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(friendlyValue(v, k).take(160), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     if (writable) Icon(Icons.Default.Edit, "编辑", Modifier.size(16.dp))
                 }
@@ -132,7 +132,7 @@ private fun FieldEditor(f: JsonObject, v: JsonElement?, writable: Boolean, onSet
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(key, style = MaterialTheme.typography.bodyMedium)
-            if (f.str("type") != "boolean") Text(v.display().ifEmpty { "（未设置）" }.take(120), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (f.str("type") != "boolean") Text(friendlyValue(v, key).take(120), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         when (f.str("type")) {
             "boolean" -> Switch((v as? JsonPrimitive)?.booleanOrNull == true, { onSet(it) }, enabled = writable)
@@ -175,4 +175,16 @@ private fun PathSetDialog(onDismiss: () -> Unit, onDone: (List<String>, JsonElem
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } })
+}
+
+/** 设置值给人看的写法：未设置 / 分组数字 / 对象只报项数与键名 / 数组只报条数。 */
+fun friendlyValue(v: JsonElement?, key: String? = null): String = when (v) {
+    null, JsonNull -> "（未设置）"
+    is JsonPrimitive -> when {
+        v.isString -> v.content.ifEmpty { "（空字符串）" }
+        v.booleanOrNull != null -> if (v.boolean) "开" else "关"
+        else -> friendlyLeaf(key, v) ?: v.content
+    }
+    is JsonObject -> if (v.isEmpty()) "（空）" else "${v.size} 项：" + v.keys.take(5).joinToString("、") + if (v.size > 5) "…" else ""
+    is JsonArray -> if (v.isEmpty()) "（空列表）" else "${v.size} 条：" + v.take(3).joinToString("、") { (it as? JsonPrimitive)?.content ?: "{…}" } + if (v.size > 3) "…" else ""
 }

@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qdmz.dsh.core.userText
+import com.qdmz.dsh.core.diagnostic
 import com.qdmz.dsh.ui.Nav
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -55,7 +56,7 @@ fun CoroutineScope.act(ctx: Context, okText: String? = null, onDone: () -> Unit 
     }
 }
 
-class LoadState<T>(val data: T?, val error: String?, val loading: Boolean)
+class LoadState<T>(val data: T?, val error: String?, val loading: Boolean, val cause: Throwable? = null)
 
 class Loader<T>(private val scope: CoroutineScope, private val fetch: suspend () -> T) {
     var state by mutableStateOf(LoadState<T>(null, null, true))
@@ -67,7 +68,7 @@ class Loader<T>(private val scope: CoroutineScope, private val fetch: suspend ()
             state = try {
                 LoadState(fetch(), null, false)
             } catch (e: Exception) {
-                LoadState(state.data, e.userText(), false)
+                LoadState(state.data, e.userText(), false, e)
             }
         }
     }
@@ -94,22 +95,83 @@ fun <T> LoadView(loader: Loader<T>, modifier: Modifier = Modifier, content: @Com
                 if (st.error != null) Text(st.error, color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp))
             }
             st.loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-            st.error != null -> ErrorBox(st.error) { loader.reload() }
+            st.error != null -> ErrorBox(st.error, st.cause) { loader.reload() }
         }
         if (st.loading && st.data != null) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
     }
 }
 
 @Composable
-fun ErrorBox(msg: String, onRetry: (() -> Unit)? = null) {
-    Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+fun ErrorBox(msg: String, cause: Throwable? = null, onRetry: (() -> Unit)? = null) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Icon(Icons.Default.ErrorOutline, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(40.dp))
         Spacer(Modifier.height(8.dp))
-        SelectionContainer { Text(msg, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+        ErrorDetails(msg, cause)
         if (onRetry != null) {
             Spacer(Modifier.height(12.dp))
             OutlinedButton(onClick = onRetry) { Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(4.dp)); Text("重试") }
         }
+    }
+}
+
+/** 列表里内嵌的错误卡片：文案 + 诊断标签（HTTP 码 · 宿主 code · 端点）+ 复制诊断 + 可选重试。 */
+@Composable
+fun ErrorCard(msg: String, cause: Throwable? = null, modifier: Modifier = Modifier, onRetry: (() -> Unit)? = null) {
+    Card(modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f))) {
+        Column(Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Icon(Icons.Default.ErrorOutline, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) { ErrorDetails(msg, cause, center = false) }
+            }
+            if (onRetry != null) TextButton(onClick = onRetry, Modifier.align(Alignment.End)) { Icon(Icons.Default.Refresh, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("重试") }
+        }
+    }
+}
+
+@Composable
+private fun ErrorDetails(msg: String, cause: Throwable?, center: Boolean = true) {
+    val ctx = LocalContext.current
+    val api = cause as? com.qdmz.dsh.core.ApiError
+    val align = if (center) Alignment.CenterHorizontally else Alignment.Start
+    Column(horizontalAlignment = align) {
+        SelectionContainer { Text(msg, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+        if (cause != null) {
+            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                api?.chip?.takeIf { it.isNotBlank() }?.let { StatusChip(it, ok = false) }
+                api?.endpoint?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            TextButton(onClick = {
+                copyText(ctx, "DSH 错误诊断", cause.diagnosticText())
+                toast(ctx, "已复制诊断信息")
+            }) { Text("复制诊断信息", style = MaterialTheme.typography.labelMedium) }
+        }
+    }
+}
+
+private fun Throwable.diagnosticText(): String = buildString {
+    append(this@diagnosticText.diagnostic())
+    append("\nApp ").append(com.qdmz.dsh.BuildConfig.VERSION_NAME).append(" (").append(com.qdmz.dsh.BuildConfig.VERSION_CODE).append(")")
+    append(" · Android ").append(android.os.Build.VERSION.RELEASE)
+}
+
+fun copyText(ctx: Context, label: String, text: String) {
+    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+    cm.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
+}
+
+/** 状态小药丸：成功绿、失败红、中性灰。 */
+@Composable
+fun StatusChip(text: String, ok: Boolean? = null) {
+    val (bg, fg) = when (ok) {
+        true -> com.qdmz.dsh.ui.theme.DshColors.addBg to com.qdmz.dsh.ui.theme.DshColors.add
+        false -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
+        null -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Surface(color = bg, shape = RoundedCornerShape(50)) {
+        Text(text, Modifier.padding(horizontal = 8.dp, vertical = 2.dp), fontSize = 11.sp, color = fg, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -243,36 +305,6 @@ fun KeyValue(key: String, value: String, mono: Boolean = false) {
         Text(key, Modifier.width(110.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         SelectionContainer(Modifier.weight(1f)) {
             Text(value, style = MaterialTheme.typography.bodySmall, fontFamily = if (mono) FontFamily.Monospace else null)
-        }
-    }
-}
-
-/** 通用 JSON 浏览：对象/数组可折叠，叶子可选中复制。用于宿主形状多变的管理端点。 */
-@Composable
-fun JsonTree(el: JsonElement?, name: String? = null, depth: Int = 0, startExpanded: Boolean = depth < 1) {
-    var open by remember { mutableStateOf(startExpanded) }
-    val pad = Modifier.padding(start = (12 * depth).dp + 8.dp, end = 8.dp)
-    when (el) {
-        is JsonObject, is JsonArray -> {
-            val size = if (el is JsonObject) el.size else (el as JsonArray).size
-            Row(pad.fillMaxWidth().clickable { open = !open }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, Modifier.size(16.dp))
-                Text((name?.let { "$it  " } ?: "") + if (el is JsonObject) "{$size}" else "[$size]",
-                    style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
-            }
-            if (open) {
-                if (el is JsonObject) el.forEach { (k, v) -> JsonTree(v, k, depth + 1) }
-                else (el as JsonArray).forEachIndexed { i, v -> JsonTree(v, "#$i", depth + 1) }
-            }
-        }
-        else -> Row(pad.fillMaxWidth().padding(vertical = 2.dp)) {
-            if (name != null) Text("$name: ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            SelectionContainer {
-                Text(
-                    when (el) { null, JsonNull -> "null"; is JsonPrimitive -> if (el.isString) el.content else el.toString(); else -> el.toString() },
-                    style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace,
-                )
-            }
         }
     }
 }

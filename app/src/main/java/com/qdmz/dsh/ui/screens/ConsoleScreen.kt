@@ -5,6 +5,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -47,6 +48,9 @@ fun ConsoleScreen() {
     var body by remember { mutableStateOf("{}") }
     var result by remember { mutableStateOf<JsonObject?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var errorCause by remember { mutableStateOf<Throwable?>(null) }
+    var latency by remember { mutableLongStateOf(0L) }
+    var sentLabel by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var pick by remember { mutableStateOf(false) }
     ScreenScaffold("接口控制台", "协议 v2 加密直连宿主端点", navigationIcon = { DrawerButton() }) { pad ->
@@ -62,8 +66,10 @@ fun ConsoleScreen() {
             if (method == "POST") OutlinedTextField(body, { body = it }, label = { Text("JSON 请求体") }, minLines = 4, modifier = Modifier.fillMaxWidth(),
                 textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
             Button(onClick = {
-                busy = true; error = null; result = null
+                busy = true; error = null; errorCause = null; result = null
+                sentLabel = method + " /" + endpoint.trim().trimStart('/')
                 scope.launch {
+                    val t0 = System.currentTimeMillis()
                     try {
                         val pairs = query.lines().mapNotNull { l -> l.split('=', limit = 2).takeIf { it.size == 2 && it[0].isNotBlank() }?.let { it[0].trim() to it[1].trim() } }
                         val priv = pairs.filter { it.first in setOf("path", "query", "refs") }
@@ -71,12 +77,13 @@ fun ConsoleScreen() {
                         val b = if (method == "POST") (parseJsonOrNull(body).obj() ?: throw IllegalArgumentException("请求体不是 JSON 对象")) else null
                         result = api.client.request(method, API_PREFIX + "/" + endpoint.trim().trimStart('/'), pub,
                             priv.takeIf { it.isNotEmpty() }?.let { p -> jsonOf(*p.map { it.first to it.second }.toTypedArray()) }, b)
-                    } catch (e: Exception) { error = e.userText() }
+                    } catch (e: Exception) { error = e.userText(); errorCause = e }
+                    latency = System.currentTimeMillis() - t0
                     busy = false
                 }
             }, enabled = !busy) { Text(if (busy) "请求中…" else "发送") }
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            result?.let { JsonTree(it, startExpanded = true) }
+            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (result != null || error != null) ConsoleResult(sentLabel, result, error, errorCause, latency)
         }
     }
     if (pick) ChoiceDialog("契约端点", CONTRACT_ENDPOINTS.map { it to it }, null, { pick = false }) { e ->
@@ -84,5 +91,37 @@ fun ConsoleScreen() {
         method = m
         endpoint = rest.substringBefore('?')
         query = rest.substringAfter('?', "").let { if (it.isEmpty()) "" else it.replace("&", "\n") }
+    }
+}
+
+/** 控制台回包：状态 / 耗时 / 大小药丸 + 复制 + 「树形 / 原文（高亮）」两种视图。 */
+@Composable
+private fun ConsoleResult(label: String, result: JsonObject?, error: String?, cause: Throwable?, latencyMs: Long) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var view by remember { mutableIntStateOf(0) }
+    val api = cause as? ApiError
+    val shown: kotlinx.serialization.json.JsonElement? = result ?: api?.details
+    val text = remember(shown) { shown?.let { prettyJson(it) } ?: "" }
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (result != null) StatusChip(if (result.boolOrNull("ok") == false) "200 · ok:false" else "200 OK", ok = result.boolOrNull("ok") != false)
+                else StatusChip(api?.chip?.ifBlank { null } ?: "失败", ok = false)
+                StatusChip(formatDuration(latencyMs))
+                if (text.isNotEmpty()) StatusChip(formatBytes(text.toByteArray().size.toLong()))
+                Spacer(Modifier.weight(1f))
+                if (text.isNotEmpty()) IconButton(onClick = { copyText(ctx, "DSH 回包", text); toast(ctx, "已复制 JSON") }) { Icon(Icons.Default.ContentCopy, "复制") }
+            }
+            Text(label, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (error != null) ErrorCard(error, cause, Modifier.padding(0.dp))
+            if (shown != null) {
+                TabRow(view) {
+                    Tab(view == 0, { view = 0 }, text = { Text("树形") })
+                    Tab(view == 1, { view = 1 }, text = { Text("原文（高亮）") })
+                }
+                if (view == 0) Column(Modifier.fillMaxWidth()) { JsonTree(shown, null, startExpanded = true) }
+                else JsonCodeView(shown)
+            }
+        }
     }
 }

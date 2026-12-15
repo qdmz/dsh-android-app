@@ -12,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -23,6 +24,8 @@ import com.qdmz.dsh.ui.Route
 import com.qdmz.dsh.ui.components.*
 import com.qdmz.dsh.ui.theme.DshColors
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 
@@ -82,35 +85,63 @@ fun PluginTaskDialog(requestId: String, title: String, onDone: () -> Unit) {
         })
 }
 
+/** 「已安装」页的数据：插件管理器的包清单（可能拿不到）+ 运行中的模块清单（/plugins，作为回落）。 */
+private class InstalledData(val bundles: List<JsonObject>?, val marketError: Throwable?, val runtime: List<JsonObject>, val runtimeError: Throwable?)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun InstalledPlugins() {
     val api = AppState.api ?: return
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val loader = rememberLoader { api.pluginBundles().objs("bundles") }
-    val runtime = rememberLoader { try { api.plugins().objs("items") } catch (_: Exception) { emptyList() } }
+    // 两条并发拿：/plugin/market 依赖宿主的插件管理器（pluginManager），某些宿主上它不可用（HTTP 503
+    // plugin-market-unavailable）；那时像鸿蒙版一样回落到只读的 /plugins 运行模块清单，而不是整页报错。
+    val loader = rememberLoader {
+        coroutineScope {
+            val m = async { try { api.pluginBundles().objs("bundles") to null } catch (e: Exception) { null to e } }
+            val r = async { try { api.plugins().objs("items") to null } catch (e: Exception) { emptyList<JsonObject>() to e } }
+            val (bundles, mErr) = m.await()
+            val (rt, rErr) = r.await()
+            if (bundles == null && rErr != null) throw mErr ?: rErr
+            InstalledData(bundles?.distinctBy { it.str("name") }, mErr, rt.distinctBy { it.str("entryId") }, rErr)
+        }
+    }
     var task by remember { mutableStateOf<Pair<String, String>?>(null) }
     var readme by remember { mutableStateOf<String?>(null) }
     var updateFor by remember { mutableStateOf<JsonObject?>(null) }
     var removeFor by remember { mutableStateOf<JsonObject?>(null) }
-    LoadView(loader) { bundles ->
+    LoadView(loader) { data ->
+        val bundles = data.bundles ?: emptyList()
         LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${bundles.count { it.bool("installed") }} 个已安装", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = { loader.reload(); runtime.reload() }) { Text("刷新") }
+                    if (data.bundles != null) {
+                        StatPill("${bundles.count { it.bool("installed") }}", "已安装")
+                        Spacer(Modifier.width(8.dp))
+                        StatPill("${bundles.count { it.bool("installed") && it.bool("enabled") }}", "已启用")
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    StatPill("${data.runtime.size}", "运行模块")
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { loader.reload() }) { Text("刷新") }
                 }
             }
-            items(bundles, key = { it.str("name") }) { b ->
+            data.marketError?.let { e ->
+                item {
+                    ErrorCard(e.userText() + "\n\n下面先列出宿主正在运行的插件模块（只读）；安装 / 卸载 / 启停需要插件管理器可用。", e) { loader.reload() }
+                }
+            }
+            items(bundles, key = { "b:" + it.str("name") }) { b ->
                 val name = b.str("name")
                 var expanded by remember { mutableStateOf(false) }
                 Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clickable { expanded = !expanded }) {
                     Column(Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            PluginAvatar(localizedText(b["title"]).ifBlank { name })
+                            Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(localizedText(b["title"]).ifBlank { name }, style = MaterialTheme.typography.titleSmall)
-                                Text(name + (b.strOrNull("version")?.let { " · v$it" } ?: ""), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(localizedText(b["title"]).ifBlank { name }, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(name + (b.strOrNull("version")?.let { " · v$it" } ?: ""), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             if (b.bool("installed")) Switch(b.bool("enabled"), { on ->
                                 scope.act(ctx, if (on) "已启用" else "已停用", { loader.reload(true) }) {
@@ -118,11 +149,12 @@ private fun InstalledPlugins() {
                                     if (r.o("operation").str("application") == "restart-required") toast(ctx, "需要重启 DSH 才生效")
                                 }
                             }, enabled = !b.bool("protectedSelf"))
-                            else TextButton(onClick = {
+                            else FilledTonalButton(onClick = {
                                 scope.act(ctx) { val id = DshApi.newRequestId(); api.pluginInstall(b.str("source").ifBlank { name }, id, null); task = id to "安装 $name" }
                             }) { Text("安装") }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (b.bool("installed")) StatusChip(if (b.bool("enabled")) "运行中" else "已停用", ok = if (b.bool("enabled")) true else null)
                             if (b.bool("official")) Tag("官方")
                             if (b.bool("optional")) Tag("可选")
                             if (b.bool("protectedSelf")) Tag("本 App 依赖")
@@ -130,11 +162,11 @@ private fun InstalledPlugins() {
                             b.o("error")?.let { Tag("错误：" + it.str("code"), MaterialTheme.colorScheme.errorContainer) }
                         }
                         val desc = localizedText(b["description"])
-                        if (desc.isNotBlank()) Text(desc, style = MaterialTheme.typography.bodySmall, maxLines = if (expanded) 20 else 2, overflow = TextOverflow.Ellipsis)
+                        if (desc.isNotBlank()) Text(desc, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall, maxLines = if (expanded) 20 else 2, overflow = TextOverflow.Ellipsis)
                         if (expanded) Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             OutlinedButton(onClick = { scope.act(ctx) {
                                 val d = api.pluginDetail(name)
-                                readme = if (d.str("status") == "none") "这个插件没有说明文档" else d.str("markdown").ifBlank { d.toString() }
+                                readme = if (d.str("status") == "none") "这个插件没有说明文档" else d.str("markdown").ifBlank { "（宿主没有返回说明文档）" }
                             } }) { Text("说明") }
                             if (b.bool("installed")) OutlinedButton(onClick = { updateFor = b }) { Text("更新/版本") }
                             if (b.bool("installed")) OutlinedButton(onClick = { Nav.push(Route.HostSettings) }) { Text("设置") }
@@ -144,18 +176,18 @@ private fun InstalledPlugins() {
                     }
                 }
             }
-            val rt = runtime.state.data ?: emptyList()
+            val rt = data.runtime
             if (rt.isNotEmpty()) {
                 item { SectionHeader("运行中的插件模块（${rt.size}）") }
-                items(rt, key = { "rt" + it.str("entryId") }) { p ->
-                    ListItem(headlineContent = { Text(p.str("moduleName"), maxLines = 1) },
+                items(rt, key = { "rt:" + it.str("entryId") }) { p ->
+                    ListItem(headlineContent = { Text(p.str("moduleName").ifBlank { p.str("entryId") }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         supportingContent = { Text(p.str("entryId") + (p.strOrNull("fiberPhase")?.let { " · $it" } ?: ""), style = MaterialTheme.typography.labelSmall, maxLines = 1) },
-                        trailingContent = { Text(if (p.bool("enabled")) "启用" else "停用", style = MaterialTheme.typography.labelSmall) })
+                        trailingContent = { StatusChip(if (p.bool("enabled")) "启用" else "停用", ok = if (p.bool("enabled")) true else null) })
                 }
-            }
+            } else data.runtimeError?.let { e -> item { ErrorCard("运行模块清单读取失败：" + e.userText(), e) } }
         }
     }
-    task?.let { (id, t) -> PluginTaskDialog(id, t) { task = null; loader.reload(); runtime.reload() } }
+    task?.let { (id, t) -> PluginTaskDialog(id, t) { task = null; loader.reload() } }
     readme?.let { md -> AlertDialog(onDismissRequest = { readme = null }, confirmButton = { TextButton(onClick = { readme = null }) { Text("关闭") } },
         title = { Text("插件说明") }, text = { Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) { MarkdownText(md) } }) }
     removeFor?.let { b -> ConfirmDialog("卸载插件", "卸载 ${b.str("name")}？", "卸载", true, { removeFor = null }) {
@@ -219,19 +251,27 @@ private fun PluginMarket() {
     var q by remember { mutableStateOf("") }
     var submitted by remember { mutableStateOf("") }
     var items by remember { mutableStateOf<List<JsonObject>>(emptyList()) }
+    var categories by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var total by remember { mutableIntStateOf(0) }
     var hasMore by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<Pair<String, Throwable>?>(null) }
     var installFor by remember { mutableStateOf<String?>(null) }
     var task by remember { mutableStateOf<Pair<String, String>?>(null) }
     var manual by remember { mutableStateOf(false) }
+    fun keyOf(o: JsonObject) = o.str("installSpec").ifBlank { o.str("npm") }.ifBlank { o.str("name") }
     fun load(reset: Boolean) {
         loading = true
         scope.launch {
             try {
                 val p = api.pluginCatalog(submitted, if (reset) 0 else items.size, 30)
-                items = if (reset) p.objs("items") else items + p.objs("items"); hasMore = p.bool("hasMore"); error = null
-            } catch (e: Exception) { error = e.userText() }
+                val got = p.objs("items")
+                // 翻页期间清单可能重排：按安装名去重，避免 LazyColumn 重复 key 直接崩溃
+                items = (if (reset) got else items + got).distinctBy { keyOf(it) }
+                hasMore = p.bool("hasMore"); total = p.int("total", items.size)
+                if (reset) categories = p.objs("categories").associate { it.str("id") to localizedText(it["title"]).ifBlank { it.str("id") } }
+                error = null
+            } catch (e: Exception) { error = e.userText() to e }
             loading = false
         }
     }
@@ -241,25 +281,18 @@ private fun PluginMarket() {
             OutlinedTextField(q, { q = it }, Modifier.weight(1f), singleLine = true, placeholder = { Text("搜索社区插件") }, leadingIcon = { Icon(Icons.Default.Search, null) })
             IconButton(onClick = { submitted = q }) { Icon(Icons.Default.ArrowForward, "搜索") }
         }
-        TextButton(onClick = { manual = true }, Modifier.padding(horizontal = 8.dp)) { Text("按 npm 包名 / git 地址安装…") }
+        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (total > 0) Text("共 ${formatNumber(total)} 个插件" + if (submitted.isNotBlank()) "（“$submitted”）" else "", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = { manual = true }) { Text("按包名 / git 地址安装…") }
+        }
         if (loading && items.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
-        error?.let { Text(it, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
-        LazyColumn {
-            items(items, key = { it.str("installSpec") + it.str("name") }) { it2 ->
-                ListItem(
-                    headlineContent = { Text(localizedText(it2["title"]).ifBlank { it2.str("name") }) },
-                    supportingContent = {
-                        Column {
-                            Text(localizedText(it2["description"]), maxLines = 3, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
-                            Text("${it2.str("owner")}/${it2.str("repo")} · ★${it2.int("stars")}" + (it2.longOrNull("downloads")?.let { d -> " · ⬇$d" } ?: "") +
-                                (it2.strOrNull("version")?.let { v -> " · v$v" } ?: "") + (it2.strOrNull("category")?.let { c -> " · $c" } ?: ""), style = MaterialTheme.typography.labelSmall)
-                        }
-                    },
-                    trailingContent = { FilledTonalButton(onClick = { installFor = it2.str("installSpec") }) { Text("安装") } },
-                )
-                HorizontalDivider()
+        error?.let { (msg, e) -> ErrorCard(msg, e) { load(items.isEmpty()) } }
+        LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+            items(items, key = { "c:" + keyOf(it) }) { it2 ->
+                CatalogCard(it2, categories[it2.str("category")]) { installFor = keyOf(it2) }
             }
-            if (hasMore) item { TextButton(onClick = { load(false) }, Modifier.fillMaxWidth()) { Text(if (loading) "加载中…" else "加载更多") } }
+            if (hasMore) item { TextButton(onClick = { if (!loading) load(false) }, Modifier.fillMaxWidth()) { Text(if (loading) "加载中…" else "加载更多") } }
         }
     }
     if (manual) InputDialog("安装插件", label = "npm 包名 / git 地址（spec）", onDismiss = { manual = false }) { s -> if (s.isNotBlank()) installFor = s.trim() }
@@ -267,6 +300,45 @@ private fun PluginMarket() {
         scope.act(ctx) { val id = DshApi.newRequestId(); api.pluginInstall(spec, id, registry); task = id to "安装 $spec" }
     } }
     task?.let { (id, t) -> PluginTaskDialog(id, t) { task = null } }
+}
+
+@Composable
+private fun CatalogCard(it2: JsonObject, categoryTitle: String?, onInstall: () -> Unit) {
+    val title = localizedText(it2["title"]).ifBlank { it2.str("name") }
+    val repo = it2.str("repo").removePrefix("https://").removePrefix("http://").removePrefix("github.com/")
+    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+        Column(Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val icon = it2.str("icon")
+                if (icon.startsWith("https://")) coil.compose.AsyncImage(icon, null, Modifier.size(40.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)))
+                else PluginAvatar(title)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(listOfNotNull(it2.str("owner").ifBlank { null }, it2.strOrNull("version")?.let { "v$it" }).joinToString(" · "),
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
+                FilledTonalButton(onClick = onInstall, contentPadding = PaddingValues(horizontal = 14.dp)) { Text("安装") }
+            }
+            val desc = localizedText(it2["description"])
+            if (desc.isNotBlank()) Text(desc, Modifier.padding(top = 6.dp), maxLines = 3, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                IconStat(Icons.Default.Star, formatCompact(it2.long("stars")))
+                it2.longOrNull("downloads")?.let { IconStat(Icons.Default.Download, formatCompact(it)) }
+                categoryTitle?.let { Tag(it) } ?: it2.strOrNull("category")?.let { Tag(it) }
+            }
+            val caps = it2.strs("capabilities")
+            if (caps.isNotEmpty()) Text("权限：" + caps.joinToString(" · ") { capLabel(it) }, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelSmall,
+                color = if ("shell" in caps || "credentials" in caps) DshColors.warn else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (repo.isNotBlank()) Text(repo, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+private fun capLabel(c: String) = when (c) {
+    "shell" -> "执行命令"; "fs-write" -> "写文件"; "fs-read" -> "读文件"; "network" -> "联网"; "credentials" -> "凭据"
+    "env" -> "环境变量"; "llm" -> "调用模型"; "dynamic-code" -> "动态代码"; "subagent" -> "子代理"; "host-runtime" -> "宿主运行时"
+    else -> c
 }
 
 /** 安装前先 inspect 看包是什么，再选 npm 源确认。 */

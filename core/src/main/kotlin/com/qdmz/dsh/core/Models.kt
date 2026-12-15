@@ -62,8 +62,20 @@ data class PairInvite(
     val ticketId: String? = null,
 )
 
-/** 统一 API 错误：HTTP 状态 + 宿主 code（明文错误响应才有）。 */
+/** 统一 API 错误：HTTP 状态 + 宿主 code（明文错误响应才有）+ 出错的端点。 */
 class ApiError(val httpStatus: Int, val code: String, message: String, val details: kotlinx.serialization.json.JsonObject? = null) : Exception(message) {
+    /** 出错的请求路径（/api/mobile/v1 之后的部分），由 ApiClient 填上，用于界面上的诊断标签。 */
+    @Volatile var endpoint: String = ""
+
+    /** 原始宿主文案（不加工）。 */
+    val hostMessage: String get() = message ?: ""
+
+    /** 「HTTP 503 · plugin-market-unavailable」这样的诊断标签；本地错误（网络/解封）没有 HTTP 码时只给 code。 */
+    val chip: String get() = listOfNotNull(
+        httpStatus.takeIf { it > 0 }?.let { "HTTP $it" },
+        code.ifBlank { null },
+    ).joinToString(" · ")
+
     fun userText(): String = when (code) {
         "e2ee-clock-skew" -> "时钟偏差过大，已自动校准并重试"
         "legacy-pairing-retired" -> "这张二维码已过期，请重新扫码"
@@ -76,7 +88,17 @@ class ApiError(val httpStatus: Int, val code: String, message: String, val detai
         "e2ee-replay" -> "请求被判为重放，请重试"
         "compressed-unsupported" -> "宿主返回了无法解压的压缩信封"
         "network" -> "网络不通：${message ?: ""}"
-        else -> (message ?: "").ifBlank { "请求失败（HTTP $httpStatus${if (code.isNotEmpty()) " $code" else ""}）" }
+        // 宿主插件管理器不可达：dsh-mobile-plugin 对「pluginManager 服务没注册 / 网关不在」一律回这个码，
+        // 它自带的文案说「宿主版本太旧」，但实际多半是插件管理器没加载（例如 DSH 不是按 profile 启动），与版本无关。
+        "plugin-market-unavailable" -> "宿主的插件管理器（pluginManager）当前不可用（${chip}）。常见原因：电脑上的 DSH 没有按 profile 方式启动，或插件管理器没加载 / 仍在启动中；不一定是版本问题。宿主原话：${message ?: ""}"
+        "host-unavailable" -> "宿主没有提供这项能力（${chip}）：${message ?: ""}"
+        "catalog-unavailable" -> "宿主拉不到社区插件清单（${chip}）。宿主需要能访问 awesome-dsh-plugin.com 或 cdn.jsdelivr.net：${message ?: ""}"
+        else -> when {
+            httpStatus == 504 || httpStatus == 502 -> "中转没等到宿主回包（${chip}）：宿主可能正忙或首次加载较慢，请稍后重试。${(message ?: "").take(120)}"
+            (message ?: "").isBlank() -> "请求失败（$chip）"
+            chip.isNotEmpty() && httpStatus > 0 -> "${message}（$chip）"
+            else -> message ?: ""
+        }
     }
 
     val needsRepair: Boolean get() = code == "device-revoked" || code == "device-expired" || code == "unauthorized" || code == "e2ee-unknown-device"
@@ -84,5 +106,13 @@ class ApiError(val httpStatus: Int, val code: String, message: String, val detai
 
 fun Throwable.userText(): String = when (this) {
     is ApiError -> userText()
-    else -> message ?: javaClass.simpleName
+    is java.net.SocketTimeoutException -> "等待宿主回包超时：${message ?: ""}"
+    is java.io.IOException -> "网络错误：${message ?: javaClass.simpleName}"
+    else -> "${javaClass.simpleName}: ${message ?: ""}"
+}
+
+/** 诊断用的一行：端点 + HTTP 码 + 宿主 code + 原话，便于用户复制反馈。 */
+fun Throwable.diagnostic(): String = when (this) {
+    is ApiError -> listOfNotNull(endpoint.ifBlank { null }, chip.ifBlank { null }, hostMessage.ifBlank { null }).joinToString(" | ")
+    else -> "${javaClass.name}: ${message ?: ""}"
 }

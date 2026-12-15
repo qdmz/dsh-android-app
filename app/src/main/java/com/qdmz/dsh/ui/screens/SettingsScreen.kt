@@ -68,14 +68,3 @@ fun SettingsScreen() {
 }
 
 private fun themeLabel(t: String) = when (t) { "light" -> "浅色"; "dark" -> "深色"; "dynamic" -> "跟随壁纸取色（Android 12+）"; else -> "跟随系统" }
-
-@Composable
-fun StatsScreen() {
-    val api = AppState.api ?: return
-    val loader = rememberLoader { api.statsOverview() }
-    ScreenScaffold("用量统计", navigationIcon = { DrawerButton() }, actions = { IconButton(onClick = { loader.reload() }) { Icon(Icons.Default.Refresh, "刷新") } }) { pad ->
-        LoadView(loader, Modifier.padding(pad)) { d ->
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(8.dp)) { JsonTree(d, startExpanded = true) }
-        }
-    }
-}

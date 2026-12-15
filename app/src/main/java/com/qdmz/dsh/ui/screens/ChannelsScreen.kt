@@ -42,7 +42,7 @@ fun ChannelsScreen() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var tab by remember { mutableIntStateOf(0) }
-    val loader = rememberLoader { api.channels().objs("channels") }
+    val loader = rememberLoader { api.channels().objs("channels").distinctBy { it.str("source") + "/" + it.str("id") } }
     var edit by remember { mutableStateOf<JsonObject?>(null) }
     var creating by remember { mutableStateOf(false) }
     var deleteFor by remember { mutableStateOf<JsonObject?>(null) }
@@ -59,7 +59,7 @@ fun ChannelsScreen() {
                             Text("自建渠道（llm-pi-ai 路由）可在手机上增删改、获取模型清单、调整模型能力；插件 / 宿主内置的渠道只读，官方内置渠道可一键导入为自建渠道。",
                                 Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        items(list, key = { it.str("source") + it.str("id") }) { ch ->
+                        items(list, key = { "ch:" + it.str("source") + "/" + it.str("id") }) { ch ->
                             val custom = ch.str("source") == "custom"
                             var open by remember { mutableStateOf(false) }
                             Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clickable { open = !open }) {
@@ -246,10 +246,24 @@ private fun DefaultModelsTab() {
             val n = ns.str("ns"); n.contains("model") || n.startsWith("llm") || n.contains("subagent")
         } ?: emptyList()
         nss.forEach { ns -> HostNamespaceCard(ns) { settings.reload(true) } }
-        settings.state.error?.let { Text(it, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
+        settings.state.error?.let { ErrorCard(it, settings.state.cause) { settings.reload() } }
         TextButton(onClick = { Nav.push(Route.HostSettings) }, Modifier.padding(horizontal = 8.dp)) { Text("打开全部宿主设置 →") }
         SectionHeader("提供方（llm.providers）")
-        providers.state.data?.let { JsonTree(it, startExpanded = true) } ?: Text(providers.state.error ?: "加载中…", Modifier.padding(16.dp))
+        val pd = providers.state.data
+        when {
+            pd != null -> {
+                val list = pd.objs("providers")
+                if (list.isEmpty()) EmptyBox("宿主没有报告任何提供方")
+                list.forEach { p ->
+                    ListItem(leadingContent = { PluginAvatar(p.str("displayName").ifBlank { p.str("provider") }, 36) },
+                        headlineContent = { Text(p.str("displayName").ifBlank { p.str("provider") }) },
+                        supportingContent = { Text(p.str("provider"), style = MaterialTheme.typography.labelSmall) },
+                        trailingContent = { StatusChip(if (p.bool("active")) "可用" else "未启用", ok = if (p.bool("active")) true else null) })
+                }
+            }
+            providers.state.error != null -> ErrorCard(providers.state.error!!, providers.state.cause) { providers.reload() }
+            else -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
+        }
     }
 }
 
