@@ -1,5 +1,7 @@
 package com.qdmz.dsh.ui.screens
 
+import com.qdmz.dsh.ui.L
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -84,8 +86,8 @@ fun PairScreen(initialText: String?) {
         )
         Spacer(Modifier.height(12.dp))
         FilledTonalButton(onClick = { doPair(text) }, enabled = !busy && text.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
-            if (busy) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)); Text("正在配对…") }
-            else Text("用邀请文本配对")
+            if (busy) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)); Text(L.t("正在配对…", "Pairing…")) }
+            else Text(L.t("用邀请文本配对", "Pair with invite text"))
         }
         error?.let {
             Spacer(Modifier.height(12.dp))
@@ -97,7 +99,7 @@ fun PairScreen(initialText: String?) {
         Text("连接方式：二维码里的局域网 / 直连地址优先（同一 Wi-Fi 最快），中转兜底；配对与之后的每条请求都走协议 v2 端到端加密（AES-256-GCM + HMAC 签名），中转看不到内容。",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
-        TextButton(onClick = { Nav.push(Route.SelfTest) }) { Icon(Icons.Default.VerifiedUser, null); Spacer(Modifier.width(4.dp)); Text("运行加密协议自检") }
+        TextButton(onClick = { Nav.push(Route.SelfTest) }) { Icon(Icons.Default.VerifiedUser, null); Spacer(Modifier.width(4.dp)); Text(L.t("运行加密协议自检", "Run crypto self-test")) }
         if (hosts.isNotEmpty()) {
             TextButton(onClick = { AppState.pendingPairText.value = null; if (Nav.top == Route.Pair) Nav.pop() else Nav.root(Route.Sessions) }) {
                 Text("返回（已配对 ${hosts.size} 台电脑）")

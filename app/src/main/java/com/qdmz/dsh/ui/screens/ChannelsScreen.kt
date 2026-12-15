@@ -1,5 +1,7 @@
 package com.qdmz.dsh.ui.screens
 
+import com.qdmz.dsh.ui.L
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -48,8 +50,8 @@ fun ChannelsScreen() {
     var creating by remember { mutableStateOf(false) }
     var deleteFor by remember { mutableStateOf<JsonObject?>(null) }
     var metaFor by remember { mutableStateOf<Pair<String, JsonObject>?>(null) }
-    ScreenScaffold("模型与渠道", navigationIcon = { DrawerButton() },
-        actions = { IconButton(onClick = { loader.reload() }) { Icon(Icons.Default.Refresh, "刷新") } },
+    ScreenScaffold(L.t("模型与渠道", "Models & channels"), navigationIcon = { DrawerButton() },
+        actions = { IconButton(onClick = { loader.reload() }) { Icon(Icons.Default.Refresh, L.t("刷新", "Refresh")) } },
         fab = { if (tab == 0) ExtendedFloatingActionButton(onClick = { creating = true }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("自建渠道") }) }) { pad ->
         Column(Modifier.padding(pad)) {
             DshTabs(listOf("渠道", "默认模型与提供方", "DeepSeek 账号"), tab) { tab = it }
@@ -87,7 +89,7 @@ fun ChannelsScreen() {
                                             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             if (custom) {
-                                                OutlinedButton(onClick = { edit = ch }) { Text("编辑") }
+                                                OutlinedButton(onClick = { edit = ch }) { Text(L.t("编辑", "Edit")) }
                                                 OutlinedButton(onClick = { deleteFor = ch }) { Text("删除", color = MaterialTheme.colorScheme.error) }
                                             } else if (ch.bool("importable")) OutlinedButton(onClick = {
                                                 edit = jsonOf("name" to ch.str("name") + "（自建）", "protocol" to ch.str("protocol"), "baseUrl" to ch.str("baseUrl"), "models" to ch.objs("models"))
@@ -196,9 +198,9 @@ private fun ChannelEditDialog(ch: JsonObject?, onDismiss: () -> Unit, onSaved: (
                     } catch (e: Exception) { toast(ctx, e.userText()) }
                     saving = false
                 }
-            }, enabled = !saving && name.isNotBlank() && baseUrl.isNotBlank() && selected.isNotEmpty()) { Text("保存") }
+            }, enabled = !saving && name.isNotBlank() && baseUrl.isNotBlank() && selected.isNotEmpty()) { Text(L.t("保存", "Save")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } })
+        dismissButton = { TextButton(onClick = onDismiss) { Text(L.t("取消", "Cancel")) } })
     keyGuide?.let { cid -> KeyGuideDialog(cid, apiKey) { keyGuide = null; onDismiss() } }
     if (manual) InputDialog("添加模型 ID", onDismiss = { manual = false }) { mid ->
         val t = mid.trim()
@@ -250,9 +252,9 @@ private fun ModelCapsDialog(provider: String, model: JsonObject, onDismiss: () -
                         "maxTokens" to maxTok.toLongOrNull(), "vision" to vision,
                         "reasoning" to reasoning.split(',').map { it.trim() }.filter { it.isNotEmpty() }.takeIf { reasoning.isNotBlank() }))
                 }
-            }) { Text("保存") }
+            }) { Text(L.t("保存", "Save")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } })
+        dismissButton = { TextButton(onClick = onDismiss) { Text(L.t("取消", "Cancel")) } })
 }
 
 /** 默认模型（host-settings 的 agent-default-model 等命名空间）与提供方清单。 */
@@ -383,7 +385,7 @@ private fun KeyGuideDialog(channelId: String, key: String, onDone: () -> Unit) {
             }
         },
         confirmButton = { TextButton(onClick = { copyText(ctx, "Key 配置", line); toast(ctx, "已复制"); onDone() }) { Text("复制这一行") } },
-        dismissButton = { TextButton(onClick = onDone) { Text("完成") } })
+        dismissButton = { TextButton(onClick = onDone) { Text(L.t("完成", "Done")) } })
 }
 
 /**

@@ -1,5 +1,7 @@
 package com.qdmz.dsh.ui.screens
 
+import com.qdmz.dsh.ui.L
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,7 +28,7 @@ fun HostSettingsScreen() {
     val api = AppState.api ?: return
     val loader = rememberLoader { api.hostSettings() }
     var filter by remember { mutableStateOf("") }
-    ScreenScaffold("宿主设置", navigationIcon = { DrawerButton() }, actions = { IconButton(onClick = { loader.reload() }) { Icon(Icons.Default.Refresh, "刷新") } }) { pad ->
+    ScreenScaffold(L.t("宿主设置", "Host settings"), navigationIcon = { DrawerButton() }, actions = { IconButton(onClick = { loader.reload() }) { Icon(Icons.Default.Refresh, L.t("刷新", "Refresh")) } }) { pad ->
         LoadView(loader, Modifier.padding(pad)) { d ->
             val list = d.objs("namespaces").distinctBy { it.str("ns") }.filter { filter.isBlank() || it.str("ns").contains(filter, true) }
             LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -137,7 +139,7 @@ private fun FieldEditor(f: JsonObject, v: JsonElement?, writable: Boolean, onSet
         when (f.str("type")) {
             "boolean" -> Switch((v as? JsonPrimitive)?.booleanOrNull == true, { onSet(it) }, enabled = writable)
             "enum" -> Box {
-                TextButton(onClick = { menu = true }, enabled = writable) { Text("选择") }
+                TextButton(onClick = { menu = true }, enabled = writable) { Text(L.t("选择", "Choose")) }
                 DropdownMenu(menu, { menu = false }) {
                     f.a("options").forEach { o -> DropdownMenuItem(text = { Text(o.display()) }, onClick = { menu = false; onSet(o) }) }
                 }
@@ -163,7 +165,7 @@ private fun FieldEditor(f: JsonObject, v: JsonElement?, writable: Boolean, onSet
 private fun PathSetDialog(onDismiss: () -> Unit, onDone: (List<String>, JsonElement?, Boolean) -> Unit) {
     var path by remember { mutableStateOf("") }
     var value by remember { mutableStateOf("") }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("按路径设置") },
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(L.t("按路径设置", "Set by path")) },
         text = { Column {
             OutlinedTextField(path, { path = it }, label = { Text("路径（用 . 分隔，如 providers.myapi.baseURL）") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value, { value = it }, label = { Text("值（JSON；字符串加引号）") }, minLines = 3, modifier = Modifier.fillMaxWidth())
@@ -171,10 +173,10 @@ private fun PathSetDialog(onDismiss: () -> Unit, onDone: (List<String>, JsonElem
         confirmButton = {
             Row {
                 TextButton(onClick = { onDismiss(); onDone(path.split('.').filter { it.isNotBlank() }, null, true) }, enabled = path.isNotBlank()) { Text("恢复默认（unset）") }
-                TextButton(onClick = { val p = parseJsonOrNull(value.trim()) ?: JsonPrimitive(value); onDismiss(); onDone(path.split('.').filter { it.isNotBlank() }, p, false) }, enabled = path.isNotBlank()) { Text("设置") }
+                TextButton(onClick = { val p = parseJsonOrNull(value.trim()) ?: JsonPrimitive(value); onDismiss(); onDone(path.split('.').filter { it.isNotBlank() }, p, false) }, enabled = path.isNotBlank()) { Text(L.t("设置", "Settings")) }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } })
+        dismissButton = { TextButton(onClick = onDismiss) { Text(L.t("取消", "Cancel")) } })
 }
 
 /** 设置值给人看的写法：未设置 / 分组数字 / 对象只报项数与键名 / 数组只报条数。 */

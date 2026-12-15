@@ -1,5 +1,7 @@
 package com.qdmz.dsh.ui.screens
 
+import com.qdmz.dsh.ui.L
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
@@ -53,7 +55,7 @@ fun GitScreen(r: Route.Git) {
                     repos.forEach { rp -> DropdownMenuItem(text = { Text(rp.str("name").ifBlank { rp.str("relative").ifBlank { rp.str("root") } }) }, onClick = { repoMenu = false; repo = rp.str("root") }) }
                 }
             }
-            IconButton(onClick = { repoInfo.reload() }) { Icon(Icons.Default.Refresh, "刷新") }
+            IconButton(onClick = { repoInfo.reload() }) { Icon(Icons.Default.Refresh, L.t("刷新", "Refresh")) }
         },
     ) { pad ->
         Column(Modifier.padding(pad)) {
@@ -180,7 +182,7 @@ fun LlmModelPicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
                     }
                 }
             }
-        }, confirmButton = {}, dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } })
+        }, confirmButton = {}, dismissButton = { TextButton(onClick = onDismiss) { Text(L.t("取消", "Cancel")) } })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -273,7 +275,7 @@ private fun GitBranches(api: DshApi, ws: String, repo: String?, onChanged: () ->
             item {
                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("当前：" + (b.strOrNull("current") ?: if (b.bool("detached")) "游离 HEAD" else "—"), Modifier.weight(1f))
-                    OutlinedButton(onClick = { creating = true }) { Text("新建分支") }
+                    OutlinedButton(onClick = { creating = true }) { Text(L.t("新建分支", "New branch")) }
                 }
             }
             val (local, remote) = b.objs("branches").partition { !it.bool("remote") }

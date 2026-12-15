@@ -1,5 +1,7 @@
 package com.qdmz.dsh.ui.screens
 
+import com.qdmz.dsh.ui.L
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,7 +27,7 @@ import kotlinx.serialization.json.JsonObject
 @Composable
 fun PresetsSkillsScreen() {
     var tab by remember { mutableIntStateOf(0) }
-    ScreenScaffold("Agent 预设与技能", navigationIcon = { DrawerButton() }) { pad ->
+    ScreenScaffold(L.t("Agent 预设与技能", "Agent presets & skills"), navigationIcon = { DrawerButton() }) { pad ->
         Column(Modifier.padding(pad)) {
             DshTabs(listOf("Agent 预设", "技能"), tab) { tab = it }
             if (tab == 0) PresetsTab() else SkillsTab()
@@ -56,16 +58,16 @@ private fun PresetsTab() {
                         var m by remember { mutableStateOf(false) }
                         IconButton(onClick = { m = true }) { Icon(Icons.Default.MoreVert, null) }
                         DropdownMenu(m, { m = false }) {
-                            if (!p.bool("isDefault")) DropdownMenuItem(text = { Text("设为默认") }, onClick = { m = false; scope.act(ctx, "已设为默认", { loader.reload(true) }) { api.agentPresetDefault(p.str("id")) } })
+                            if (!p.bool("isDefault")) DropdownMenuItem(text = { Text(L.t("设为默认", "Set as default")) }, onClick = { m = false; scope.act(ctx, "已设为默认", { loader.reload(true) }) { api.agentPresetDefault(p.str("id")) } })
                             DropdownMenuItem(text = { Text("复制为新预设") }, onClick = { m = false; copyFrom = p })
-                            if (!system) DropdownMenuItem(text = { Text("删除") }, onClick = { m = false; removeFor = p })
+                            if (!system) DropdownMenuItem(text = { Text(L.t("删除", "Delete")) }, onClick = { m = false; removeFor = p })
                         }
                     },
                 )
             }
         }
     }
-    view?.let { v -> AlertDialog(onDismissRequest = { view = null }, confirmButton = { TextButton(onClick = { view = null }) { Text("关闭") } },
+    view?.let { v -> AlertDialog(onDismissRequest = { view = null }, confirmButton = { TextButton(onClick = { view = null }) { Text(L.t("关闭", "Close")) } },
         title = { Text(v.str("name").ifBlank { v.str("agentPreset") }) },
         text = { Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
             Text("信任级别：" + v.str("trust"), style = MaterialTheme.typography.labelSmall)
@@ -81,7 +83,7 @@ private fun PresetsTab() {
 
 @Composable
 fun SkillsScreen() {
-    ScreenScaffold("技能", subtitle = "SKILL.md · 用户级 / 工作区级", navigationIcon = { DrawerButton() }) { pad ->
+    ScreenScaffold(L.t("技能", "Skills"), subtitle = "SKILL.md · 用户级 / 工作区级", navigationIcon = { DrawerButton() }) { pad ->
         Column(Modifier.padding(pad)) { SkillsTab() }
     }
 }
@@ -100,8 +102,8 @@ private fun SkillsTab() {
         LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { installing = true }) { Icon(Icons.Default.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("安装") }
-                    OutlinedButton(onClick = { editor = jsonOf("new" to true, "scope" to "user", "content" to "---\nname: my-skill\ndescription: \n---\n\n") }) { Text("新建") }
+                    Button(onClick = { installing = true }) { Icon(Icons.Default.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(L.t("安装", "Install")) }
+                    OutlinedButton(onClick = { editor = jsonOf("new" to true, "scope" to "user", "content" to "---\nname: my-skill\ndescription: \n---\n\n") }) { Text(L.t("新建", "New")) }
                     OutlinedButton(onClick = { trash = true }) { Text("已停用 / 回收站") }
                 }
             }
@@ -125,18 +127,18 @@ private fun SkillsTab() {
                 Text((if (pv.str("scope") == "user") "用户级" else "工作区级") + " · " + formatBytes(pv.long("bytes")), style = MaterialTheme.typography.labelSmall)
                 MarkdownText(pv.str("content").replace(Regex("^---[\\s\\S]*?\\n---\\n"), ""))
             } },
-            confirmButton = { TextButton(onClick = { editor = pv; preview = null }) { Text("编辑") } },
+            confirmButton = { TextButton(onClick = { editor = pv; preview = null }) { Text(L.t("编辑", "Edit")) } },
             dismissButton = {
                 Row {
                     TextButton(onClick = { val n = pv.str("name"); val sc = pv.str("scope"); val rev = pv.str("revision"); preview = null
                         scope.act(ctx, "已停用（可在回收站恢复）", { loader.reload(true) }) { api.skillDelete(null, n, sc, rev) } }) { Text("停用") }
-                    TextButton(onClick = { preview = null }) { Text("关闭") }
+                    TextButton(onClick = { preview = null }) { Text(L.t("关闭", "Close")) }
                 }
             })
     }
     if (trash) {
         val t = rememberLoader { api.skillTrash() }
-        AlertDialog(onDismissRequest = { trash = false }, confirmButton = { TextButton(onClick = { trash = false }) { Text("关闭") } }, title = { Text("技能回收站") },
+        AlertDialog(onDismissRequest = { trash = false }, confirmButton = { TextButton(onClick = { trash = false }) { Text(L.t("关闭", "Close")) } }, title = { Text(L.t("技能回收站", "Skills trash")) },
             text = { Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
                 val entries = t.state.data?.objs("entries")?.ifEmpty { t.state.data?.objs("items") ?: emptyList() } ?: emptyList()
                 if (t.state.data != null && entries.isEmpty()) Text("回收站是空的")
@@ -181,8 +183,8 @@ private fun SkillEditorDialog(e: JsonObject, onDismiss: () -> Unit, onSaved: () 
                     toast(ctx, if (ex.httpStatus == 409) "冲突：电脑上已被修改，请关闭后重新打开再改" else ex.userText())
                 } catch (ex: Exception) { toast(ctx, ex.userText()) }
             }
-        }) { Text("保存") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } })
+        }) { Text(L.t("保存", "Save")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(L.t("取消", "Cancel")) } })
     if (confirmDelete) ConfirmDialog("删除技能", "把 ${e.str("name")} 移入回收站？", "删除", true, { confirmDelete = false }) {
         scope.act(ctx, "已删除", { onDismiss(); onSaved() }) { api.skillDelete(null, e.str("name"), e.str("scope"), e.str("revision")) }
     }
@@ -244,7 +246,7 @@ private fun SkillInstallDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
             busy = false
         }
     }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("安装技能") },
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(L.t("安装技能", "Install skill")) },
         text = { Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
             DshTabs(listOf("网址", "压缩包", "粘贴"), mode) { mode = it }
             Spacer(Modifier.height(8.dp))
@@ -285,6 +287,6 @@ private fun SkillInstallDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
                 try { api.skillCreate(null, name.trim(), content, skillScope); toast(ctx, "已安装，新会话即可使用"); onDismiss(); onDone() }
                 catch (e: Exception) { toast(ctx, friendlyMessage(e.userText(), e)) }
             }
-        }) { Text("安装") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } })
+        }) { Text(L.t("安装", "Install")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(L.t("取消", "Cancel")) } })
 }

@@ -1,5 +1,7 @@
 package com.qdmz.dsh.ui.screens
 
+import com.qdmz.dsh.ui.L
+
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -122,10 +124,10 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
     val modelLabel = (c.pendingSelection ?: current)?.let { it.str("model") + (it.strOrNull("reasoningEffort")?.let { e -> " · $e" } ?: "") } ?: ""
 
     ScreenScaffold(
-        title = title.ifBlank { if (isSub) "子代理" else "会话" },
+        title = title.ifBlank { if (isSub) L.t("子代理", "Subagents") else L.t("会话", "Sessions") },
         subtitle = listOfNotNull(
-            if (c.running) (if (c.stopping) "正在停止…" else "运行中") else null,
-            if (!c.connLive) "轮询中" else null,
+            if (c.running) (if (c.stopping) L.t("正在停止…", "Stopping…") else L.t("运行中", "Running")) else null,
+            if (!c.connLive) L.t("轮询中", "Polling") else null,
             modelLabel.ifBlank { null },
         ).joinToString(" · "),
         actions = {
@@ -133,10 +135,10 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
             IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "更多") }
             DropdownMenu(menu, { menu = false }) {
                 if (!isSub) {
-                    DropdownMenuItem(text = { Text("重命名") }, leadingIcon = { Icon(Icons.Default.Edit, null) }, onClick = { menu = false; renaming = true })
-                    DropdownMenuItem(text = { Text("子代理") }, leadingIcon = { Icon(Icons.Default.AccountTree, null) }, onClick = { menu = false; Nav.push(Route.Subagents(sessionId)) })
+                    DropdownMenuItem(text = { Text(L.t("重命名", "Rename")) }, leadingIcon = { Icon(Icons.Default.Edit, null) }, onClick = { menu = false; renaming = true })
+                    DropdownMenuItem(text = { Text(L.t("子代理", "Subagents")) }, leadingIcon = { Icon(Icons.Default.AccountTree, null) }, onClick = { menu = false; Nav.push(Route.Subagents(sessionId)) })
                     DropdownMenuItem(text = { Text("会话定时任务") }, leadingIcon = { Icon(Icons.Default.Schedule, null) }, onClick = { menu = false; Nav.push(Route.ScheduleEdit(null, sessionId)) })
-                    DropdownMenuItem(text = { Text("分叉为新会话") }, leadingIcon = { Icon(Icons.Default.CallSplit, null) }, onClick = {
+                    DropdownMenuItem(text = { Text(L.t("分叉为新会话", "Fork to new session")) }, leadingIcon = { Icon(Icons.Default.CallSplit, null) }, onClick = {
                         menu = false; scope.act(ctx, "已分叉") { api.fork(sessionId).str("sessionId").takeIf { it.isNotEmpty() }?.let { Nav.push(Route.Chat(it)) } }
                     })
                     DropdownMenuItem(text = { Text("会话统计") }, leadingIcon = { Icon(Icons.Default.BarChart, null) }, onClick = {
@@ -159,7 +161,7 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
                         menu = false; scope.act(ctx) { infoDialog = "会话目标" to api.sessionGoal(sessionId) }
                     })
                 }
-                DropdownMenuItem(text = { Text("刷新") }, leadingIcon = { Icon(Icons.Default.Refresh, null) }, onClick = { menu = false; scope.launch { c.pullIncremental() } })
+                DropdownMenuItem(text = { Text(L.t("刷新", "Refresh")) }, leadingIcon = { Icon(Icons.Default.Refresh, null) }, onClick = { menu = false; scope.launch { c.pullIncremental() } })
             }
         },
     ) { pad ->
@@ -210,7 +212,7 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
                                 j.strOrNull("detail")?.let { Text(it, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                             }
                             StatusChip(jobStatusLabel(j.str("status")), ok = when (j.str("status")) { "completed" -> true; "failed", "killed" -> false; else -> null })
-                            if (j.str("status") == "running") TextButton(onClick = { scope.act(ctx, "已请求取消") { api.jobsCancel(sessionId.takeIf { !isSub }, j.str("id")) } }) { Text("取消") }
+                            if (j.str("status") == "running") TextButton(onClick = { scope.act(ctx, "已请求取消") { api.jobsCancel(sessionId.takeIf { !isSub }, j.str("id")) } }) { Text(L.t("取消", "Cancel")) }
                         }
                     }
                 }
@@ -288,7 +290,7 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
         if (t.isNotBlank()) scope.act(ctx, "已重命名") { api.rename(sessionId, t.trim()); title = t.trim() }
     }
     infoDialog?.let { (t, j) ->
-        AlertDialog(onDismissRequest = { infoDialog = null }, confirmButton = { TextButton(onClick = { infoDialog = null }) { Text("关闭") } },
+        AlertDialog(onDismissRequest = { infoDialog = null }, confirmButton = { TextButton(onClick = { infoDialog = null }) { Text(L.t("关闭", "Close")) } },
             title = { Text(t) }, text = { Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) { ReadableData(j) } })
     }
 }

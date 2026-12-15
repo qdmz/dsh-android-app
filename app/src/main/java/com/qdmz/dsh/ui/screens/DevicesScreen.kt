@@ -1,5 +1,7 @@
 package com.qdmz.dsh.ui.screens
 
+import com.qdmz.dsh.ui.L
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -28,7 +30,7 @@ import kotlinx.serialization.json.JsonObject
 @Composable
 fun DevicesScreen() {
     var tab by remember { mutableIntStateOf(0) }
-    ScreenScaffold("设备与连接", navigationIcon = { DrawerButton() }) { pad ->
+    ScreenScaffold(L.t("设备与连接", "Devices"), navigationIcon = { DrawerButton() }) { pad ->
         Column(Modifier.padding(pad)) {
             ScrollableTabRow(tab, edgePadding = 8.dp) {
                 listOf("本机连接", "已配对设备", "中转与局域网", "收件箱与开关").forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t) }) }
@@ -52,7 +54,7 @@ private fun ConnectionTab() {
     var rename by remember { mutableStateOf(false) }
     val h = host ?: return
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-        SectionHeader("当前电脑") { TextButton(onClick = { rename = true }) { Text("改名") } }
+        SectionHeader("当前电脑") { TextButton(onClick = { rename = true }) { Text(L.t("改名", "Rename")) } }
         KeyValue("名称", h.hostName.ifBlank { "—" })
         KeyValue("实例号", h.instanceId, true)
         KeyValue("系统", h.hostPlatform.ifBlank { status.state.data?.str("platform") ?: "" })
@@ -63,7 +65,7 @@ private fun ConnectionTab() {
         SectionHeader("连接线路（按顺序尝试）") {
             Row {
                 TextButton(onClick = { scope.act(ctx, "已从宿主刷新线路") { AppState.refreshCandidates() } }) { Text("从宿主刷新") }
-                TextButton(onClick = { addUrl = true }) { Text("添加") }
+                TextButton(onClick = { addUrl = true }) { Text(L.t("添加", "Add")) }
             }
         }
         h.candidates.forEachIndexed { i, c ->
@@ -80,7 +82,7 @@ private fun ConnectionTab() {
                 },
             )
         }
-        SectionHeader("宿主状态") { TextButton(onClick = { status.reload() }) { Text("刷新") } }
+        SectionHeader("宿主状态") { TextButton(onClick = { status.reload() }) { Text(L.t("刷新", "Refresh")) } }
         status.state.data?.let { ReadableData(it, hideKeys = setOf("p2p", "cloudflare", "customRoutes", "forgeCapabilities", "subagentCapabilities", "relayUrls")) } ?: status.state.error?.let { ErrorCard(it, status.state.cause) { status.reload() } } ?: SkeletonList(2)
         SectionHeader("已配对的电脑（${hosts.size}）")
         hosts.forEach { hs ->
@@ -90,7 +92,7 @@ private fun ConnectionTab() {
                 supportingContent = { Text("配对于 " + formatFullTime(hs.pairedAt), style = MaterialTheme.typography.labelSmall) })
         }
         Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { Nav.push(Route.Pair) }) { Icon(Icons.Default.QrCodeScanner, null); Spacer(Modifier.width(4.dp)); Text("配对另一台电脑") }
+            OutlinedButton(onClick = { Nav.push(Route.Pair) }) { Icon(Icons.Default.QrCodeScanner, null); Spacer(Modifier.width(4.dp)); Text(L.t("配对另一台电脑", "Pair another computer")) }
             OutlinedButton(onClick = { unpair = true }) { Text("解除配对", color = MaterialTheme.colorScheme.error) }
         }
     }
@@ -161,8 +163,8 @@ private fun RelayTab() {
             text("IP 版本策略", "ipVersionPolicy")
             toggle("上报连接状态到控制面", "controlReportEnabled")
             Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedButton(onClick = { scope.act(ctx, "已请求重连") { result = api.relayReconnect() } }) { Text("重连") }
-                OutlinedButton(onClick = { scope.act(ctx) { result = api.relayDiagnostics() } }) { Text("诊断") }
+                OutlinedButton(onClick = { scope.act(ctx, "已请求重连") { result = api.relayReconnect() } }) { Text(L.t("重连", "Reconnect")) }
+                OutlinedButton(onClick = { scope.act(ctx) { result = api.relayDiagnostics() } }) { Text(L.t("诊断", "Diagnostics")) }
                 OutlinedButton(onClick = { scope.act(ctx) { result = api.relayProbe() } }) { Text("探测") }
             }
             Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -189,7 +191,7 @@ private fun InboxTogglesTab() {
     val narration = rememberLoader { try { api.narration() } catch (e: Exception) { jsonOf("error" to e.userText()) } }
     var clear by remember { mutableStateOf(false) }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-        SectionHeader("手机上传收件箱") { TextButton(onClick = { inbox.reload() }) { Text("刷新") } }
+        SectionHeader("手机上传收件箱") { TextButton(onClick = { inbox.reload() }) { Text(L.t("刷新", "Refresh")) } }
         inbox.state.data?.let { d ->
             KeyValue("位置", d.str("root"), true)
             KeyValue("文件", "${d.long("files")} 个 · ${formatBytes(d.long("bytes"))}")
@@ -199,7 +201,7 @@ private fun InboxTogglesTab() {
                 Text("按龄自动清理", Modifier.weight(1f)); Switch(d.bool("autoClear"), { v -> scope.act(ctx, onDone = { inbox.reload(true) }) { api.inboxAuto(v) } })
             }
             Row(Modifier.padding(horizontal = 12.dp)) {
-                OutlinedButton(onClick = { Nav.push(Route.Files(d.str("root"), null, "收件箱")) }) { Text("浏览") }
+                OutlinedButton(onClick = { Nav.push(Route.Files(d.str("root"), null, "收件箱")) }) { Text(L.t("浏览", "Browse")) }
                 Spacer(Modifier.width(8.dp))
                 OutlinedButton(onClick = { clear = true }) { Text("清理过期文件") }
             }

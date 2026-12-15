@@ -1,5 +1,7 @@
 package com.qdmz.dsh.ui.screens
 
+import com.qdmz.dsh.ui.L
+
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -51,7 +53,7 @@ fun SettingsScreen() {
         if (!granted) toast(ctx, "未授予通知权限，提醒将无法显示")
     }
     fun ensurePermission() { if (Build.VERSION.SDK_INT >= 33 && !Notifier.canPost(ctx)) perm.launch(Manifest.permission.POST_NOTIFICATIONS) }
-    ScreenScaffold("App 设置", navigationIcon = { DrawerButton() }) { pad ->
+    ScreenScaffold(L.t("App 设置", "App settings"), navigationIcon = { DrawerButton() }) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState())) {
             SectionHeader("外观")
             ListItem(modifier = Modifier.clickable { themeDialog = true }, leadingContent = { Icon(Icons.Default.Palette, null) },
@@ -99,7 +101,7 @@ fun SettingsScreen() {
                 headlineContent = { Text("下载线路") }, supportingContent = { Text(mirrorLabel(mirror)) })
             SectionHeader("安全")
             ListItem(modifier = Modifier.clickable { Nav.push(Route.SelfTest) }, leadingContent = { Icon(Icons.Default.VerifiedUser, null) },
-                headlineContent = { Text("加密协议自检") }, supportingContent = { Text("与宿主测试向量逐字节比对") })
+                headlineContent = { Text(L.t("加密协议自检", "Crypto self-test")) }, supportingContent = { Text("与宿主测试向量逐字节比对") })
             ListItem(leadingContent = { Icon(Icons.Default.Key, null) }, headlineContent = { Text("本机设备密钥 ID") },
                 supportingContent = { Text(AppState.store.identity().keyId + "（设备主密钥与凭据保存在 Android Keystore 加密存储中）") })
             ListItem(modifier = Modifier.clickable { Nav.push(Route.Devices) }, leadingContent = { Icon(Icons.Default.Devices, null) },

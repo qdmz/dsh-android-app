@@ -1,5 +1,7 @@
 package com.qdmz.dsh.ui.screens
 
+import com.qdmz.dsh.ui.L
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -53,7 +55,7 @@ fun HomeScreen() {
     }
     var hostMenu by remember { mutableStateOf(false) }
     val wide = LocalConfiguration.current.screenWidthDp >= 600
-    ScreenScaffold("概览", navigationIcon = { DrawerButton() },
+    ScreenScaffold(L.t("概览", "Overview"), navigationIcon = { DrawerButton() },
         actions = {
             Box {
                 TextButton(onClick = { hostMenu = true }) {
@@ -68,14 +70,14 @@ fun HomeScreen() {
                             onClick = { hostMenu = false; AppState.switchTo(h.instanceId); com.qdmz.dsh.notify.HostWatcher.resetForHost() })
                     }
                     HorizontalDivider()
-                    DropdownMenuItem(text = { Text("配对新电脑") }, leadingIcon = { Icon(Icons.Default.QrCodeScanner, null) }, onClick = { hostMenu = false; Nav.push(Route.Pair) })
+                    DropdownMenuItem(text = { Text(L.t("配对新电脑", "Pair a new computer")) }, leadingIcon = { Icon(Icons.Default.QrCodeScanner, null) }, onClick = { hostMenu = false; Nav.push(Route.Pair) })
                 }
             }
-            IconButton(onClick = { loader.reload() }) { Icon(Icons.Default.Refresh, "刷新") }
+            IconButton(onClick = { loader.reload() }) { Icon(Icons.Default.Refresh, L.t("刷新", "Refresh")) }
         }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             update?.let { r ->
-                InfoBanner("App 有新版本 ${r.tag}", "ok") { TextButton(onClick = { UpdateState.showDialog.value = true }) { Text("查看") } }
+                InfoBanner("App 有新版本 ${r.tag}", "ok") { TextButton(onClick = { UpdateState.showDialog.value = true }) { Text(L.t("查看", "View")) } }
             }
             val d = loader.state.data
             // 宿主卡

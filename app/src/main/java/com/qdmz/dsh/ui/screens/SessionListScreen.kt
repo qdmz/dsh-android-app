@@ -1,5 +1,7 @@
 package com.qdmz.dsh.ui.screens
 
+import com.qdmz.dsh.ui.L
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
@@ -88,19 +90,19 @@ fun SessionListScreen(archived: Boolean) {
     val snippets = remember(hostHits) { hostHits.associate { it.str("sessionId") to it.str("snippet") } }
 
     ScreenScaffold(
-        title = if (archived) "已归档会话" else (host?.hostName?.ifBlank { null } ?: "会话"),
-        subtitle = if (archived) null else if (connected) "● 已连接" else "○ 连接中…（轮询）",
+        title = if (archived) L.t("已归档会话", "Archived sessions") else (host?.hostName?.ifBlank { null } ?: L.t("会话", "Sessions")),
+        subtitle = if (archived) null else if (connected) L.t("● 已连接", "● Connected") else L.t("○ 连接中…（轮询）", "○ Connecting… (polling)"),
         navigationIcon = if (archived) null else ({ DrawerButton() }),
         actions = {
             IconButton(onClick = { searching = !searching; if (!searching) query = "" }) { Icon(Icons.Default.Search, "搜索") }
             IconButton(onClick = { topMenu = true }) { Icon(Icons.Default.MoreVert, "更多") }
             DropdownMenu(topMenu, { topMenu = false }) {
-                if (!archived) DropdownMenuItem(text = { Text("已归档会话") }, leadingIcon = { Icon(Icons.Default.Archive, null) }, onClick = { topMenu = false; Nav.push(Route.Archived) })
+                if (!archived) DropdownMenuItem(text = { Text(L.t("已归档会话", "Archived sessions")) }, leadingIcon = { Icon(Icons.Default.Archive, null) }, onClick = { topMenu = false; Nav.push(Route.Archived) })
                 else DropdownMenuItem(text = { Text("清空已归档") }, leadingIcon = { Icon(Icons.Default.DeleteSweep, null) }, onClick = { topMenu = false; confirmClear = true })
-                DropdownMenuItem(text = { Text("刷新") }, leadingIcon = { Icon(Icons.Default.Refresh, null) }, onClick = { topMenu = false; load() })
+                DropdownMenuItem(text = { Text(L.t("刷新", "Refresh")) }, leadingIcon = { Icon(Icons.Default.Refresh, null) }, onClick = { topMenu = false; load() })
             }
         },
-        fab = { if (!archived) ExtendedFloatingActionButton(onClick = { showNew = true }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("新会话") }) },
+        fab = { if (!archived) ExtendedFloatingActionButton(onClick = { showNew = true }, icon = { Icon(Icons.Default.Add, null) }, text = { Text(L.t("新会话", "New session")) }) },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
             if (searching) {
@@ -223,7 +225,7 @@ fun NewSessionDialog(onDismiss: () -> Unit, onCreate: (cwd: String?, preset: Str
     var presetMenu by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("新会话") },
+        title = { Text(L.t("新会话", "New session")) },
         text = {
             Column {
                 Text("工作目录（留空 = 宿主默认）", style = MaterialTheme.typography.labelMedium)
@@ -248,15 +250,15 @@ fun NewSessionDialog(onDismiss: () -> Unit, onCreate: (cwd: String?, preset: Str
                     Box {
                         OutlinedButton(onClick = { presetMenu = true }) { Text("Agent 预设：" + (preset ?: "默认")) }
                         DropdownMenu(presetMenu, { presetMenu = false }) {
-                            DropdownMenuItem(text = { Text("默认") }, onClick = { preset = null; presetMenu = false })
+                            DropdownMenuItem(text = { Text(L.t("默认", "Default")) }, onClick = { preset = null; presetMenu = false })
                             pl.forEach { p -> DropdownMenuItem(text = { Text(p.str("name").ifBlank { p.str("id") }) }, onClick = { preset = p.str("id"); presetMenu = false }) }
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onDismiss(); onCreate(cwd.trim().ifEmpty { null }, preset) }) { Text("创建") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        confirmButton = { TextButton(onClick = { onDismiss(); onCreate(cwd.trim().ifEmpty { null }, preset) }) { Text(L.t("创建", "Create")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(L.t("取消", "Cancel")) } },
     )
 }
 

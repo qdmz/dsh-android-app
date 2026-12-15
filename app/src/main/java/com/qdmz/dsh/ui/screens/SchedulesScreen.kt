@@ -1,5 +1,7 @@
 package com.qdmz.dsh.ui.screens
 
+import com.qdmz.dsh.ui.L
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -55,8 +57,8 @@ fun SchedulesScreen() {
     val loader = rememberLoader { api.scheduleCatalog().objs("records") }
     var deleteFor by remember { mutableStateOf<JsonObject?>(null) }
     var historyFor by remember { mutableStateOf<JsonObject?>(null) }
-    ScreenScaffold("定时任务", navigationIcon = { DrawerButton() }, actions = { IconButton(onClick = { loader.reload() }) { Icon(Icons.Default.Refresh, "刷新") } },
-        fab = { ExtendedFloatingActionButton(onClick = { Nav.push(Route.ScheduleEdit()) }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("新建任务") }) }) { pad ->
+    ScreenScaffold(L.t("定时任务", "Schedules"), navigationIcon = { DrawerButton() }, actions = { IconButton(onClick = { loader.reload() }) { Icon(Icons.Default.Refresh, L.t("刷新", "Refresh")) } },
+        fab = { ExtendedFloatingActionButton(onClick = { Nav.push(Route.ScheduleEdit()) }, icon = { Icon(Icons.Default.Add, null) }, text = { Text(L.t("新建任务", "New task")) }) }) { pad ->
         LoadView(loader, Modifier.padding(pad)) { list ->
             LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
                 if (list.isEmpty()) item { EmptyBox("还没有定时任务") }
@@ -75,7 +77,7 @@ fun SchedulesScreen() {
                             r.o("target")?.let { t -> Text("投递：" + when (t.str("kind")) { "session" -> "会话 ${t.str("sessionId").takeLast(8)}"; "new_once" -> "新会话（之后复用）"; "new" -> "每次新会话"; else -> t.str("kind") }, style = MaterialTheme.typography.labelSmall) }
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 TextButton(onClick = { scope.act(ctx, if (paused) "已恢复" else "已暂停", { loader.reload(true) }) { api.scheduleAction(if (paused) "resume" else "pause", r.str("id")) } }) { Text(if (paused) "恢复" else "暂停") }
-                                TextButton(onClick = { scope.act(ctx, "已触发运行", { loader.reload(true) }) { api.scheduleAction("run", r.str("id")) } }) { Text("立即运行") }
+                                TextButton(onClick = { scope.act(ctx, "已触发运行", { loader.reload(true) }) { api.scheduleAction("run", r.str("id")) } }) { Text(L.t("立即运行", "Run now")) }
                                 TextButton(onClick = { historyFor = r }) { Text("历史") }
                                 TextButton(onClick = { deleteFor = r }) { Text("删除", color = MaterialTheme.colorScheme.error) }
                             }
@@ -90,8 +92,8 @@ fun SchedulesScreen() {
     } }
     historyFor?.let { r ->
         val h = rememberLoader(r.str("id")) { api.scheduleHistory(r.str("id"), r.strOrNull("sessionId")) }
-        AlertDialog(onDismissRequest = { historyFor = null }, confirmButton = { TextButton(onClick = { historyFor = null }) { Text("关闭") } },
-            title = { Text("运行历史") }, text = {
+        AlertDialog(onDismissRequest = { historyFor = null }, confirmButton = { TextButton(onClick = { historyFor = null }) { Text(L.t("关闭", "Close")) } },
+            title = { Text(L.t("运行历史", "Run history")) }, text = {
                 Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
                     h.state.data?.let { d ->
                         val runs = d.objs("runs").ifEmpty { d.objs("items") }.ifEmpty { d.objs("history") }
@@ -150,7 +152,7 @@ fun ScheduleEditScreen(r: Route.ScheduleEdit) {
         else -> jsonOf("kind" to targetKind, "create" to mapOf("cwd" to cwd.trim().ifEmpty { null }, "agentPreset" to preset.trim().ifEmpty { null }).filterValues { it != null })
     }
 
-    ScreenScaffold(if (editing) "编辑定时任务" else "新建定时任务", actions = {
+    ScreenScaffold(if (editing) L.t("编辑定时任务", "Edit schedule") else L.t("新建定时任务", "New schedule"), actions = {
         TextButton(onClick = {
             saving = true
             scope.act(ctx, "已保存", { saving = false; Nav.pop() }) {
@@ -163,7 +165,7 @@ fun ScheduleEditScreen(r: Route.ScheduleEdit) {
                     }
                 } finally { saving = false }
             }
-        }, enabled = !saving && title.isNotBlank() && prompt.isNotBlank()) { Text("保存") }
+        }, enabled = !saving && title.isNotBlank() && prompt.isNotBlank()) { Text(L.t("保存", "Save")) }
     }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(title, { title = it }, label = { Text("标题") }, singleLine = true, modifier = Modifier.fillMaxWidth())

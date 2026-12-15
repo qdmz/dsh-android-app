@@ -1,5 +1,7 @@
 package com.qdmz.dsh.ui.screens
 
+import com.qdmz.dsh.ui.L
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -53,13 +55,13 @@ fun ConsoleScreen() {
     var sentLabel by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var pick by remember { mutableStateOf(false) }
-    ScreenScaffold("接口控制台", "协议 v2 加密直连宿主端点", navigationIcon = { DrawerButton() }) { pad ->
+    ScreenScaffold(L.t("接口控制台", "API console"), "协议 v2 加密直连宿主端点", navigationIcon = { DrawerButton() }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FilterChip(method == "GET", { method = "GET" }, label = { Text("GET") }); Spacer(Modifier.width(6.dp))
                 FilterChip(method == "POST", { method = "POST" }, label = { Text("POST") })
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = { pick = true }) { Icon(Icons.Default.List, null); Text("端点清单") }
+                TextButton(onClick = { pick = true }) { Icon(Icons.Default.List, null); Text(L.t("端点清单", "Endpoints")) }
             }
             OutlinedTextField(endpoint, { endpoint = it }, label = { Text("端点（/api/mobile/v1 之后的部分）") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(query, { query = it }, label = { Text("查询参数，每行 key=value（path/query/refs 会自动加密放入 X-Dsh-Params）") }, minLines = 2, modifier = Modifier.fillMaxWidth())
@@ -110,7 +112,7 @@ private fun ConsoleResult(label: String, result: JsonObject?, error: String?, ca
                 StatusChip(formatDuration(latencyMs))
                 if (text.isNotEmpty()) StatusChip(formatBytes(text.toByteArray().size.toLong()))
                 Spacer(Modifier.weight(1f))
-                if (text.isNotEmpty()) IconButton(onClick = { copyText(ctx, "DSH 回包", text); toast(ctx, "已复制 JSON") }) { Icon(Icons.Default.ContentCopy, "复制") }
+                if (text.isNotEmpty()) IconButton(onClick = { copyText(ctx, "DSH 回包", text); toast(ctx, "已复制 JSON") }) { Icon(Icons.Default.ContentCopy, L.t("复制", "Copy")) }
             }
             Text(label, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (error != null) ErrorCard(error, cause, Modifier.padding(0.dp))

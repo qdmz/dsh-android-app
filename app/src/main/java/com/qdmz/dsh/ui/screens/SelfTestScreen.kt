@@ -1,5 +1,7 @@
 package com.qdmz.dsh.ui.screens
 
+import com.qdmz.dsh.ui.L
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -20,7 +22,7 @@ import com.qdmz.dsh.ui.theme.DshColors
 fun SelfTestScreen() {
     val steps = remember { SelfTest.run() }
     val ok = steps.all { it.ok }
-    ScreenScaffold("加密协议自检", if (ok) "全部通过（${steps.size} 项）" else "有 ${steps.count { !it.ok }} 项失败") { pad ->
+    ScreenScaffold(L.t("加密协议自检", "Crypto self-test"), if (ok) "全部通过（${steps.size} 项）" else "有 ${steps.count { !it.ok }} 项失败") { pad ->
         LazyColumn(Modifier.padding(pad)) {
             item {
                 Text("与宿主 test/e2ee-vectors.json 逐字节比对：HKDF 派生、SHA-256、HMAC 签名、AES-256-GCM 封/解（pair/up/down/params）与规范串。",

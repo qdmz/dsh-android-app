@@ -2,6 +2,8 @@
 
 package com.qdmz.dsh.ui.screens
 
+import com.qdmz.dsh.ui.L
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,7 +36,7 @@ import kotlinx.serialization.json.JsonObject
 @Composable
 fun PluginsScreen() {
     var tab by remember { mutableIntStateOf(0) }
-    ScreenScaffold("插件管理", navigationIcon = { DrawerButton() }) { pad ->
+    ScreenScaffold(L.t("插件管理", "Plugins"), navigationIcon = { DrawerButton() }) { pad ->
         Column(Modifier.padding(pad)) {
             DshTabs(listOf("已安装", "插件市场", "移动端插件"), tab) { tab = it }
             when (tab) { 0 -> InstalledPlugins(); 1 -> PluginMarket(); 2 -> MobilePluginSelf() }
@@ -125,7 +127,7 @@ private fun InstalledPlugins() {
                     }
                     StatPill("${data.runtime.size}", "运行模块")
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { loader.reload() }) { Text("刷新") }
+                    TextButton(onClick = { loader.reload() }) { Text(L.t("刷新", "Refresh")) }
                 }
             }
             data.marketError?.let { e ->
@@ -152,7 +154,7 @@ private fun InstalledPlugins() {
                             }, enabled = !b.bool("protectedSelf"))
                             else FilledTonalButton(onClick = {
                                 scope.act(ctx) { val id = DshApi.newRequestId(); api.pluginInstall(b.str("source").ifBlank { name }, id, null); task = id to "安装 $name" }
-                            }) { Text("安装") }
+                            }) { Text(L.t("安装", "Install")) }
                         }
                         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             if (b["update"] != null && b["update"] !is kotlinx.serialization.json.JsonNull && b.bool("installed")) StatusChip("可更新", ok = true)
@@ -169,9 +171,9 @@ private fun InstalledPlugins() {
                             OutlinedButton(onClick = { scope.act(ctx) {
                                 val d = api.pluginDetail(name)
                                 readme = if (d.str("status") == "none") "这个插件没有说明文档" else d.str("markdown").ifBlank { "（宿主没有返回说明文档）" }
-                            } }) { Text("说明") }
+                            } }) { Text(L.t("说明", "Readme")) }
                             if (b.bool("installed")) OutlinedButton(onClick = { updateFor = b }) { Text("更新/版本") }
-                            if (b.bool("installed")) OutlinedButton(onClick = { Nav.push(Route.HostSettings) }) { Text("设置") }
+                            if (b.bool("installed")) OutlinedButton(onClick = { Nav.push(Route.HostSettings) }) { Text(L.t("设置", "Settings")) }
                             if (b.bool("removable")) OutlinedButton(onClick = { removeFor = b }) { Text("卸载", color = MaterialTheme.colorScheme.error) }
                         }
                         b.strOrNull("source")?.let { if (expanded) Text("来源：$it", style = MaterialTheme.typography.labelSmall) }
@@ -205,8 +207,8 @@ private fun InstalledPlugins() {
         }
     }
     task?.let { (id, t) -> PluginTaskDialog(id, t) { task = null; loader.reload() } }
-    readme?.let { md -> AlertDialog(onDismissRequest = { readme = null }, confirmButton = { TextButton(onClick = { readme = null }) { Text("关闭") } },
-        title = { Text("插件说明") }, text = { Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) { MarkdownText(md) } }) }
+    readme?.let { md -> AlertDialog(onDismissRequest = { readme = null }, confirmButton = { TextButton(onClick = { readme = null }) { Text(L.t("关闭", "Close")) } },
+        title = { Text(L.t("插件说明", "Plugin readme")) }, text = { Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) { MarkdownText(md) } }) }
     removeFor?.let { b -> ConfirmDialog("卸载插件", "卸载 ${b.str("name")}？", "卸载", true, { removeFor = null }) {
         scope.act(ctx) { val id = DshApi.newRequestId(); api.pluginRemove(b.str("name"), id); task = id to "卸载 ${b.str("name")}" }
     } }
@@ -242,7 +244,7 @@ private fun PluginVersionsDialog(name: String, onDismiss: () -> Unit, onPick: (v
                     }
                 }
             }
-        }, confirmButton = {}, dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } })
+        }, confirmButton = {}, dismissButton = { TextButton(onClick = onDismiss) { Text(L.t("取消", "Cancel")) } })
 }
 
 @Composable
@@ -254,7 +256,7 @@ private fun RegistryChooser(regs: JsonObject?, current: String?, onPick: (String
     Box {
         TextButton(onClick = { open = true }) { Text("npm 源：" + (current ?: "默认（${regs.str("resolved").ifBlank { all.first() }}）"), maxLines = 1) }
         DropdownMenu(open, { open = false }) {
-            DropdownMenuItem(text = { Text("默认") }, onClick = { open = false; onPick(null) })
+            DropdownMenuItem(text = { Text(L.t("默认", "Default")) }, onClick = { open = false; onPick(null) })
             all.distinct().forEach { r -> DropdownMenuItem(text = { Text(r) }, onClick = { open = false; onPick(r) }) }
         }
     }
@@ -295,7 +297,7 @@ private fun PluginMarket() {
     LaunchedEffect(submitted) { load(true) }
     Column {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(q, { q = it }, Modifier.weight(1f), singleLine = true, placeholder = { Text("搜索社区插件") }, leadingIcon = { Icon(Icons.Default.Search, null) })
+            OutlinedTextField(q, { q = it }, Modifier.weight(1f), singleLine = true, placeholder = { Text(L.t("搜索社区插件", "Search community plugins")) }, leadingIcon = { Icon(Icons.Default.Search, null) })
             IconButton(onClick = { submitted = q }) { Icon(Icons.Default.ArrowForward, "搜索") }
         }
         Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -335,7 +337,7 @@ private fun CatalogCard(it2: JsonObject, categoryTitle: String?, onInstall: () -
                     Text(listOfNotNull(it2.str("owner").ifBlank { null }, it2.strOrNull("version")?.let { "v$it" }).joinToString(" · "),
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
-                FilledTonalButton(onClick = onInstall, contentPadding = PaddingValues(horizontal = 14.dp)) { Text("安装") }
+                FilledTonalButton(onClick = onInstall, contentPadding = PaddingValues(horizontal = 14.dp)) { Text(L.t("安装", "Install")) }
             }
             val desc = localizedText(it2["description"])
             if (desc.isNotBlank()) Text(desc, Modifier.padding(top = 6.dp), maxLines = 3, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
@@ -365,7 +367,7 @@ private fun InstallConfirmDialog(spec: String, onDismiss: () -> Unit, onConfirm:
     val inspect = rememberLoader(spec) { api.pluginInspect(spec) }
     val regs = rememberLoader { try { api.pluginRegistries() } catch (_: Exception) { null } }
     var registry by remember { mutableStateOf<String?>(null) }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("安装插件") },
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(L.t("安装插件", "Install plugin")) },
         text = {
             Column {
                 Text(spec, style = MaterialTheme.typography.bodySmall)
@@ -382,8 +384,8 @@ private fun InstallConfirmDialog(spec: String, onDismiss: () -> Unit, onConfirm:
                 Text("插件会在电脑上运行代码，请只安装可信来源的插件。", style = MaterialTheme.typography.labelSmall, color = DshColors.warn)
             }
         },
-        confirmButton = { TextButton(onClick = { onDismiss(); onConfirm(registry) }, enabled = inspect.state.data?.bool("accepted") != false) { Text("安装") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } })
+        confirmButton = { TextButton(onClick = { onDismiss(); onConfirm(registry) }, enabled = inspect.state.data?.bool("accepted") != false) { Text(L.t("安装", "Install")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(L.t("取消", "Cancel")) } })
 }
 
 /** 模块名 → 中文说明：这几个被停用时，宿主设置 / 渠道 / 插件管理就不可用。 */
@@ -428,7 +430,7 @@ private fun MobilePluginSelf() {
                     val inst = st?.strOrNull("installedVersion") ?: p?.strOrNull("installedVersion")
                     if (inst != null && inst != ver) Text("盘上已装 v$inst（重启 DSH 后生效）", style = MaterialTheme.typography.labelMedium, color = com.qdmz.dsh.ui.theme.DshColors.warn)
                 }
-                IconButton(onClick = { self.reload(); status.reload() }) { Icon(Icons.Default.Refresh, "刷新") }
+                IconButton(onClick = { self.reload(); status.reload() }) { Icon(Icons.Default.Refresh, L.t("刷新", "Refresh")) }
             }
         }
         if (self.state.loading && p == null) SkeletonList(2)
@@ -492,7 +494,7 @@ private fun MobilePluginSelf() {
                     try { checkResult = api.pluginUpdateCheck(); status.reload(true) } catch (e: Exception) { toast(ctx, friendlyMessage(e.userText(), e)) }
                     checking = false } }, enabled = !checking) { Icon(Icons.Default.Search, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(if (checking) "检查中…" else "检查更新") }
                 Button(onClick = { scope.act(ctx, "已开始更新，DSH 将就地换代", { status.reload(true) }) { api.pluginUpdateApply() } }, enabled = supported) {
-                    Icon(Icons.Default.SystemUpdate, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("立即更新") }
+                    Icon(Icons.Default.SystemUpdate, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(L.t("立即更新", "Update now")) }
                 TextButton(onClick = { scope.act(ctx, "已推迟 24 小时", { status.reload(true) }) { api.pluginUpdateDefer(24 * 60) } }, enabled = supported) { Text("推迟 24 小时") }
             }
             if (!supported) Text("「立即更新 / 推迟 / 自动更新」需要宿主支持自更新，当前已停用。", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

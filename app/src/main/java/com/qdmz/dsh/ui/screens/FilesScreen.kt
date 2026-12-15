@@ -1,5 +1,7 @@
 package com.qdmz.dsh.ui.screens
 
+import com.qdmz.dsh.ui.L
+
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -80,9 +82,9 @@ fun FilesScreen(r: Route.Files) {
             IconButton(onClick = { m = true }) { Icon(Icons.Default.MoreVert, null) }
             DropdownMenu(m, { m = false }) {
                 DropdownMenuItem(text = { Text("上传文件到这里") }, leadingIcon = { Icon(Icons.Default.Upload, null) }, onClick = { m = false; pick.launch(arrayOf("*/*")) })
-                DropdownMenuItem(text = { Text("新建文本文件") }, leadingIcon = { Icon(Icons.Default.NoteAdd, null) }, onClick = { m = false; newFile = true })
-                DropdownMenuItem(text = { Text("新建文件夹") }, leadingIcon = { Icon(Icons.Default.CreateNewFolder, null) }, onClick = { m = false; newDir = true })
-                DropdownMenuItem(text = { Text("添加为工作区") }, leadingIcon = { Icon(Icons.Default.Bookmark, null) }, onClick = { m = false; scope.act(ctx, "已添加工作区") { api.createWorkspace(cur) } })
+                DropdownMenuItem(text = { Text(L.t("新建文本文件", "New text file")) }, leadingIcon = { Icon(Icons.Default.NoteAdd, null) }, onClick = { m = false; newFile = true })
+                DropdownMenuItem(text = { Text(L.t("新建文件夹", "New folder")) }, leadingIcon = { Icon(Icons.Default.CreateNewFolder, null) }, onClick = { m = false; newDir = true })
+                DropdownMenuItem(text = { Text(L.t("添加为工作区", "Add as workspace")) }, leadingIcon = { Icon(Icons.Default.Bookmark, null) }, onClick = { m = false; scope.act(ctx, "已添加工作区") { api.createWorkspace(cur) } })
                 DropdownMenuItem(text = { Text("在这里新建会话") }, leadingIcon = { Icon(Icons.Default.AddComment, null) }, onClick = {
                     m = false; scope.act(ctx) { val sid = api.newSession(cur).str("sessionId"); if (sid.isNotEmpty()) Nav.push(Route.Chat(sid, "新会话")) }
                 })
@@ -126,9 +128,9 @@ fun FilesScreen(r: Route.Files) {
     menuFor?.let { e ->
         ModalBottomSheet(onDismissRequest = { menuFor = null }) {
             Text(e.str("name"), Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
-            ListItem(headlineContent = { Text("重命名") }, leadingContent = { Icon(Icons.Default.Edit, null) }, modifier = Modifier.combinedClickable(onClick = { menuFor = null; renameFor = e }))
-            ListItem(headlineContent = { Text("删除") }, leadingContent = { Icon(Icons.Default.Delete, null) }, modifier = Modifier.combinedClickable(onClick = { menuFor = null; deleteFor = e }))
-            if (e.str("kind") != "file") ListItem(headlineContent = { Text("添加为工作区") }, leadingContent = { Icon(Icons.Default.Bookmark, null) },
+            ListItem(headlineContent = { Text(L.t("重命名", "Rename")) }, leadingContent = { Icon(Icons.Default.Edit, null) }, modifier = Modifier.combinedClickable(onClick = { menuFor = null; renameFor = e }))
+            ListItem(headlineContent = { Text(L.t("删除", "Delete")) }, leadingContent = { Icon(Icons.Default.Delete, null) }, modifier = Modifier.combinedClickable(onClick = { menuFor = null; deleteFor = e }))
+            if (e.str("kind") != "file") ListItem(headlineContent = { Text(L.t("添加为工作区", "Add as workspace")) }, leadingContent = { Icon(Icons.Default.Bookmark, null) },
                 modifier = Modifier.combinedClickable(onClick = { menuFor = null; scope.act(ctx, "已添加工作区") { api.createWorkspace(e.str("path")) } }))
             Spacer(Modifier.height(24.dp))
         }
@@ -149,13 +151,13 @@ fun FilesScreen(r: Route.Files) {
 private fun NewFileDialog(onDismiss: () -> Unit, onCreate: (String, String) -> Unit) {
     var name by remember { mutableStateOf("") }
     var content by remember { mutableStateOf("") }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("新建文本文件") },
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(L.t("新建文本文件", "New text file")) },
         text = { Column {
             OutlinedTextField(name, { name = it }, label = { Text("文件名") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(content, { content = it }, label = { Text("内容") }, minLines = 5, maxLines = 12, modifier = Modifier.fillMaxWidth())
         } },
-        confirmButton = { TextButton(onClick = { onDismiss(); onCreate(name, content) }, enabled = name.isNotBlank()) { Text("创建") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } })
+        confirmButton = { TextButton(onClick = { onDismiss(); onCreate(name, content) }, enabled = name.isNotBlank()) { Text(L.t("创建", "Create")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(L.t("取消", "Cancel")) } })
 }
 
 fun fileIcon(name: String) = when (name.substringAfterLast('.', "").lowercase()) {

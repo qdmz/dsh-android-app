@@ -1,5 +1,7 @@
 package com.qdmz.dsh.ui.screens
 
+import com.qdmz.dsh.ui.L
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -34,12 +36,12 @@ fun WorkspacesScreen() {
     var menuFor by remember { mutableStateOf<JsonObject?>(null) }
     var renameFor by remember { mutableStateOf<JsonObject?>(null) }
     var deleteFor by remember { mutableStateOf<JsonObject?>(null) }
-    ScreenScaffold("工作区与文件", navigationIcon = { DrawerButton() },
+    ScreenScaffold(L.t("工作区与文件", "Workspaces & files"), navigationIcon = { DrawerButton() },
         actions = {
             IconButton(onClick = { Nav.push(Route.Files(null, null, "浏览电脑")) }) { Icon(Icons.Default.Computer, "浏览电脑") }
-            IconButton(onClick = { loader.reload() }) { Icon(Icons.Default.Refresh, "刷新") }
+            IconButton(onClick = { loader.reload() }) { Icon(Icons.Default.Refresh, L.t("刷新", "Refresh")) }
         },
-        fab = { ExtendedFloatingActionButton(onClick = { picking = true }, icon = { Icon(Icons.Default.CreateNewFolder, null) }, text = { Text("添加工作区") }) },
+        fab = { ExtendedFloatingActionButton(onClick = { picking = true }, icon = { Icon(Icons.Default.CreateNewFolder, null) }, text = { Text(L.t("添加工作区", "Add workspace")) }) },
     ) { pad ->
         LoadView(loader, Modifier.padding(pad)) { items ->
             LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
@@ -91,7 +93,7 @@ fun WorkspacesScreen() {
     deleteFor?.let { w -> ConfirmDialog("移除工作区", "只删除登记，电脑上的目录与会话日志都保留。", "移除", true, { deleteFor = null }) {
         scope.act(ctx, "已移除", { loader.reload() }) { api.deleteWorkspace(w.str("workspaceId")) }
     } }
-    if (picking) DirectoryPicker(title = "选择项目目录", onDismiss = { picking = false }) { path ->
+    if (picking) DirectoryPicker(title = L.t("选择项目目录", "Choose project folder"), onDismiss = { picking = false }) { path ->
         scope.act(ctx, "已添加工作区", { loader.reload() }) { api.createWorkspace(path) }
     }
 }
@@ -122,7 +124,7 @@ fun DirectoryPicker(title: String, onDismiss: () -> Unit, onPick: (String) -> Un
                 Row {
                     TextButton(onClick = { scope.act(ctx) { roots = api.roots().let { r -> r.objs("roots").ifEmpty { r.objs("items") } } } }) { Text("磁盘/根") }
                     TextButton(onClick = { path = l?.str("home") }) { Text("主目录") }
-                    TextButton(onClick = { mkdir = true }) { Text("新建文件夹") }
+                    TextButton(onClick = { mkdir = true }) { Text(L.t("新建文件夹", "New folder")) }
                     FilterChip(showHidden, { showHidden = !showHidden }, label = { Text("隐藏项") })
                 }
                 roots?.let { rs ->
@@ -142,8 +144,8 @@ fun DirectoryPicker(title: String, onDismiss: () -> Unit, onPick: (String) -> Un
                 if (l?.bool("truncated") == true) Text("目录过大，只显示了前一部分", style = MaterialTheme.typography.labelSmall)
             }
         },
-        confirmButton = { TextButton(onClick = { loader.state.data?.str("path")?.let { onDismiss(); onPick(it) } }, enabled = loader.state.data != null) { Text("选择此目录") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        confirmButton = { TextButton(onClick = { loader.state.data?.str("path")?.let { onDismiss(); onPick(it) } }, enabled = loader.state.data != null) { Text(L.t("选择此目录", "Choose this folder")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(L.t("取消", "Cancel")) } },
     )
     if (mkdir) InputDialog("新建文件夹", onDismiss = { mkdir = false }) { name ->
         val base = loader.state.data?.str("path") ?: return@InputDialog

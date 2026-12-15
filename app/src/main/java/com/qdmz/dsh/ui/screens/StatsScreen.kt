@@ -1,5 +1,7 @@
 package com.qdmz.dsh.ui.screens
 
+import com.qdmz.dsh.ui.L
+
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -28,9 +30,9 @@ fun StatsScreen() {
     var showRaw by remember { mutableStateOf(false) }
     // 新插件一次回包里 ranges 带齐各档，切换范围不用再请求；老插件没有 ranges 时按档单独取
     val loader = rememberLoader { api.statsOverview("7d") }
-    ScreenScaffold("用量统计", navigationIcon = { DrawerButton() }, actions = {
+    ScreenScaffold(L.t("用量统计", "Usage"), navigationIcon = { DrawerButton() }, actions = {
         IconButton(onClick = { showRaw = !showRaw }) { Icon(if (showRaw) Icons.Default.BarChart else Icons.Default.DataObject, if (showRaw) "图表" else "原始数据") }
-        IconButton(onClick = { loader.reload() }) { Icon(Icons.Default.Refresh, "刷新") }
+        IconButton(onClick = { loader.reload() }) { Icon(Icons.Default.Refresh, L.t("刷新", "Refresh")) }
     }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

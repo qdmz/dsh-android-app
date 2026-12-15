@@ -1,5 +1,7 @@
 package com.qdmz.dsh.ui.screens
 
+import com.qdmz.dsh.ui.L
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -42,9 +44,9 @@ fun McpScreen() {
     fun mutate(ops: List<JsonObject>, ok: String) {
         scope.act(ctx, ok, { loader.reload(true) }) { api.hostSettingsMutate(MCP_NS, ops, ns?.longOrNull("revision")) }
     }
-    ScreenScaffold("MCP 服务器", subtitle = "宿主 mcp-manager · 改动即时生效", navigationIcon = { DrawerButton() },
-        actions = { IconButton(onClick = { loader.reload() }) { Icon(Icons.Default.Refresh, "刷新") } },
-        fab = { if (ns != null) ExtendedFloatingActionButton(onClick = { edit = null to null }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("添加服务器") }) }) { pad ->
+    ScreenScaffold(L.t("MCP 服务器", "MCP servers"), subtitle = "宿主 mcp-manager · 改动即时生效", navigationIcon = { DrawerButton() },
+        actions = { IconButton(onClick = { loader.reload() }) { Icon(Icons.Default.Refresh, L.t("刷新", "Refresh")) } },
+        fab = { if (ns != null) ExtendedFloatingActionButton(onClick = { edit = null to null }, icon = { Icon(Icons.Default.Add, null) }, text = { Text(L.t("添加服务器", "Add server")) }) }) { pad ->
         LoadView(loader, Modifier.padding(pad)) { d ->
             val servers = ns?.o("value")?.o("servers")?.entries?.mapNotNull { (k, v) -> (v as? JsonObject)?.let { k to it } } ?: emptyList()
             LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
@@ -133,10 +135,10 @@ private fun McpEditDialog(id: String?, sv: JsonObject?, onDismiss: () -> Unit, o
             if (http) { entry["url"] = url; entry["headers"] = parseKv(headers) }
             else { entry["command"] = command.trim(); entry["args"] = args.lines().map { it.trim() }.filter { it.isNotEmpty() }; entry["env"] = parseKv(env); if (cwd.isNotBlank()) entry["cwd"] = cwd.trim() }
             onDismiss(); onSave(sid, entry)
-        }) { Text("保存") } },
+        }) { Text(L.t("保存", "Save")) } },
         dismissButton = {
             Row {
-                TextButton(onClick = onDismiss) { Text("取消") }
+                TextButton(onClick = onDismiss) { Text(L.t("取消", "Cancel")) }
             }
         })
 }

@@ -2,6 +2,8 @@
 
 package com.qdmz.dsh.ui.components
 
+import com.qdmz.dsh.ui.L
+
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.clickable
@@ -270,7 +272,7 @@ fun ConfirmDialog(title: String, text: String, confirm: String = "确定", dange
                 Text(confirm, color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(L.t("取消", "Cancel")) } },
     )
 }
 
@@ -292,7 +294,7 @@ fun InputDialog(
             )
         },
         confirmButton = { TextButton(onClick = { onDismiss(); onConfirm(text) }) { Text(confirm) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(L.t("取消", "Cancel")) } },
     )
 }
 
@@ -312,7 +314,7 @@ fun ChoiceDialog(title: String, options: List<Pair<String, String>>, selected: S
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(L.t("取消", "Cancel")) } },
     )
 }
 

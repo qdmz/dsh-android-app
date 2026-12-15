@@ -1,5 +1,7 @@
 package com.qdmz.dsh.ui.screens
 
+import com.qdmz.dsh.ui.L
+
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -319,7 +321,7 @@ fun QuestionCardView(card: QuestionCard, onSubmit: (List<JsonObject>) -> Unit) {
         }
     }
     showPlan?.let { p ->
-        AlertDialog(onDismissRequest = { showPlan = null }, confirmButton = { TextButton(onClick = { showPlan = null }) { Text("关闭") } },
+        AlertDialog(onDismissRequest = { showPlan = null }, confirmButton = { TextButton(onClick = { showPlan = null }) { Text(L.t("关闭", "Close")) } },
             title = { Row { Text("计划全文"); Spacer(Modifier.width(6.dp)); AiLabel() } },
             text = { Column(Modifier.verticalScroll(rememberScrollState())) { MarkdownText(p) } })
     }
@@ -364,6 +366,6 @@ fun ModelPickerDialog(info: JsonObject, onDismiss: () -> Unit, onPick: (provider
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(L.t("取消", "Cancel")) } },
     )
 }

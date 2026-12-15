@@ -1,5 +1,7 @@
 package com.qdmz.dsh.ui.screens
 
+import com.qdmz.dsh.ui.L
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,7 +26,7 @@ fun SubagentsScreen(sessionId: String) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val loader = rememberLoader(sessionId) { api.subagents(sessionId) }
-    ScreenScaffold("子代理", actions = { IconButton(onClick = { loader.reload() }) { Icon(Icons.Default.Refresh, "刷新") } }) { pad ->
+    ScreenScaffold(L.t("子代理", "Subagents"), actions = { IconButton(onClick = { loader.reload() }) { Icon(Icons.Default.Refresh, L.t("刷新", "Refresh")) } }) { pad ->
         LoadView(loader, Modifier.padding(pad)) { data ->
             val entries = data.objs("entries")
             val caps = data.o("capabilities")

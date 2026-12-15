@@ -1,5 +1,7 @@
 package com.qdmz.dsh.ui.screens
 
+import com.qdmz.dsh.ui.L
+
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.webkit.WebChromeClient
@@ -84,12 +86,12 @@ fun BrowserScreen() {
         }
     }
 
-    ScreenScaffold("内置浏览器", subtitle = if (target.isNotBlank()) "${if (target == "网页版") "DSH 网页版" else "电脑端口 $target"}${if (pageTitle.isNotBlank()) " · $pageTitle" else ""}" else "打开电脑上的网页",
+    ScreenScaffold(L.t("内置浏览器", "Browser"), subtitle = if (target.isNotBlank()) "${if (target == "网页版") "DSH 网页版" else "电脑端口 $target"}${if (pageTitle.isNotBlank()) " · $pageTitle" else ""}" else "打开电脑上的网页",
         navigationIcon = { DrawerButton() },
         actions = {
             IconButton(onClick = { webView?.goBack() }, enabled = canBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "后退") }
             IconButton(onClick = { webView?.goForward() }, enabled = canFwd) { Icon(Icons.AutoMirrored.Filled.ArrowForward, "前进") }
-            IconButton(onClick = { webView?.reload() }, enabled = proxy != null) { Icon(Icons.Default.Refresh, "刷新") }
+            IconButton(onClick = { webView?.reload() }, enabled = proxy != null) { Icon(Icons.Default.Refresh, L.t("刷新", "Refresh")) }
         }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -113,7 +115,7 @@ fun BrowserScreen() {
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                         keyboardActions = KeyboardActions(onGo = { proxy?.let { webView?.loadUrl(it.url(address.ifBlank { "/" })) } }),
                         leadingIcon = { Icon(Icons.Default.Lock, null, Modifier.size(16.dp)) })
-                    IconButton(onClick = { proxy?.close(); proxy = null; target = ""; webView?.loadUrl("about:blank") }) { Icon(Icons.Default.Close, "关闭") }
+                    IconButton(onClick = { proxy?.close(); proxy = null; target = ""; webView?.loadUrl("about:blank") }) { Icon(Icons.Default.Close, L.t("关闭", "Close")) }
                 }
             }
             if (loadingPage || opening) LinearProgressIndicator(Modifier.fillMaxWidth())
