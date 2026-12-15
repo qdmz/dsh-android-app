@@ -378,7 +378,7 @@ private fun KeyGuideDialog(channelId: String, key: String, onDone: () -> Unit) {
                     FixStep("在运行 DSH 的电脑上，把下面这一行追加到 DSH 数据目录的 .env 文件（默认 ~/.dsh/.env；自定义了 DSH_HOME 就放在那个目录下）：", line),
                     FixStep("重启 DSH（.env 只在启动时读取）。"),
                     FixStep("回到这里编辑渠道，点「获取模型清单」，这次由宿主代取，说明 Key 已生效。"),
-                ))))
+                )))
                 if (key.isNotBlank()) Text("复制的这一行含明文 Key，请只粘贴到你自己的电脑上。", style = MaterialTheme.typography.labelSmall, color = DshColors.warn)
             }
         },
