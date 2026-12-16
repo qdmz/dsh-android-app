@@ -1,43 +1,43 @@
-## DSH 移动端 v1.0.2（versionCode: 7）
+## DSH 移动端 v1.0.3（versionCode: 8）
 
-**修复（真机反馈）**
-- 宿主设置 / 渠道 / 默认模型报 `settings service is absent`：改为中文说明 + 电脑端修复步骤（可一键复制命令）；渠道页回落为只读的提供方与模型清单。
-- DeepSeek 账号页 400：按契约带上 version / locale / timezoneOffsetSeconds，改为资料 + 余额卡片。
-- 新建自建渠道：新增 API Key 输入框（可显示 / 隐藏）；宿主没有 Key 时由手机直接获取模型清单；保存后提示把 `OFM_<ID>_KEY` 配到电脑的 `~/.dsh/.env`。
-- 插件管理：插件管理器不可用时管理按钮停用并说明原因；关键模块被停用时醒目提示。
-- 移动端插件页：版本徽章、自更新状态（人话）、上次更新结果、待确认更新、操作按钮。
-- 所有页面去掉原始 JSON 堆砌，改为带中文标签的字段卡片（保留「原始数据」开关）。
+对齐鸿蒙客户端与移动端契约的几项差距：
 
 **新功能**
-- 概览首页、全新配色与排版、骨架屏加载、可滚动不换行的标签栏、统一的错误卡片。
-- App 内检查更新（GitHub Releases，国内镜像回退，SHA-256 校验，系统安装器）。
-- 内置浏览器：经加密通道打开电脑上的本地端口与 DSH 网页版。
-- MCP 服务器管理（增删改、启停），技能安装（网址 / zip / 粘贴）与启停。
-- 聊天：后台任务条（可取消）、过程时间线、语音输入。
-- 分享到 App：发到新对话或上传到工作区；多宿主快速切换；平板 / 横屏双栏与侧栏导航；屏幕方向与布局设置。
-- 通知分类开关（审批 / 完成 / 子代理）；语言切换（简体中文 / English：主要页面标题、导航与常用按钮；详细文案仍以中文为主）。
+- **离线缓存**：会话列表和每个会话最近 200 条消息按电脑分开存在手机上；断网或中转断开时显示缓存（标明时间），联网后自动刷新；记住每个会话的阅读位置。「App 设置 → 离线缓存」可查看占用和清空。
+- **排队消息可反悔**：运行中排队的消息在 AI 处理前可以编辑、撤回，或一键改为立即插话；发出的消息行会标「已插话注入当前步」或「已排队」，发送后开关自动复位为排队。
+- **本轮结束摘要卡**：一轮跑完（或停止）后，在对话末尾显示改了哪些文件（行数，点开看 diff）、产出文件现在还在不在、做了什么 / 看到了什么 / 没做完的 / 对外发出几次。
+- **全局默认模型选择器**：在「模型与渠道 → 默认模型与提供方」里直接选。App 会先在宿主设置里确认默认模型的唯一存放位置，写入后读回校验，对不上就尝试恢复原值；确认不了就只读并说明原因，不会乱写配置。
+- **宿主语音识别**：电脑上的 DSH 开了语音识别时，手机录音交给电脑识别（解决国产 ROM 没有系统识别服务的问题）；不可用时自动用手机识别。可在「App 设置 → 语音识别」切换。
+- **桌面小组件**：显示当前电脑连接状态、运行中 / 待处理数量和最近 4 个会话，点会话直接进入。
+- 旁问（插件暂不支持时会如实说明）、团队模式开关、定时任务详情、Git 仓库概览、把会话移动到其它工作区。
+- 接口控制台：POST 写操作发送前二次确认，请求体 JSON 实时校验与一键格式化，可直接粘贴完整路径并自动拆出查询参数。
+- 聊天、会话列表、App 设置页的文案补齐英文。
+
+**说明**
+- 审批「总是允许」规则暂未提供：宿主插件（0.5.144 / 0.5.188）还没有实现 `approval/rules` 接口。
+- 宿主语音识别需要在电脑上的 DSH 插件面板「语音」页配好识别服务。
 
 AI 生成的内容均带「AI 生成」标识。用同一签名证书，可直接覆盖安装 1.0.x。
 
 ---
 
-## DSH Mobile v1.0.2 (versionCode: 7)
+## DSH Mobile v1.0.3 (versionCode: 8)
 
-**Fixes (from real-device feedback)**
-- Host settings / channels / default model showing `settings service is absent`: now a plain explanation plus step-by-step host-side fixes (copyable commands); the channels page falls back to a read-only list of providers and models.
-- DeepSeek account page HTTP 400: requests now carry version / locale / timezoneOffsetSeconds per the contract; shown as profile + balance cards.
-- Custom channels: new API Key field (show/hide); if the host has no key, the phone fetches the model list directly; after saving, the app explains how to put `OFM_<ID>_KEY` into `~/.dsh/.env` on the computer.
-- Plugin manager: management buttons are disabled with a reason when the host's plugin manager is unavailable; a prominent warning when key modules are disabled.
-- Mobile plugin page: version badge, human-readable self-update status, last update result, pending updates, action buttons.
-- Raw JSON dumps replaced by labelled field cards everywhere (a "raw data" toggle remains).
+Closes the remaining gaps against the HarmonyOS client and the mobile contract:
 
 **New**
-- Overview home, new colour scheme and typography, skeleton loading, scrollable tab bars, unified error cards.
-- In-app update check (GitHub Releases with China mirror fallback, SHA-256 verification, system installer).
-- Built-in browser: open local ports on the computer and the DSH web UI through the encrypted channel.
-- MCP server management (add/edit/delete, enable/disable); skill install (URL / zip / paste) and enable/disable.
-- Chat: background-task bar (cancellable), process timeline, voice input.
-- Share to the app (new chat or upload to a workspace); quick host switching; two-pane layout and navigation rail on tablets/landscape; orientation and layout settings.
-- Per-category notification switches (approvals / completions / subagents); language switch (简体中文 / English — main screen titles, navigation and common buttons; detailed texts are still mostly Chinese).
+- **Offline cache**: the session list and the latest 200 messages per session are stored on the phone per host; shown (with a timestamp) when offline or the relay drops, refreshed automatically when back online; reading position remembered. See *App settings → Offline cache*.
+- **Queued messages**: edit, withdraw, or turn a queued message into an immediate steer before the AI picks it up; sent rows are marked "steered into current step" or "queued", and the toggle resets to queue after sending.
+- **End-of-run summary card**: after a turn finishes or is stopped — changed files (line counts, tap for diff), whether artifacts still exist, what was done / seen / left unfinished, outbound action count.
+- **Global default-model picker** under *Models & channels → Default model & providers*: locates the single confirmed storage spot in host settings, writes, reads back to verify and restores on mismatch; read-only with an explanation when the location can't be confirmed.
+- **Host speech recognition**: when DSH on the computer has a voice provider, the phone records and the computer transcribes (works on ROMs without a system recognizer); falls back to the phone recognizer. Switch under *App settings → Speech recognition*.
+- **Home-screen widget**: host status, running / waiting counts and the 4 most recent sessions; tap a session to open it.
+- Side question (explains honestly when the plugin doesn't support it), team mode toggle, schedule details, Git repository overview, move a session to another workspace.
+- API console: confirmation before POST writes, live JSON validation and formatting, paste full paths with automatic query splitting.
+- English strings for chat, session list and app settings.
 
-AI-generated content is labelled "AI-generated". Signed with the same certificate as 1.0.x, so it installs over 1.0.0/1.0.1 directly.
+**Notes**
+- "Always allow" approval rules are not available yet: the host plugin (0.5.144 / 0.5.188) has not implemented `approval/rules`.
+- Host speech recognition requires a voice provider configured in the plugin panel's Voice page on the computer.
+
+AI-generated content is labelled. Signed with the same certificate as 1.0.x, so it installs over earlier versions directly.

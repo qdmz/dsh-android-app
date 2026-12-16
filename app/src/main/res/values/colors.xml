@@ -2,4 +2,9 @@
 <resources>
     <color name="bg">#FFFBFE</color>
     <color name="ic_bg">#3B5BDB</color>
+    <color name="widget_bg">#F2F4FF</color>
+    <color name="widget_row">#FFFFFF</color>
+    <color name="widget_text">#1B1B21</color>
+    <color name="widget_sub">#5D5E67</color>
+    <color name="widget_accent">#3B5BDB</color>
 </resources>

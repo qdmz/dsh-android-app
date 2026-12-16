@@ -80,6 +80,8 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
     var menu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var infoDialog by remember { mutableStateOf<Pair<String, JsonObject>?>(null) }
+    var sideAsk by remember { mutableStateOf(false) }
+    var teamMode by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
     var followTail by remember { mutableStateOf(true) }
 
@@ -96,13 +98,32 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
             followTail = last >= list.layoutInfo.totalItemsCount - 2
         }
     }
+    // 阅读位置：打开时滚回上次看到的那条（离线缓存里记着），离开时记下屏幕顶部那条
+    LaunchedEffect(c.restoreAnchor, c.messages.size) {
+        val anchor = c.restoreAnchor
+        if (anchor.isNotEmpty() && c.messages.isNotEmpty()) {
+            val at = c.messages.indexOfFirst { it.str("id") == anchor }
+            if (at >= 0 && at < c.messages.size - 3) {
+                followTail = false
+                list.scrollToItem(at + if (c.hasMore) 1 else 0)
+            }
+            c.restoreAnchor = ""
+        }
+    }
+    DisposableEffect(c) {
+        onDispose {
+            val idx = list.firstVisibleItemIndex - if (c.hasMore) 1 else 0
+            val atBottom = (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= list.layoutInfo.totalItemsCount - 2
+            c.messages.getOrNull(idx)?.let { c.saveAnchor(if (atBottom) (c.messages.lastOrNull()?.str("id") ?: "") else it.str("id")) }
+        }
+    }
 
     fun addUri(uri: Uri, asImage: Boolean) {
         scope.launch {
             try {
-                uploading = "准备附件…"
+                uploading = L.t("准备附件…", "Preparing attachment…")
                 attachments += prepareAttachment(ctx, api, uri, asImage, sessionId.takeIf { !isSub }) { uploading = it }
-            } catch (e: Exception) { toast(ctx, "附件失败：" + e.userText()) }
+            } catch (e: Exception) { toast(ctx, L.t("附件失败：", "Attachment failed: ") + e.userText()) }
             uploading = null
         }
     }
@@ -127,38 +148,43 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
         title = title.ifBlank { if (isSub) L.t("子代理", "Subagents") else L.t("会话", "Sessions") },
         subtitle = listOfNotNull(
             if (c.running) (if (c.stopping) L.t("正在停止…", "Stopping…") else L.t("运行中", "Running")) else null,
-            if (!c.connLive) L.t("轮询中", "Polling") else null,
+            if (c.offlineSince > 0) L.t("离线缓存", "Offline cache") else if (!c.connLive) L.t("轮询中", "Polling") else null,
             modelLabel.ifBlank { null },
         ).joinToString(" · "),
         actions = {
-            if (!isSub) IconButton(onClick = { scope.launch { c.loadModels() }; showModels = true }) { Icon(Icons.Default.SmartToy, "模型") }
-            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "更多") }
+            if (!isSub) IconButton(onClick = { scope.launch { c.loadModels() }; showModels = true }) { Icon(Icons.Default.SmartToy, L.t("模型", "Model")) }
+            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, L.t("更多", "More")) }
             DropdownMenu(menu, { menu = false }) {
                 if (!isSub) {
                     DropdownMenuItem(text = { Text(L.t("重命名", "Rename")) }, leadingIcon = { Icon(Icons.Default.Edit, null) }, onClick = { menu = false; renaming = true })
                     DropdownMenuItem(text = { Text(L.t("子代理", "Subagents")) }, leadingIcon = { Icon(Icons.Default.AccountTree, null) }, onClick = { menu = false; Nav.push(Route.Subagents(sessionId)) })
-                    DropdownMenuItem(text = { Text("会话定时任务") }, leadingIcon = { Icon(Icons.Default.Schedule, null) }, onClick = { menu = false; Nav.push(Route.ScheduleEdit(null, sessionId)) })
+                    DropdownMenuItem(text = { Text(L.t("会话定时任务", "Session schedules")) }, leadingIcon = { Icon(Icons.Default.Schedule, null) }, onClick = { menu = false; Nav.push(Route.ScheduleEdit(null, sessionId)) })
                     DropdownMenuItem(text = { Text(L.t("分叉为新会话", "Fork to new session")) }, leadingIcon = { Icon(Icons.Default.CallSplit, null) }, onClick = {
-                        menu = false; scope.act(ctx, "已分叉") { api.fork(sessionId).str("sessionId").takeIf { it.isNotEmpty() }?.let { Nav.push(Route.Chat(it)) } }
+                        menu = false; scope.act(ctx, L.t("已分叉", "Forked")) { api.fork(sessionId).str("sessionId").takeIf { it.isNotEmpty() }?.let { Nav.push(Route.Chat(it)) } }
                     })
-                    DropdownMenuItem(text = { Text("会话统计") }, leadingIcon = { Icon(Icons.Default.BarChart, null) }, onClick = {
-                        menu = false; scope.act(ctx) { infoDialog = "会话统计" to api.sessionStats(sessionId) }
+                    DropdownMenuItem(text = { Text(L.t("会话统计", "Session stats")) }, leadingIcon = { Icon(Icons.Default.BarChart, null) }, onClick = {
+                        menu = false; scope.act(ctx) { infoDialog = L.t("会话统计", "Session stats") to api.sessionStats(sessionId) }
                     })
-                    DropdownMenuItem(text = { Text("可用命令与技能") }, leadingIcon = { Icon(Icons.Default.Terminal, null) }, onClick = {
+                    DropdownMenuItem(text = { Text(L.t("可用命令与技能", "Commands & skills")) }, leadingIcon = { Icon(Icons.Default.Terminal, null) }, onClick = {
                         menu = false; scope.act(ctx) {
                             val cmds = try { api.commands(sessionId) } catch (e: Exception) { jsonOf("error" to e.userText()) }
                             val sk = try { api.skills(sessionId) } catch (e: Exception) { jsonOf("error" to e.userText()) }
-                            infoDialog = "命令与技能" to jsonOf("commands" to cmds, "skills" to sk)
+                            infoDialog = L.t("命令与技能", "Commands & skills") to jsonOf("commands" to cmds, "skills" to sk)
                         }
                     })
-                    DropdownMenuItem(text = { Text("导出会话日志") }, leadingIcon = { Icon(Icons.Default.Download, null) }, onClick = {
+                    DropdownMenuItem(text = { Text(L.t("导出会话日志", "Export session log")) }, leadingIcon = { Icon(Icons.Default.Download, null) }, onClick = {
                         menu = false; scope.act(ctx) { exportLog(ctx, api, sessionId) }
                     })
-                    DropdownMenuItem(text = { Text("过程时间线（本轮）") }, leadingIcon = { Icon(Icons.Default.Timeline, null) }, onClick = {
-                        menu = false; scope.act(ctx) { infoDialog = "过程时间线" to (api.runTimeline(sessionId).o("run") ?: jsonOf()) }
+                    DropdownMenuItem(text = { Text(L.t("过程时间线（本轮）", "Run timeline (this turn)")) }, leadingIcon = { Icon(Icons.Default.Timeline, null) }, onClick = {
+                        menu = false; scope.act(ctx) { infoDialog = L.t("过程时间线", "Run timeline") to (api.runTimeline(sessionId).o("run") ?: jsonOf()) }
                     })
-                    DropdownMenuItem(text = { Text("会话目标") }, leadingIcon = { Icon(Icons.Default.Flag, null) }, onClick = {
-                        menu = false; scope.act(ctx) { infoDialog = "会话目标" to api.sessionGoal(sessionId) }
+                    DropdownMenuItem(text = { Text(L.t("旁问（不打断主线）", "Side question")) }, leadingIcon = { Icon(Icons.Default.QuestionAnswer, null) }, onClick = { menu = false; sideAsk = true })
+                    DropdownMenuItem(text = { Text(L.t("团队模式", "Team mode")) }, leadingIcon = { Icon(Icons.Default.Groups, null) }, onClick = { menu = false; teamMode = true })
+                    DropdownMenuItem(text = { Text(L.t("本轮摘要", "Run summary")) }, leadingIcon = { Icon(Icons.Default.Summarize, null) }, onClick = {
+                        menu = false; c.refreshSummaryTurn(autoLoad = true); if (c.summary == null) toast(ctx, L.t("还没有已完成的一轮", "No finished turn yet"))
+                    })
+                    DropdownMenuItem(text = { Text(L.t("会话目标", "Session goal")) }, leadingIcon = { Icon(Icons.Default.Flag, null) }, onClick = {
+                        menu = false; scope.act(ctx) { infoDialog = L.t("会话目标", "Session goal") to api.sessionGoal(sessionId) }
                     })
                 }
                 DropdownMenuItem(text = { Text(L.t("刷新", "Refresh")) }, leadingIcon = { Icon(Icons.Default.Refresh, null) }, onClick = { menu = false; scope.launch { c.pullIncremental() } })
@@ -166,23 +192,25 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
         },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().imePadding()) {
+            if (c.offlineSince > 0) OfflineBanner(c.offlineSince, c.offlineError) { scope.launch { c.pullIncremental() } }
             Box(Modifier.weight(1f)) {
                 if (c.loading && c.messages.isEmpty()) CircularProgressIndicator(Modifier.align(Alignment.Center))
                 else if (c.loadError != null && c.messages.isEmpty()) ErrorBox(c.loadError!!) { c.start() }
                 LazyColumn(state = list, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
-                    if (c.hasMore) item { TextButton(onClick = { followTail = false; scope.launch { c.loadOlder() } }, Modifier.fillMaxWidth()) { Text("加载更早的消息") } }
+                    if (c.hasMore) item { TextButton(onClick = { followTail = false; scope.launch { c.loadOlder() } }, Modifier.fillMaxWidth()) { Text(L.t("加载更早的消息", "Load earlier messages")) } }
                     items(c.messages, key = { it.str("id") + it.str("localState").take(4) }) { m ->
                         MessageItem(m, api, sessionId, onStep = { stepFor = it }, onRetry = { mm ->
                             scope.launch { c.send(mm.str("text"), emptyList(), "queue", retryOf = mm) }
-                        })
+                        }, mark = c.marks[m.str("clientMessageId")])
                     }
+                    if (!c.running && !isSub && c.summary != null) item(key = "summary-" + c.summary!!.turn) { RunSummaryCard(c, sessionId) }
                     val live = c.liveSteps
                     if (c.running && (live?.steps?.isNotEmpty() == true || c.streamingText.isNotEmpty() || c.thinking)) item(key = "live") {
                         Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("DSH", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                                 Spacer(Modifier.width(6.dp)); AiLabel()
-                                if (c.thinking && c.streamingText.isEmpty()) { Spacer(Modifier.width(6.dp)); Text("思考中…", style = MaterialTheme.typography.labelSmall) }
+                                if (c.thinking && c.streamingText.isEmpty()) { Spacer(Modifier.width(6.dp)); Text(L.t("思考中…", "Thinking…"), style = MaterialTheme.typography.labelSmall) }
                             }
                             if (live != null && live.steps.isNotEmpty()) StepsView(live.steps, live.steps.size, { stepFor = it }, live = true)
                             if (c.streamingText.isNotEmpty()) MarkdownText(c.streamingText)
@@ -190,12 +218,12 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
                     } else if (c.running) item(key = "running") {
                         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp))
-                            Text("AI 正在处理…", style = MaterialTheme.typography.bodySmall)
+                            Text(L.t("AI 正在处理…", "AI is working…"), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
                 if (!followTail) SmallFloatingActionButton(onClick = { followTail = true; scope.launch { val n = list.layoutInfo.totalItemsCount; if (n > 0) list.animateScrollToItem(n - 1) } },
-                    Modifier.align(Alignment.BottomEnd).padding(12.dp)) { Icon(Icons.Default.KeyboardArrowDown, "到底部") }
+                    Modifier.align(Alignment.BottomEnd).padding(12.dp)) { Icon(Icons.Default.KeyboardArrowDown, L.t("到底部", "To bottom")) }
             }
             c.interactionError?.let { Text(it, Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             // 后台任务条（session/jobs）：运行中的可取消
@@ -212,14 +240,15 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
                                 j.strOrNull("detail")?.let { Text(it, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                             }
                             StatusChip(jobStatusLabel(j.str("status")), ok = when (j.str("status")) { "completed" -> true; "failed", "killed" -> false; else -> null })
-                            if (j.str("status") == "running") TextButton(onClick = { scope.act(ctx, "已请求取消") { api.jobsCancel(sessionId.takeIf { !isSub }, j.str("id")) } }) { Text(L.t("取消", "Cancel")) }
+                            if (j.str("status") == "running") TextButton(onClick = { scope.act(ctx, L.t("已请求取消", "Cancel requested")) { api.jobsCancel(sessionId.takeIf { !isSub }, j.str("id")) } }) { Text(L.t("取消", "Cancel")) }
                         }
                     }
                 }
             }
             c.workflowRuns.filter { it.str("status") == "running" }.take(3).forEach { w ->
-                InfoBanner("工作流运行中：" + w.str("title").ifBlank { w.str("name").ifBlank { w.str("id") } })
+                InfoBanner(L.t("工作流运行中：", "Workflow running: ") + w.str("title").ifBlank { w.str("name").ifBlank { w.str("id") } })
             }
+            if (!isSub) QueueDock(c, c.running)
             c.approvals.forEach { card -> ApprovalCardView(card) { allow, reason -> scope.launch { c.answerApproval(card, allow, reason) } } }
             c.questions.forEach { card -> QuestionCardView(card) { answers -> scope.launch { c.answerQuestion(card, answers) } } }
             // 附件条
@@ -231,7 +260,7 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
                             val bmp = remember(a.id) { a.preview?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }
                             if (bmp != null) Image(bmp, null, Modifier.size(24.dp), contentScale = ContentScale.Crop) else Icon(Icons.Default.AttachFile, null, Modifier.size(18.dp))
                         },
-                        trailingIcon = { Icon(Icons.Default.Close, "移除", Modifier.size(16.dp)) })
+                        trailingIcon = { Icon(Icons.Default.Close, L.t("移除", "Remove"), Modifier.size(16.dp)) })
                 }
                 uploading?.let { item { AssistChip(onClick = {}, label = { Text(it) }, leadingIcon = { CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp) }) } }
             }
@@ -239,37 +268,39 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
             Surface(tonalElevation = 2.dp) {
                 Column(Modifier.navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp)) {
                     if (c.running && !isSub) Row(verticalAlignment = Alignment.CenterVertically) {
-                        FilterChip(selected = !steer, onClick = { steer = false }, label = { Text("排队") })
+                        FilterChip(selected = !steer, onClick = { steer = false }, label = { Text(L.t("排队", "Queue")) })
                         Spacer(Modifier.width(6.dp))
-                        FilterChip(selected = steer, onClick = { steer = true }, label = { Text("插话（打断当前步）") })
+                        FilterChip(selected = steer, onClick = { steer = true }, label = { Text(L.t("插话（打断当前步）", "Steer (interrupt current step)")) })
                     }
                     Row(verticalAlignment = Alignment.Bottom) {
                         var attachMenu by remember { mutableStateOf(false) }
                         Box {
-                            IconButton(onClick = { attachMenu = true }) { Icon(Icons.Default.AddCircleOutline, "附件") }
+                            IconButton(onClick = { attachMenu = true }) { Icon(Icons.Default.AddCircleOutline, L.t("附件", "Attach")) }
                             DropdownMenu(attachMenu, { attachMenu = false }) {
-                                DropdownMenuItem(text = { Text("图片") }, leadingIcon = { Icon(Icons.Default.Image, null) }, onClick = {
+                                DropdownMenuItem(text = { Text(L.t("图片", "Image")) }, leadingIcon = { Icon(Icons.Default.Image, null) }, onClick = {
                                     attachMenu = false; pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                                 })
-                                if (!isSub) DropdownMenuItem(text = { Text("文件（传到电脑收件箱）") }, leadingIcon = { Icon(Icons.Default.AttachFile, null) }, onClick = {
+                                if (!isSub) DropdownMenuItem(text = { Text(L.t("文件（传到电脑收件箱）", "File (to host inbox)")) }, leadingIcon = { Icon(Icons.Default.AttachFile, null) }, onClick = {
                                     attachMenu = false; pickFile.launch(arrayOf("*/*"))
                                 })
                             }
                         }
                         OutlinedTextField(input, { input = it }, Modifier.weight(1f),
-                            placeholder = { Text(if (voice.listening) (voice.partial.ifBlank { "正在听…" }) else if (c.running) "补充说明…" else "发消息给 DSH") }, maxLines = 6,
+                            placeholder = { Text(if (voice.listening) (voice.partial.ifBlank { L.t("正在听…", "Listening…") }) else if (c.running) L.t("补充说明…", "Add more…") else L.t("发消息给 DSH", "Message DSH")) }, maxLines = 6,
                             shape = MaterialTheme.shapes.large)
                         IconButton(onClick = { if (voice.listening) voice.stop() else voice.start() }) {
-                            Icon(if (voice.listening) Icons.Default.GraphicEq else Icons.Default.Mic, "语音输入", tint = if (voice.listening) MaterialTheme.colorScheme.error else LocalContentColor.current)
+                            Icon(if (voice.listening) Icons.Default.GraphicEq else Icons.Default.Mic, L.t("语音输入", "Voice input"), tint = if (voice.listening) MaterialTheme.colorScheme.error else LocalContentColor.current)
                         }
                         if (c.running && input.isBlank() && attachments.isEmpty()) {
-                            IconButton(onClick = { scope.act(ctx) { c.stopTurn() } }, enabled = !c.stopping) { Icon(Icons.Default.StopCircle, "停止", tint = MaterialTheme.colorScheme.error) }
+                            IconButton(onClick = { scope.act(ctx) { c.stopTurn() } }, enabled = !c.stopping) { Icon(Icons.Default.StopCircle, L.t("停止", "Stop"), tint = MaterialTheme.colorScheme.error) }
                         } else {
                             IconButton(onClick = {
                                 val text = input; val att = attachments.toList()
                                 input = ""; attachments.clear(); followTail = true
-                                scope.launch { c.send(text, att, if (steer) "steer" else "queue") }
-                            }, enabled = (input.isNotBlank() || attachments.isNotEmpty()) && uploading == null) { Icon(Icons.AutoMirrored.Filled.Send, "发送") }
+                                val mode = if (steer) "steer" else "queue"
+                                steer = false // 发出后复位为排队（对齐鸿蒙）
+                                scope.launch { c.send(text, att, mode) }
+                            }, enabled = (input.isNotBlank() || attachments.isNotEmpty()) && uploading == null) { Icon(Icons.AutoMirrored.Filled.Send, L.t("发送", "Send")) }
                         }
                     }
                 }
@@ -286,8 +317,10 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
             }
         }
     }
-    if (renaming) InputDialog("重命名会话", title, onDismiss = { renaming = false }) { t ->
-        if (t.isNotBlank()) scope.act(ctx, "已重命名") { api.rename(sessionId, t.trim()); title = t.trim() }
+    if (sideAsk) SideQuestionDialog(api, sessionId) { sideAsk = false }
+    if (teamMode) TeamModeDialog(api, sessionId) { teamMode = false }
+    if (renaming) InputDialog(L.t("重命名会话", "Rename session"), title, onDismiss = { renaming = false }) { t ->
+        if (t.isNotBlank()) scope.act(ctx, L.t("已重命名", "Renamed")) { api.rename(sessionId, t.trim()); title = t.trim() }
     }
     infoDialog?.let { (t, j) ->
         AlertDialog(onDismissRequest = { infoDialog = null }, confirmButton = { TextButton(onClick = { infoDialog = null }) { Text(L.t("关闭", "Close")) } },
@@ -296,5 +329,5 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
 }
 
 private fun jobStatusLabel(s: String) = when (s) {
-    "running" -> "运行中"; "stopping" -> "停止中"; "completed" -> "已完成"; "killed" -> "已取消"; "failed" -> "失败"; else -> s
+    "running" -> L.t("运行中", "Running"); "stopping" -> L.t("停止中", "Stopping"); "completed" -> L.t("已完成", "Completed"); "killed" -> L.t("已取消", "Cancelled"); "failed" -> L.t("失败", "Failed"); else -> s
 }

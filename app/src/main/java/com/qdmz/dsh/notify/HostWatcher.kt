@@ -37,11 +37,13 @@ object HostWatcher {
     private var revision: String? = null
     private val lastState = HashMap<String, String>()
     private var primed = false
+    @Volatile private var appCtx: Context? = null
 
     @Synchronized
     fun start(ctx: Context) {
         if (scope != null) return
         val app = ctx.applicationContext
+        appCtx = app
         val s = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         scope = s
         s.launch { streamLoop() }
@@ -73,7 +75,7 @@ object HostWatcher {
             val closed = CompletableDeferred<Unit>()
             val handle = api.client.openStream("$API_PREFIX/events/stream", emptyList(), object : ApiClient.StreamHandler {
                 override fun onPayload(payload: JsonObject) {
-                    _connected.value = true
+                    if (!_connected.value) { _connected.value = true; appCtx?.let { com.qdmz.dsh.widget.DshWidget.requestUpdate(it) } }
                     attempt = 0
                     val inner = if (payload.str("type") == "device/event") payload.o("payload") ?: payload else payload
                     val type = inner.str("type")
@@ -94,7 +96,7 @@ object HostWatcher {
                 }
             } finally {
                 handle.close()
-                _connected.value = false
+                if (_connected.value) { _connected.value = false; appCtx?.let { com.qdmz.dsh.widget.DshWidget.requestUpdate(it) } }
             }
             attempt += 1
             delay(minOf(30_000L, 1000L * (1L shl minOf(attempt, 5))))
@@ -110,7 +112,9 @@ object HostWatcher {
                 if (!r.bool("unchanged") && r["items"] != null) {
                     val items = r.objs("items")
                     sessions.value = items
+                    com.qdmz.dsh.data.OfflineCache.saveSessions(api.client.session.instanceId, items)
                     diffAndNotify(ctx, items)
+                    com.qdmz.dsh.widget.DshWidget.requestUpdate(ctx)
                 }
             } catch (_: Exception) {
             }

@@ -2,4 +2,7 @@
 <resources>
     <string name="app_name">DSH 移动端</string>
     <string name="ai_label">AI 生成</string>
+    <string name="widget_name">DSH 会话</string>
+    <string name="widget_desc">显示当前电脑的连接状态和最近会话，点按打开</string>
+    <string name="widget_open">打开 DSH 查看</string>
 </resources>

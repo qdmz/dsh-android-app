@@ -49,25 +49,31 @@ Connection order: LAN/direct addresses first, provider HTTP routes next, relay a
 
 ## Features
 
+> **New in v1.0.3:** offline cache per host (sessions and messages readable offline, reading position remembered), edit / withdraw / steer queued messages, steer/queue marks on rows, end-of-run summary card, dedicated default-model picker with read-back verification, host speech recognition with phone fallback, home-screen widget, side question / team mode / schedule details / Git overview / move session, and write confirmation plus live JSON validation in the API console.
+
 | Area | What you can do |
 | --- | --- |
+| Offline cache | Session list and the latest 200 messages per session stored on the phone, keyed by host instanceId; shown with a timestamp when offline and refreshed when back online; reading position per session; size and clear under *App settings → Offline cache*; cleared automatically on unpair |
+| Home-screen widget | Host connection status, running / waiting counts, 4 most recent sessions (approvals and running first); tap the title to open the app or a session to jump into it; refreshed live while the app runs, every 30 min or on add otherwise, cache shown when the host is unreachable |
 | Overview | Host online status, running / waiting sessions, today's tokens and turns, missing-module warnings with fix steps, shortcuts, quick host switcher |
-| Sessions | List (pinned, running / approval / error / done badges, live refresh), title/folder search + host full-text search, new (workspace / agent preset), rename, pin, archive / restore, clear archived, fork |
-| Chat | SSE streaming, live steps (args / output / diffs / thinking), Markdown with code highlighting and tables, images, delivered files, approval and question cards, plan review, queue / steer while running, stop, resend, reconnect with backoff, **voice input** (system speech recognition, zh-CN default), **background jobs strip** (cancel), run timeline |
+| Sessions | List (pinned, running / approval / error / done badges, live refresh), title/folder search + host full-text search, new (workspace / agent preset), rename, pin, archive / restore, clear archived, fork, **move to another workspace** |
+| Chat | **Queued messages: edit / withdraw / steer now** (session/queue/update), "steered / queued" marks on sent rows, **end-of-run summary card** (changed files with line counts and diffs, artifact status, did / saw / unfinished / outbound count), **side question** (explains honestly when the plugin doesn't support it), **team mode** toggle, SSE streaming, live steps (args / output / diffs / thinking), Markdown with code highlighting and tables, images, delivered files, approval and question cards, plan review, queue / steer while running, stop, resend, reconnect with backoff, **voice input** (host recognition via voice/transcribe first, phone recognizer as fallback; selectable in settings), **background jobs strip** (cancel), run timeline |
 | Attachments | Images (auto-compressed, chunked upload), any file uploaded to the host inbox; v3 binary chunks with v2 fallback |
 | Subagents | List, view messages, follow-up prompts (text + images), interrupt |
 | Workspaces & files | Workspace CRUD, directory picker, file browser and preview, save to phone, upload, create / rename / delete, pause plugin writes, inbox |
-| Git | Status, diffs, stage / unstage, commit, **AI commit message**, push, history, branches, multiple repos, GitHub PRs (checks, comments, ready, merge) |
+| Git | **Repository overview** (git/overview), status, diffs, stage / unstage, commit, **AI commit message**, push, history, branches, multiple repos, GitHub PRs (checks, comments, ready, merge) |
 | Built-in browser | Opens host-local ports (e.g. a dev server on 5173) or the **DSH web UI** (one-time login token) through the encrypted `/preview` byte pipe via an in-app loopback proxy; address bar, port picker, back / forward / reload |
 | Plugins | Installed bundles (enable / disable, docs, versions & updates, uninstall, npm registry), running modules (read-only fallback with clear reasons when the plugin manager is down), community market search & install, install by package / git spec, mobile plugin self-update card |
-| Models & channels | Channels (custom / external; read-only provider list when the settings service is missing), create / edit / delete custom channels with API key field and host- or phone-side model discovery, import the official channel, model capabilities, default-model settings, providers, DeepSeek account (profile + balance, read-only) |
+| Models & channels | Channels (custom / external; read-only provider list when the settings service is missing), create / edit / delete custom channels with API key field and host- or phone-side model discovery, import the official channel, model capabilities, **global default-model picker** (locates the single confirmed storage spot in host settings at runtime, writes, reads back to verify and restores on mismatch; read-only with an explanation when it can't be confirmed), advanced model settings, providers, DeepSeek account (profile + balance, read-only) |
 | MCP servers | List, add / edit (stdio command + args + env, or Streamable HTTP URL + headers), enable / disable, delete — written to the host's `mcp-manager.servers`, effective immediately |
 | Skills | List, rendered SKILL.md view, **install** from URL / GitHub folder / zip / pasted markdown, edit, disable (move to trash) / restore |
 | Host settings | Every settings namespace with typed controls, path-based set / unset with optimistic revisions, secret slot status |
-| Schedules | List, pause / resume, run now, delete, history, create / edit (interval, daily, weekly, cron, at, delay, RRULE) |
+| Schedules | List, pause / resume, run now, delete, history, **details** (schedule/view), create / edit (interval, daily, weekly, cron, at, delay, RRULE) |
 | Agent presets | View, copy, delete, set default |
 | Devices & links | Host info, routes, host status, multi-host switching, unpair, revoke paired devices, relay / LAN configuration and diagnostics, inbox cleanup, narration |
-| Other | Share to app (new chat / upload to a workspace), tablet & landscape two-pane layout with navigation rail / permanent drawer, orientation and layout settings, language (简体中文 / English, coverage growing), notification categories (approvals / completions / subagents), usage statistics with charts, API console for any contract endpoint |
+| Other | Share to app (new chat / upload to a workspace), tablet & landscape two-pane layout with navigation rail / permanent drawer, orientation and layout settings, language (简体中文 / English, coverage growing), notification categories (approvals / completions / subagents), usage statistics with charts, API console for any contract endpoint (write confirmation for POST, live JSON validation and formatting, paste full paths with automatic query splitting) |
+
+**Not implemented (host doesn't support it yet):** "always allow" approval rules — `approval/rules` is listed in the plugin's permission table but no route is registered (checked in plugin 0.5.144 and 0.5.188), and `approval/respond` only accepts `allowed-once` / `rejected`. Side questions are wired, but the plugin currently always answers `side-question-unsupported`; the app says so instead of faking it. Streaming voice (`/voice/stream` WebSocket) is not used; whole-utterance transcription is.
 
 ## Permissions
 

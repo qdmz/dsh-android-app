@@ -117,4 +117,9 @@ class Store(context: Context) {
     var notifySubagent: Boolean
         get() = prefs.getBoolean("notifySubagent", true)
         set(v) { prefs.edit().putBoolean("notifySubagent", v).apply() }
+
+    /** 语音识别：auto（优先电脑上的 DSH 识别，不可用时用手机）/ host / phone。 */
+    var voiceMode: String
+        get() = prefs.getString("voiceMode", "auto") ?: "auto"
+        set(v) { prefs.edit().putString("voiceMode", v).apply() }
 }

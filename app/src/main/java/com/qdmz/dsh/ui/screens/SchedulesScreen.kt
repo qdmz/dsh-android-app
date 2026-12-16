@@ -57,6 +57,7 @@ fun SchedulesScreen() {
     val loader = rememberLoader { api.scheduleCatalog().objs("records") }
     var deleteFor by remember { mutableStateOf<JsonObject?>(null) }
     var historyFor by remember { mutableStateOf<JsonObject?>(null) }
+    var viewFor by remember { mutableStateOf<JsonObject?>(null) }
     ScreenScaffold(L.t("定时任务", "Schedules"), navigationIcon = { DrawerButton() }, actions = { IconButton(onClick = { loader.reload() }) { Icon(Icons.Default.Refresh, L.t("刷新", "Refresh")) } },
         fab = { ExtendedFloatingActionButton(onClick = { Nav.push(Route.ScheduleEdit()) }, icon = { Icon(Icons.Default.Add, null) }, text = { Text(L.t("新建任务", "New task")) }) }) { pad ->
         LoadView(loader, Modifier.padding(pad)) { list ->
@@ -78,7 +79,8 @@ fun SchedulesScreen() {
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 TextButton(onClick = { scope.act(ctx, if (paused) "已恢复" else "已暂停", { loader.reload(true) }) { api.scheduleAction(if (paused) "resume" else "pause", r.str("id")) } }) { Text(if (paused) "恢复" else "暂停") }
                                 TextButton(onClick = { scope.act(ctx, "已触发运行", { loader.reload(true) }) { api.scheduleAction("run", r.str("id")) } }) { Text(L.t("立即运行", "Run now")) }
-                                TextButton(onClick = { historyFor = r }) { Text("历史") }
+                                TextButton(onClick = { viewFor = r }) { Text(L.t("详情", "Details")) }
+                                TextButton(onClick = { historyFor = r }) { Text(L.t("历史", "History")) }
                                 TextButton(onClick = { deleteFor = r }) { Text("删除", color = MaterialTheme.colorScheme.error) }
                             }
                         }
@@ -90,6 +92,26 @@ fun SchedulesScreen() {
     deleteFor?.let { r -> ConfirmDialog("删除定时任务", "删除「${r.str("title")}」？", "删除", true, { deleteFor = null }) {
         scope.act(ctx, "已删除", { loader.reload(true) }) { api.scheduleDelete(r.str("id"), r.strOrNull("sessionId")) }
     } }
+    viewFor?.let { r ->
+        val v = rememberLoader(r.str("id")) { api.scheduleView(r.str("id"), r.strOrNull("sessionId")) }
+        AlertDialog(onDismissRequest = { viewFor = null }, confirmButton = {
+            Row {
+                TextButton(onClick = { viewFor = null; Nav.push(Route.ScheduleEdit(r)) }) { Text(L.t("编辑", "Edit")) }
+                TextButton(onClick = { viewFor = null }) { Text(L.t("关闭", "Close")) }
+            }
+        }, title = { Text(r.str("title").ifBlank { L.t("任务详情", "Task details") }) }, text = {
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+                v.state.data?.let { d ->
+                    val rec = d.o("record") ?: d.o("schedule") ?: d.o("task") ?: d
+                    Text(describeTiming(rec.o("timing") ?: rec), style = MaterialTheme.typography.bodyMedium)
+                    rec.strOrNull("nextRunAt")?.let { LabeledRow(L.t("下次运行", "Next run"), it) }
+                    rec.strOrNull("lastRunAt")?.let { LabeledRow(L.t("上次运行", "Last run"), it) }
+                    if (rec.str("prompt").isNotBlank()) { Text(L.t("提示词", "Prompt"), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge); MarkdownText(rec.str("prompt")) }
+                    ReadableData(JsonObject(d.filterKeys { it != "ok" }), Modifier.padding(top = 8.dp), title = L.t("全部字段", "All fields"))
+                } ?: v.state.error?.let { ErrorCard(it, v.state.cause) { v.reload() } } ?: LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+        })
+    }
     historyFor?.let { r ->
         val h = rememberLoader(r.str("id")) { api.scheduleHistory(r.str("id"), r.strOrNull("sessionId")) }
         AlertDialog(onDismissRequest = { historyFor = null }, confirmButton = { TextButton(onClick = { historyFor = null }) { Text(L.t("关闭", "Close")) } },

@@ -39,7 +39,10 @@ fun SessionListScreen(archived: Boolean) {
     val api = AppState.api ?: return
     val host by AppState.host.collectAsState()
     val connected by HostWatcher.connected.collectAsState()
-    var items by remember { mutableStateOf<List<JsonObject>>(if (archived) emptyList() else HostWatcher.sessions.value) }
+    val cached = remember(host?.instanceId) { if (archived) null else com.qdmz.dsh.data.OfflineCache.loadSessions(host?.instanceId) }
+    var items by remember { mutableStateOf<List<JsonObject>>(if (archived) emptyList() else HostWatcher.sessions.value.ifEmpty { cached?.items ?: emptyList() }) }
+    /** 正在显示离线缓存（缓存时间；0 = 在线数据）。 */
+    var offlineSince by remember { mutableStateOf(if (!archived && HostWatcher.sessions.value.isEmpty()) (cached?.savedAt ?: 0L) else 0L) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var searching by remember { mutableStateOf(false) }
@@ -52,6 +55,7 @@ fun SessionListScreen(archived: Boolean) {
     var archiveRunning by remember { mutableStateOf<JsonObject?>(null) }
     var topMenu by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
+    var moveFor by remember { mutableStateOf<JsonObject?>(null) }
 
     fun load(silent: Boolean = false) {
         if (!silent) loading = true
@@ -59,22 +63,22 @@ fun SessionListScreen(archived: Boolean) {
             try {
                 val r = api.sessions(archived = archived)
                 items = r.objs("items")
-                if (!archived) HostWatcher.sessions.value = items
-                error = null
+                if (!archived) { HostWatcher.sessions.value = items; com.qdmz.dsh.data.OfflineCache.saveSessions(host?.instanceId, items) }
+                error = null; offlineSince = 0L
             } catch (e: Exception) { error = e.userText() }
             loading = false
         }
     }
     LaunchedEffect(archived) { load() }
     if (!archived) {
-        LaunchedEffect(Unit) { HostWatcher.sessions.collect { if (it.isNotEmpty()) items = it } }
+        LaunchedEffect(Unit) { HostWatcher.sessions.collect { if (it.isNotEmpty()) { items = it; offlineSince = 0L } } }
         LaunchedEffect(Unit) { HostWatcher.signals.collect { if (it.startsWith("device/list")) load(true) } }
     }
     LaunchedEffect(query) {
         hostHits = emptyList(); hostSearchNote = null
         if (query.trim().length >= 2) {
             kotlinx.coroutines.delay(500)
-            try { hostHits = api.search(query.trim()).objs("items") } catch (e: Exception) { hostSearchNote = "正文检索不可用：" + e.userText() }
+            try { hostHits = api.search(query.trim()).objs("items") } catch (e: Exception) { hostSearchNote = L.t("正文检索不可用：", "Content search unavailable: ") + e.userText() }
         }
     }
 
@@ -94,11 +98,11 @@ fun SessionListScreen(archived: Boolean) {
         subtitle = if (archived) null else if (connected) L.t("● 已连接", "● Connected") else L.t("○ 连接中…（轮询）", "○ Connecting… (polling)"),
         navigationIcon = if (archived) null else ({ DrawerButton() }),
         actions = {
-            IconButton(onClick = { searching = !searching; if (!searching) query = "" }) { Icon(Icons.Default.Search, "搜索") }
-            IconButton(onClick = { topMenu = true }) { Icon(Icons.Default.MoreVert, "更多") }
+            IconButton(onClick = { searching = !searching; if (!searching) query = "" }) { Icon(Icons.Default.Search, L.t("搜索", "Search")) }
+            IconButton(onClick = { topMenu = true }) { Icon(Icons.Default.MoreVert, L.t("更多", "More")) }
             DropdownMenu(topMenu, { topMenu = false }) {
                 if (!archived) DropdownMenuItem(text = { Text(L.t("已归档会话", "Archived sessions")) }, leadingIcon = { Icon(Icons.Default.Archive, null) }, onClick = { topMenu = false; Nav.push(Route.Archived) })
-                else DropdownMenuItem(text = { Text("清空已归档") }, leadingIcon = { Icon(Icons.Default.DeleteSweep, null) }, onClick = { topMenu = false; confirmClear = true })
+                else DropdownMenuItem(text = { Text(L.t("清空已归档", "Clear archived")) }, leadingIcon = { Icon(Icons.Default.DeleteSweep, null) }, onClick = { topMenu = false; confirmClear = true })
                 DropdownMenuItem(text = { Text(L.t("刷新", "Refresh")) }, leadingIcon = { Icon(Icons.Default.Refresh, null) }, onClick = { topMenu = false; load() })
             }
         },
@@ -107,13 +111,14 @@ fun SessionListScreen(archived: Boolean) {
         Column(Modifier.padding(pad).fillMaxSize()) {
             if (searching) {
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-                    placeholder = { Text("搜标题 / 目录；≥2 字同时检索正文") }, singleLine = true, leadingIcon = { Icon(Icons.Default.Search, null) })
+                    placeholder = { Text(L.t("搜标题 / 目录；≥2 字同时检索正文", "Search title / folder; 2+ chars also search content")) }, singleLine = true, leadingIcon = { Icon(Icons.Default.Search, null) })
                 hostSearchNote?.let { Text(it, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
+            if (offlineSince > 0 && error != null) OfflineBanner(offlineSince, error) { load() }
             PullToRefreshBox(isRefreshing = loading, onRefresh = { load() }, modifier = Modifier.fillMaxSize()) {
                 if (error != null && items.isEmpty()) ErrorBox(error!!) { load() }
                 else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
-                    if (shown.isEmpty() && !loading) item { EmptyBox(if (query.isNotEmpty()) "没有匹配的会话" else "还没有会话，点右下角新建") }
+                    if (shown.isEmpty() && !loading) item { EmptyBox(if (query.isNotEmpty()) L.t("没有匹配的会话", "No matching sessions") else L.t("还没有会话，点右下角新建", "No sessions yet; tap + to create one")) }
                     items(shown, key = { it.str("sessionId") }) { s ->
                         SessionRow(s, snippets[s.str("sessionId")], onClick = {
                             Nav.push(Route.Chat(s.str("sessionId"), s.str("title")))
@@ -129,19 +134,20 @@ fun SessionListScreen(archived: Boolean) {
         val id = s.str("sessionId")
         val pinned = s.bool("pinned")
         ModalBottomSheet(onDismissRequest = { menuFor = null }) {
-            Text(s.str("title").ifBlank { "未命名会话" }, Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
+            Text(s.str("title").ifBlank { L.t("未命名会话", "Untitled session") }, Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
             @Composable fun item(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) =
                 ListItem(headlineContent = { Text(label) }, leadingContent = { Icon(icon, null) },
                     modifier = Modifier.combinedClickable(onClick = { menuFor = null; onClick() }))
-            item("重命名", Icons.Default.Edit) { renameFor = s }
-            if (!archived) item(if (pinned) "取消置顶" else "置顶", Icons.Default.PushPin) { scope.act(ctx, onDone = { load(true) }) { api.setPinned(id, !pinned) } }
-            item("分叉为新会话", Icons.Default.CallSplit) {
-                scope.act(ctx, "已分叉") { val r = api.fork(id); load(true); r.str("sessionId").takeIf { it.isNotEmpty() }?.let { Nav.push(Route.Chat(it)) } }
+            item(L.t("重命名", "Rename"), Icons.Default.Edit) { renameFor = s }
+            if (!archived) item(if (pinned) L.t("取消置顶", "Unpin") else L.t("置顶", "Pin"), Icons.Default.PushPin) { scope.act(ctx, onDone = { load(true) }) { api.setPinned(id, !pinned) } }
+            item(L.t("分叉为新会话", "Fork to new session"), Icons.Default.CallSplit) {
+                scope.act(ctx, L.t("已分叉", "Forked")) { val r = api.fork(id); load(true); r.str("sessionId").takeIf { it.isNotEmpty() }?.let { Nav.push(Route.Chat(it)) } }
             }
-            item("子代理", Icons.Default.AccountTree) { Nav.push(Route.Subagents(id)) }
-            if (s.str("cwd").isNotEmpty()) item("浏览项目文件", Icons.Default.FolderOpen) { Nav.push(Route.Files(s.str("cwd"), id, "项目文件")) }
-            if (archived) item("恢复", Icons.Default.Unarchive) { scope.act(ctx, "已恢复", { load(true) }) { api.setArchived(id, false) } }
-            else item("归档", Icons.Default.Archive) {
+            item(L.t("子代理", "Subagents"), Icons.Default.AccountTree) { Nav.push(Route.Subagents(id)) }
+            if (!archived) item(L.t("移动到其它工作区", "Move to workspace"), Icons.Default.DriveFileMove) { moveFor = s }
+            if (s.str("cwd").isNotEmpty()) item(L.t("浏览项目文件", "Browse project files"), Icons.Default.FolderOpen) { Nav.push(Route.Files(s.str("cwd"), id, L.t("项目文件", "Project files"))) }
+            if (archived) item(L.t("恢复", "Restore"), Icons.Default.Unarchive) { scope.act(ctx, L.t("已恢复", "Restored"), { load(true) }) { api.setArchived(id, false) } }
+            else item(L.t("归档", "Archive"), Icons.Default.Archive) {
                 scope.launch {
                     try { api.setArchived(id, true); load(true) } catch (e: ApiError) {
                         if (e.code == "workspace/session-active" || e.code.contains("active")) archiveRunning = s else toast(ctx, e.userText())
@@ -151,27 +157,38 @@ fun SessionListScreen(archived: Boolean) {
             Spacer(Modifier.height(24.dp))
         }
     }
+    moveFor?.let { s ->
+        val ws = rememberLoader { api.workspaces().objs("items") }
+        val list = ws.state.data
+        if (list == null) {
+            AlertDialog(onDismissRequest = { moveFor = null }, confirmButton = { TextButton(onClick = { moveFor = null }) { Text(L.t("取消", "Cancel")) } },
+                title = { Text(L.t("移动会话", "Move session")) }, text = { Text(ws.state.error ?: L.t("正在读取工作区…", "Loading workspaces…")) })
+        } else ChoiceDialog(L.t("移动到工作区", "Move to workspace"), list.map { it.str("workspaceId") to (it.str("title").ifBlank { it.str("path").substringAfterLast('/') } + "  ·  " + it.str("path")) },
+            null, { moveFor = null }) { wid ->
+            scope.act(ctx, L.t("已移动", "Moved"), { load(true) }) { api.moveSession(wid, s.str("sessionId")) }
+        }
+    }
     renameFor?.let { s ->
-        InputDialog("重命名会话", s.str("title"), onDismiss = { renameFor = null }) { t ->
-            if (t.isNotBlank()) scope.act(ctx, "已重命名", { load(true) }) { api.rename(s.str("sessionId"), t.trim()) }
+        InputDialog(L.t("重命名会话", "Rename session"), s.str("title"), onDismiss = { renameFor = null }) { t ->
+            if (t.isNotBlank()) scope.act(ctx, L.t("已重命名", "Renamed"), { load(true) }) { api.rename(s.str("sessionId"), t.trim()) }
         }
     }
     archiveRunning?.let { s ->
-        ConfirmDialog("会话正在运行", "归档会先停止它当前的这一轮。继续？", "停止并归档", danger = true, onDismiss = { archiveRunning = null }) {
-            scope.act(ctx, "已归档", { load(true) }) { api.setArchived(s.str("sessionId"), true, stopActivity = true) }
+        ConfirmDialog(L.t("会话正在运行", "Session is running"), L.t("归档会先停止它当前的这一轮。继续？", "Archiving stops its current turn first. Continue?"), L.t("停止并归档", "Stop and archive"), danger = true, onDismiss = { archiveRunning = null }) {
+            scope.act(ctx, L.t("已归档", "Archived"), { load(true) }) { api.setArchived(s.str("sessionId"), true, stopActivity = true) }
         }
     }
-    if (confirmClear) ConfirmDialog("清空已归档", "将永久删除所有已归档会话（宿主侧不可恢复）。", "清空", true, { confirmClear = false }) {
-        scope.act(ctx, "已清空", { load() }) { api.clearArchived() }
+    if (confirmClear) ConfirmDialog(L.t("清空已归档", "Clear archived"), L.t("将永久删除所有已归档会话（宿主侧不可恢复）。", "Permanently deletes all archived sessions on the host (cannot be undone)."), L.t("清空", "Clear"), true, { confirmClear = false }) {
+        scope.act(ctx, L.t("已清空", "Cleared"), { load() }) { api.clearArchived() }
     }
     if (showNew) NewSessionDialog(onDismiss = { showNew = false }) { cwd, preset ->
         scope.act(ctx) {
             val r = api.newSession(cwd, preset)
             val id = r.str("sessionId")
-            if (id.isEmpty()) throw ApiError(0, "bad-response", "新建会话没有返回 sessionId")
+            if (id.isEmpty()) throw ApiError(0, "bad-response", L.t("新建会话没有返回 sessionId", "New session returned no sessionId"))
             if (cwd != null) AppState.store.defaultCwd = cwd
             load(true)
-            Nav.push(Route.Chat(id, "新会话"))
+            Nav.push(Route.Chat(id, L.t("新会话", "New session")))
         }
     }
 }
@@ -188,13 +205,13 @@ private fun SessionRow(s: JsonObject, snippet: String?, onClick: () -> Unit, onL
         headlineContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (s.bool("pinned")) Icon(Icons.Default.PushPin, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
-                Text(s.str("title").ifBlank { "未命名会话" }, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false))
+                Text(s.str("title").ifBlank { L.t("未命名会话", "Untitled session") }, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false))
                 if (s.bool("scheduled")) { Spacer(Modifier.width(4.dp)); Icon(Icons.Default.Schedule, null, Modifier.size(14.dp)) }
             }
         },
         supportingContent = {
             Column {
-                val preview = snippet ?: last?.let { m -> (if (m.str("role") == "user") "我：" else "") + m.str("text").ifBlank { m.str("message") } } ?: ""
+                val preview = snippet ?: last?.let { m -> (if (m.str("role") == "user") L.t("我：", "Me: ") else "") + m.str("text").ifBlank { m.str("message") } } ?: ""
                 if (preview.isNotBlank()) Text(preview.replace("\n", " "), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                 if (s.str("cwd").isNotEmpty()) Text(s.str("cwd"), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
             }
@@ -204,9 +221,9 @@ private fun SessionRow(s: JsonObject, snippet: String?, onClick: () -> Unit, onL
                 Text(formatTime(s.long("updatedAt")), style = MaterialTheme.typography.labelSmall)
                 Spacer(Modifier.height(4.dp))
                 when {
-                    pending.isNotEmpty() -> Tag(when (pending) { "approval" -> "待审批"; "plan-review" -> "待评审"; else -> "待回答" }, MaterialTheme.colorScheme.errorContainer)
+                    pending.isNotEmpty() -> Tag(when (pending) { "approval" -> L.t("待审批", "Needs approval"); "plan-review" -> L.t("待评审", "Needs review"); else -> L.t("待回答", "Needs answer") }, MaterialTheme.colorScheme.errorContainer)
                     running -> CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                    err != null -> Icon(Icons.Default.ErrorOutline, "出错", Modifier.size(16.dp), tint = DshColors.del)
+                    err != null -> Icon(Icons.Default.ErrorOutline, L.t("出错", "Error"), Modifier.size(16.dp), tint = DshColors.del)
                     s.bool("completed") -> Box(Modifier.size(8.dp).padding(0.dp)) { Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.primary, modifier = Modifier.fillMaxSize()) {} }
                 }
             }
@@ -228,12 +245,12 @@ fun NewSessionDialog(onDismiss: () -> Unit, onCreate: (cwd: String?, preset: Str
         title = { Text(L.t("新会话", "New session")) },
         text = {
             Column {
-                Text("工作目录（留空 = 宿主默认）", style = MaterialTheme.typography.labelMedium)
+                Text(L.t("工作目录（留空 = 宿主默认）", "Working directory (blank = host default)"), style = MaterialTheme.typography.labelMedium)
                 OutlinedTextField(cwd, { cwd = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), placeholder = { Text("/path/to/project") })
                 val list = ws.state.data ?: emptyList()
                 if (list.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
-                    Text("工作区", style = MaterialTheme.typography.labelMedium)
+                    Text(L.t("工作区", "Workspaces"), style = MaterialTheme.typography.labelMedium)
                     Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
                         list.forEach { w ->
                             val p = w.str("path")
@@ -248,7 +265,7 @@ fun NewSessionDialog(onDismiss: () -> Unit, onCreate: (cwd: String?, preset: Str
                 if (pl.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
                     Box {
-                        OutlinedButton(onClick = { presetMenu = true }) { Text("Agent 预设：" + (preset ?: "默认")) }
+                        OutlinedButton(onClick = { presetMenu = true }) { Text(L.t("Agent 预设：", "Agent preset: ") + (preset ?: L.t("默认", "Default"))) }
                         DropdownMenu(presetMenu, { presetMenu = false }) {
                             DropdownMenuItem(text = { Text(L.t("默认", "Default")) }, onClick = { preset = null; presetMenu = false })
                             pl.forEach { p -> DropdownMenuItem(text = { Text(p.str("name").ifBlank { p.str("id") }) }, onClick = { preset = p.str("id"); presetMenu = false }) }

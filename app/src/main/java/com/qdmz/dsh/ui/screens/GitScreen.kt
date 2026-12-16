@@ -38,7 +38,7 @@ fun GitScreen(r: Route.Git) {
     val ws = r.workspaceId
     var repo by remember { mutableStateOf(r.repo) }
     val repoInfo = rememberLoader(repo) { api.gitRepo(ws, repo) }
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by remember { mutableIntStateOf(1) }
     var repoMenu by remember { mutableStateOf(false) }
     val info = repoInfo.state.data
     ScreenScaffold(
@@ -61,13 +61,14 @@ fun GitScreen(r: Route.Git) {
         Column(Modifier.padding(pad)) {
             repoInfo.state.error?.let { Text(it, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
             TabRow(tab) {
-                listOf("变更", "历史", "分支", "PR").forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t) }) }
+                listOf(L.t("概览", "Overview"), L.t("变更", "Changes"), L.t("历史", "History"), L.t("分支", "Branches"), "PR").forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t) }) }
             }
             when (tab) {
-                0 -> GitChanges(api, ws, repo) { repoInfo.reload(true) }
-                1 -> GitHistory(api, ws, repo)
-                2 -> GitBranches(api, ws, repo) { repoInfo.reload(true) }
-                3 -> GitPrs(api, ws, repo)
+                0 -> GitOverview(api, ws, repo)
+                1 -> GitChanges(api, ws, repo) { repoInfo.reload(true) }
+                2 -> GitHistory(api, ws, repo)
+                3 -> GitBranches(api, ws, repo) { repoInfo.reload(true) }
+                4 -> GitPrs(api, ws, repo)
             }
         }
     }
@@ -371,6 +372,27 @@ private fun GitPrs(api: DshApi, ws: String, repo: String?) {
         }
         if (merge) ChoiceDialog("合并方式", listOf("squash" to "Squash 合并", "merge" to "Merge 提交"), null, { merge = false }) { m ->
             scope.act(ctx, "已合并 #$n", { loader.reload(); detail = null }) { api.gitPrMerge(ws, repo, n, m) }
+        }
+    }
+}
+
+
+/** 仓库概览（GET /git/overview）：分支、上游、领先落后、最近提交、工作区状态等，按字段人话展示。 */
+@Composable
+private fun GitOverview(api: DshApi, ws: String, repo: String?) {
+    val loader = rememberLoader(repo) { api.gitOverview(ws, repo) }
+    LoadView(loader) { d ->
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val recent = d.objs("recentCommits").ifEmpty { d.objs("commits") }.ifEmpty { d.objs("log") }
+            ReadableData(JsonObject(d.filterKeys { it !in setOf("ok", "recentCommits", "commits", "log") }), title = L.t("仓库概览", "Repository overview"))
+            if (recent.isNotEmpty()) {
+                SectionHeader(L.t("最近提交", "Recent commits"))
+                recent.take(20).forEach { c ->
+                    ListItem(headlineContent = { Text(c.str("subject").ifBlank { c.str("message") }, maxLines = 2) },
+                        supportingContent = { Text(listOf(c.str("shortHash").ifBlank { c.str("hash").take(7) }, c.str("author").ifBlank { c.str("authorName") }, c.str("date").ifBlank { c.str("relativeDate") }).filter { it.isNotBlank() }.joinToString(" · "),
+                            style = MaterialTheme.typography.labelSmall) })
+                }
+            }
         }
     }
 }

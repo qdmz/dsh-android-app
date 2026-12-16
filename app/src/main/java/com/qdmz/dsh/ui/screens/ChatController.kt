@@ -40,8 +40,21 @@ class ChatController(val api: DshApi, val sessionId: String, private val scope: 
     /** 后台任务（session/jobs 整帧）与工作流运行（session/workflow-runs）。空数组 = 都结束了。 */
     var jobs by mutableStateOf<List<JsonObject>>(emptyList())
     var workflowRuns by mutableStateOf<List<JsonObject>>(emptyList())
+    /** 离线：正在显示本地缓存（值为缓存时间，0 = 在线数据）。 */
+    var offlineSince by mutableStateOf(0L)
+    /** 打开时要滚回去的阅读位置（消息 id）。 */
+    var restoreAnchor by mutableStateOf("")
+    /** 排队条（session/queue 帧 placement=queued 的条目）：{ id, placement, message:{ id, content } }。 */
+    var queue by mutableStateOf<List<JsonObject>>(emptyList())
+    /** 本地消息行标记：clientMessageId → "steer"（已插话注入当前步）/ "queue"（已排队到下一轮）。 */
+    var marks by mutableStateOf<Map<String, String>>(emptyMap())
+    /** 本轮结束摘要（最后一轮）。 */
+    var summary by mutableStateOf<RunSummary?>(null)
+    var summaryLoading by mutableStateOf(false)
 
     private var lastSeq = 0L
+    /** 离线时拉取失败的原因（提示条用）。 */
+    var offlineError by mutableStateOf<String?>(null)
     private var stream: ApiClient.StreamHandle? = null
     private var lastFrameAt = 0L
     private var pollJob: Job? = null
@@ -67,17 +80,41 @@ class ChatController(val api: DshApi, val sessionId: String, private val scope: 
     private suspend fun fetch(afterSeq: Long? = null, beforeSeq: Long? = null, limit: Int? = null): JsonObject =
         api.messages(sessionId, afterSeq, beforeSeq, limit, parentSessionId, subMode)
 
+    private val instanceId get() = api.client.session.instanceId
+
+    /** 把当前宿主快照写进离线缓存（不含乐观行）。 */
+    private fun persist() {
+        if (offlineSince > 0) return
+        com.qdmz.dsh.data.OfflineCache.saveMessages(instanceId, cacheKey, messages, lastSeq, hasMore)
+    }
+    private val cacheKey get() = if (isSub) "$parentSessionId/$sessionId" else sessionId
+
+    fun saveAnchor(messageId: String) {
+        if (messageId.isNotEmpty() && !messageId.startsWith("local-")) com.qdmz.dsh.data.OfflineCache.saveAnchor(instanceId, cacheKey, messageId)
+    }
+
     private suspend fun initialLoad() {
         loading = true
+        // 先显示离线缓存（有的话），联网拿到后覆盖
+        val cached = withContext(Dispatchers.IO) { com.qdmz.dsh.data.OfflineCache.loadMessages(instanceId, cacheKey) }
+        if (cached != null && messages.isEmpty() && cached.items.isNotEmpty()) {
+            messages = cached.items; hasMore = cached.hasMore; offlineSince = cached.savedAt
+            restoreAnchor = cached.anchorId
+        }
         try {
             val r = fetch(limit = 60)
             messages = r.objs("items")
             lastSeq = r.long("lastSeq")
             hasMore = r.bool("hasMore")
             loadError = null
+            offlineSince = 0L
+            if (restoreAnchor.isEmpty()) restoreAnchor = cached?.anchorId ?: ""
             tailVersion++
+            persist()
+            refreshSummaryTurn()
         } catch (e: Exception) {
-            loadError = e.userText()
+            if (cached != null && cached.items.isNotEmpty()) { loadError = null; offlineError = e.userText() }
+            else loadError = e.userText()
         }
         loading = false
         if (!isSub) try { api.markRead(sessionId) } catch (_: Exception) {}
@@ -104,13 +141,17 @@ class ChatController(val api: DshApi, val sessionId: String, private val scope: 
     suspend fun pullIncremental() {
         try {
             val r = fetch(afterSeq = lastSeq)
-            if (r.bool("resyncRequired")) {
-                val full = fetch(limit = 60)
-                messages = full.objs("items"); lastSeq = full.long("lastSeq"); hasMore = full.bool("hasMore")
+            if (offlineSince > 0 || loadError != null || r.bool("resyncRequired")) {
+                // 从离线缓存回到在线：缓存与宿主可能对不上，整页重取一次
+                val full = if (r.bool("resyncRequired") || lastSeq == 0L || loadError != null) fetch(limit = 60) else null
+                if (full != null) { messages = full.objs("items"); lastSeq = full.long("lastSeq"); hasMore = full.bool("hasMore") }
+                else { if (merge(r.objs("items"))) Unit; lastSeq = maxOf(lastSeq, r.long("lastSeq")) }
+                offlineSince = 0L; offlineError = null; loadError = null
                 tailVersion++
+                persist()
                 return
             }
-            if (merge(r.objs("items"))) tailVersion++
+            if (merge(r.objs("items"))) { tailVersion++; persist() }
             lastSeq = maxOf(lastSeq, r.long("lastSeq"))
         } catch (_: Exception) {}
     }
@@ -153,7 +194,7 @@ class ChatController(val api: DshApi, val sessionId: String, private val scope: 
             val wasDown = attempt > 0
             connLive = true; attempt = 0
             pollJob?.cancel(); pollJob = null
-            if (wasDown) schedulePull()
+            if (wasDown || offlineSince > 0 || loadError != null) schedulePull()
         }
     }
 
@@ -204,14 +245,27 @@ class ChatController(val api: DshApi, val sessionId: String, private val scope: 
             "turn/start" -> { running = true; liveSteps = null; schedulePull() }
             "turn/end" -> {
                 running = false; stopping = false; streamingText = ""; thinking = false; liveSteps = null
+                marks = emptyMap()
                 pullIncremental()
+                refreshSummaryTurn(autoLoad = true)
                 if (!isSub) try { api.markRead(sessionId) } catch (_: Exception) {}
             }
             "assistant/message" -> { streamingText = ""; schedulePull() }
             "session/resync-required" -> pullIncremental()
             "session/jobs" -> jobs = p.objs("jobs")
             "session/workflow-runs" -> workflowRuns = p.objs("runs")
-            "session/turn-facts", "session/queue", "session/event", "session/projection" -> {}
+            "session/queue" -> {
+                val items = p.objs("items")
+                queue = items.filter { it.str("placement") == "queued" }
+                // 宿主回执「已经收下插话」（placement=steering）：按正文把本地行标成已插话
+                val steeringTexts = items.filter { it.str("placement") == "steering" }.map { queueText(it) }.toSet()
+                if (steeringTexts.isNotEmpty()) {
+                    val m = marks.toMutableMap()
+                    messages.forEach { msg -> val cm = msg.str("clientMessageId"); if (cm.isNotEmpty() && msg.str("text") in steeringTexts) m[cm] = "steer" }
+                    marks = m
+                }
+            }
+            "session/turn-facts", "session/event", "session/projection" -> {}
             else -> if (seq >= 0) schedulePull()
         }
     }
@@ -239,9 +293,11 @@ class ChatController(val api: DshApi, val sessionId: String, private val scope: 
         } else setLocalState(cm, "sending")
         tailVersion++
         return try {
+            val wasRunning = running
             if (isSub) api.subagentPrompt(parentSessionId!!, sessionId, blocks, cm)
             else api.send(sessionId, blocks, cm, mode, pendingSelection)
             pendingSelection = null
+            if (wasRunning && !isSub) marks = marks + (cm to (if (mode == "steer") "steer" else "queue"))
             running = true
             setLocalState(cm, "sent")
             pullIncremental()
@@ -281,4 +337,91 @@ class ChatController(val api: DshApi, val sessionId: String, private val scope: 
             interactionError = null
         } catch (e: Exception) { interactionError = e.userText() }
     }
+
+    /* ── 排队消息：编辑 / 撤回 / 立即插话（session/queue/update） ── */
+
+    suspend fun queueEdit(item: JsonObject, text: String) {
+        api.queueEdit(sessionId, item.str("id"), text)
+        queue = queue.map { if (it.str("id") == item.str("id")) withQueueText(it, text) else it }
+    }
+
+    suspend fun queueRemove(item: JsonObject) {
+        api.queueRemove(sessionId, item.str("id"))
+        queue = queue.filter { it.str("id") != item.str("id") }
+    }
+
+    suspend fun queueSteer(item: JsonObject) {
+        api.queueSteer(sessionId, item.str("id"))
+        queue = queue.filter { it.str("id") != item.str("id") }
+    }
+
+    /* ── 本轮结束摘要（session/stop-summary + session/changes + session/artifacts） ── */
+
+    /** 最后一轮的轮号与它在消息里带的产出 / 改动清单。 */
+    private fun lastTurn(): Pair<Int, JsonObject>? {
+        for (m in messages.asReversed()) {
+            val t = m.longOrNull("turn") ?: continue
+            return t.toInt() to m
+        }
+        return null
+    }
+
+    /** 跟上最后一轮：轮号变了就重置摘要；autoLoad 时直接加载（刚跑完一轮）。 */
+    fun refreshSummaryTurn(autoLoad: Boolean = false) {
+        if (isSub) return
+        val (turn, carrier) = lastTurn() ?: return
+        val cur = summary
+        if (cur == null || cur.turn != turn) {
+            val files = carrier.objs("fileChanges").ifEmpty { carrier.strs("producedFiles").map { jsonOf("path" to it) } }
+            summary = RunSummary(turn, fileCounts = files, lifecycle = carrier.o("turnLifecycle"))
+        }
+        if (autoLoad) scope.launch { loadSummary() }
+    }
+
+    suspend fun loadSummary() {
+        val s0 = summary ?: return
+        if (summaryLoading) return
+        summaryLoading = true
+        try {
+            coroutineScope {
+                val stop = async { try { api.stopSummary(sessionId, s0.turn).o("summary") } catch (_: Exception) { null } }
+                val changes = async { try { api.sessionChanges(sessionId, s0.turn) } catch (e: Exception) { jsonOf("error" to e.userText()) } }
+                val ch = changes.await()
+                val paths = (ch.objs("files").map { it.str("path") } + s0.fileCounts.map { it.str("path") }).filter { it.isNotEmpty() }.distinct().take(200)
+                val arts = if (paths.isEmpty()) emptyList() else try { api.artifacts(sessionId, paths).objs("items") } catch (_: Exception) { emptyList() }
+                summary = s0.copy(loaded = true, stop = stop.await(), changes = ch.objs("files"), changesTruncated = ch.bool("truncated"),
+                    changesError = ch.strOrNull("error"), artifacts = arts)
+            }
+        } finally { summaryLoading = false }
+    }
+
+    companion object {
+        /** 排队条目的正文（content 里的 text 块拼起来）。 */
+        fun queueText(item: JsonObject): String {
+            val msg = item.o("message")
+            val blocks = msg.objs("content")
+            val t = blocks.filter { it.str("type") == "text" }.joinToString("\n") { it.str("text") }
+            return t.ifEmpty { msg.str("text") }
+        }
+
+        fun withQueueText(item: JsonObject, text: String): JsonObject {
+            val msg = item.o("message") ?: JsonObject(emptyMap())
+            val newMsg = JsonObject(msg.toMutableMap().apply { put("content", kotlinx.serialization.json.JsonArray(listOf(DshApi.textBlock(text)))) })
+            return JsonObject(item.toMutableMap().apply { put("message", newMsg) })
+        }
+    }
 }
+
+/** 一轮结束后的摘要卡数据。 */
+data class RunSummary(
+    val turn: Int,
+    /** 消息上带的轻量清单：{ path, added?, removed? }。 */
+    val fileCounts: List<JsonObject> = emptyList(),
+    val lifecycle: JsonObject? = null,
+    val loaded: Boolean = false,
+    val stop: JsonObject? = null,
+    val changes: List<JsonObject> = emptyList(),
+    val changesTruncated: Boolean = false,
+    val changesError: String? = null,
+    val artifacts: List<JsonObject> = emptyList(),
+)

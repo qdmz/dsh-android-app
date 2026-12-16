@@ -2,4 +2,7 @@
 <resources>
     <string name="app_name">DSH Mobile</string>
     <string name="ai_label">AI-generated</string>
+    <string name="widget_name">DSH sessions</string>
+    <string name="widget_desc">Host status and recent sessions; tap to open</string>
+    <string name="widget_open">Open DSH</string>
 </resources>

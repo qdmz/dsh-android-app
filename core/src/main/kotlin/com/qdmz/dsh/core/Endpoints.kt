@@ -141,6 +141,39 @@ class DshApi(val client: ApiClient) {
     suspend fun monitor(rev: String? = null) = get("/monitor", "rev" to rev)
     suspend fun sideQuestion(body: JsonObject) = post("/session/side-question", body)
     suspend fun teamMode(body: JsonObject) = post("/session/team-mode", body)
+    suspend fun setTeamMode(sessionId: String, enabled: Boolean) = post("/session/team-mode", jsonOf("sessionId" to sessionId, "enabled" to enabled))
+    suspend fun askSide(sessionId: String, question: String) =
+        post("/session/side-question", jsonOf("sessionId" to sessionId, "question" to question, "content" to listOf(textBlock(question))))
+
+    /* ── 排队消息（session/queue 帧里的 items：{ id, placement:'queued'|'steering', message:{ id, content } }） ── */
+    /** 编辑排队消息的正文。 */
+    suspend fun queueEdit(sessionId: String, itemId: String, text: String) =
+        post("/session/queue/update", jsonOf("sessionId" to sessionId, "itemId" to itemId,
+            "action" to mapOf("kind" to "edit", "content" to listOf(textBlock(text)))))
+    /** 撤回排队消息。 */
+    suspend fun queueRemove(sessionId: String, itemId: String) =
+        post("/session/queue/update", jsonOf("sessionId" to sessionId, "itemId" to itemId, "action" to mapOf("kind" to "remove")))
+    /** 把排队消息改为立即插话（仅运行中）。 */
+    suspend fun queueSteer(sessionId: String, itemId: String) =
+        post("/session/queue/update", jsonOf("sessionId" to sessionId, "itemId" to itemId, "action" to mapOf("kind" to "steer")))
+
+    /* ── 本轮结束摘要 ── */
+    /** 某一轮改过的文件（含前后文本，可能 truncated）：{ files:[{ path, oldText?, newText? }], truncated? }。 */
+    suspend fun sessionChanges(sessionId: String, turn: Int) = get("/session/changes", "sessionId" to sessionId, "turn" to turn.toString())
+    /** 停止 / 结束交代：{ summary:{ did[], saw[], unfinished?[], outboundCount?, closing? }, source }。 */
+    suspend fun stopSummary(sessionId: String, turn: Int?) = get("/session/stop-summary", "sessionId" to sessionId, "turn" to turn?.toString())
+    /** 产出文件现状：{ items:[{ path, status:'ok'|'missing'|'denied', size?, mtime? }] }。 */
+    suspend fun artifacts(sessionId: String, paths: List<String>) = post("/session/artifacts", jsonOf("sessionId" to sessionId, "paths" to paths))
+
+    /* ── 宿主语音识别（voice 系列端点） ── */
+    /** { ok, enabled, providers[], default, features, lang, limits:{ maxSeconds, maxBytes, … } }；default 为 null 表示没有可用识别服务。 */
+    suspend fun voiceCapabilities() = get("/voice/capabilities")
+    /** 整段识别：16 kHz / 16-bit / 单声道 PCM WAV 的 base64。回 { text, lang?, provider, durationMs }。 */
+    suspend fun voiceTranscribe(wavBase64: String, lang: String = "auto") =
+        client.post("/voice/transcribe", jsonOf("audio" to wavBase64, "format" to mapOf("rate" to 16000, "bits" to 16, "channels" to 1), "lang" to lang), "lang" to lang)
+
+    /** 全局模型目录与默认模型（不带 sessionId）：defaultModel 是新会话的落点。 */
+    suspend fun modelsGlobal() = get("/session/models")
 
     /* ── 子代理 ── */
     suspend fun subagents(sessionId: String) = get("/subagents", "sessionId" to sessionId)

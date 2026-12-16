@@ -264,8 +264,9 @@ private fun DefaultModelsTab() {
     val providers = rememberLoader { api.llmProviders() }
     val settings = rememberLoader { api.hostSettings() }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-        SectionHeader("模型相关设置")
-        Text("默认模型、子代理模型、各提供方参数都在宿主设置里，可直接编辑：", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall)
+        DefaultModelCard()
+        SectionHeader(L.t("高级：模型相关设置", "Advanced: model settings"))
+        Text(L.t("子代理模型、各提供方参数等都在宿主设置里，可直接编辑（默认模型建议用上面的选择器，会读回校验）：", "Subagent models and provider options live in host settings (prefer the picker above for the default model; it verifies by read-back):"), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall)
         val nss = settings.state.data?.objs("namespaces")?.filter { ns ->
             val n = ns.str("ns"); n.contains("model") || n.startsWith("llm") || n.contains("subagent")
         } ?: emptyList()

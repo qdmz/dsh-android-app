@@ -48,14 +48,19 @@ fun SettingsScreen() {
     var nApproval by remember { mutableStateOf(AppState.store.notifyApproval) }
     var nDone by remember { mutableStateOf(AppState.store.notifyDone) }
     var nSub by remember { mutableStateOf(AppState.store.notifySubagent) }
+    var voiceMode by remember { mutableStateOf(AppState.store.voiceMode) }
+    var voiceDialog by remember { mutableStateOf(false) }
+    var confirmClearCache by remember { mutableStateOf(false) }
+    var cacheSize by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(confirmClearCache) { cacheSize = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.qdmz.dsh.data.OfflineCache.sizeBytes() } }
     val scope = rememberCoroutineScope()
     val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (!granted) toast(ctx, "未授予通知权限，提醒将无法显示")
+        if (!granted) toast(ctx, L.t("未授予通知权限，提醒将无法显示", "Notification permission denied; alerts won't show"))
     }
     fun ensurePermission() { if (Build.VERSION.SDK_INT >= 33 && !Notifier.canPost(ctx)) perm.launch(Manifest.permission.POST_NOTIFICATIONS) }
     ScreenScaffold(L.t("App 设置", "App settings"), navigationIcon = { DrawerButton() }) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState())) {
-            SectionHeader("外观")
+            SectionHeader(L.t("外观", "Appearance"))
             ListItem(modifier = Modifier.clickable { themeDialog = true }, leadingContent = { Icon(Icons.Default.Palette, null) },
                 headlineContent = { Text(com.qdmz.dsh.ui.L.t("主题", "Theme")) }, supportingContent = { Text(themeLabel(theme)) })
             ListItem(modifier = Modifier.clickable { langDialog = true }, leadingContent = { Icon(Icons.Default.Translate, null) },
@@ -64,21 +69,27 @@ fun SettingsScreen() {
                 headlineContent = { Text(com.qdmz.dsh.ui.L.t("屏幕方向", "Orientation")) }, supportingContent = { Text(orientLabel(orientation)) })
             ListItem(modifier = Modifier.clickable { layoutDialog = true }, leadingContent = { Icon(Icons.Default.VerticalSplit, null) },
                 headlineContent = { Text(com.qdmz.dsh.ui.L.t("布局模式", "Layout")) }, supportingContent = { Text(layoutLabel(layoutMode)) })
-            SectionHeader("通知")
-            ListItem(leadingContent = { Icon(Icons.Default.Notifications, null) }, headlineContent = { Text("审批 / 提问 / 完成提醒") },
-                supportingContent = { Text("会话需要你处理或跑完时弹本地通知（App 进程在运行时）") },
+            SectionHeader(L.t("语音与离线", "Voice & offline"))
+            ListItem(modifier = Modifier.clickable { voiceDialog = true }, leadingContent = { Icon(Icons.Default.Mic, null) },
+                headlineContent = { Text(L.t("语音识别", "Speech recognition")) }, supportingContent = { Text(voiceLabel(voiceMode)) })
+            ListItem(modifier = Modifier.clickable { confirmClearCache = true }, leadingContent = { Icon(Icons.Default.OfflinePin, null) },
+                headlineContent = { Text(L.t("离线缓存", "Offline cache")) },
+                supportingContent = { Text(L.t("按电脑分开保存会话列表和最近消息，断网时也能翻看。已占用 ", "Sessions and recent messages are cached per host for offline reading. Using ") + formatBytes(cacheSize) + L.t("，点按清空", " · tap to clear")) })
+            SectionHeader(L.t("通知", "Notifications"))
+            ListItem(leadingContent = { Icon(Icons.Default.Notifications, null) }, headlineContent = { Text(L.t("审批 / 提问 / 完成提醒", "Approval / question / done alerts")) },
+                supportingContent = { Text(L.t("会话需要你处理或跑完时弹本地通知（App 进程在运行时）", "Local notification when a session needs you or finishes (while the app process runs)")) },
                 trailingContent = { Switch(notify, { notify = it; AppState.store.notifyEnabled = it; if (it) ensurePermission() }) })
-            ListItem(leadingContent = { Icon(Icons.Default.SyncAlt, null) }, headlineContent = { Text("后台保持连接") },
-                supportingContent = { Text("用前台服务常驻，退到后台也能收到提醒（会多耗一些电）。契约只支持 APNs 远程推送，Android 没有 FCM 通道，所以 App 被系统杀掉后收不到提醒。") },
+            ListItem(leadingContent = { Icon(Icons.Default.SyncAlt, null) }, headlineContent = { Text(L.t("后台保持连接", "Stay connected in background")) },
+                supportingContent = { Text(L.t("用前台服务常驻，退到后台也能收到提醒（会多耗一些电）。契约只支持 APNs 远程推送，Android 没有 FCM 通道，所以 App 被系统杀掉后收不到提醒。", "Keeps a foreground service so alerts arrive in background (uses more battery). The contract only supports APNs push; there is no FCM channel, so alerts stop if the system kills the app.")) },
                 trailingContent = { Switch(bg, { on ->
                     bg = on; AppState.store.backgroundService = on
                     if (on) { ensurePermission(); WatchService.start(ctx) } else WatchService.stop(ctx)
                 }) })
-            ListItem(leadingContent = { Icon(Icons.Default.Gavel, null) }, headlineContent = { Text("审批 / 提问提醒") },
+            ListItem(leadingContent = { Icon(Icons.Default.Gavel, null) }, headlineContent = { Text(L.t("审批 / 提问提醒", "Approval / question alerts")) },
                 trailingContent = { Switch(nApproval, { nApproval = it; AppState.store.notifyApproval = it }) })
-            ListItem(leadingContent = { Icon(Icons.Default.TaskAlt, null) }, headlineContent = { Text("会话完成 / 出错提醒") },
+            ListItem(leadingContent = { Icon(Icons.Default.TaskAlt, null) }, headlineContent = { Text(L.t("会话完成 / 出错提醒", "Session done / error alerts")) },
                 trailingContent = { Switch(nDone, { nDone = it; AppState.store.notifyDone = it }) })
-            ListItem(leadingContent = { Icon(Icons.Default.AccountTree, null) }, headlineContent = { Text("子代理完成提醒") },
+            ListItem(leadingContent = { Icon(Icons.Default.AccountTree, null) }, headlineContent = { Text(L.t("子代理完成提醒", "Subagent done alerts")) },
                 trailingContent = { Switch(nSub, { nSub = it; AppState.store.notifySubagent = it }) })
             SectionHeader(com.qdmz.dsh.ui.L.t("更新", "Updates"))
             ListItem(modifier = Modifier.clickable(enabled = !checking) {
@@ -88,39 +99,49 @@ fun SettingsScreen() {
                         val r = com.qdmz.dsh.update.AppUpdater.fetchLatest(mirror.ifBlank { null })
                         AppState.store.lastUpdateCheck = System.currentTimeMillis()
                         if (r.isNewer) { com.qdmz.dsh.update.UpdateState.available.value = r; com.qdmz.dsh.update.UpdateState.showDialog.value = true }
-                        else toast(ctx, "已是最新版本（v${BuildConfig.VERSION_NAME}）")
-                    } catch (e: Exception) { toast(ctx, "检查失败：" + (e.message ?: "")) }
+                        else toast(ctx, L.t("已是最新版本", "Up to date") + "（v${BuildConfig.VERSION_NAME}）")
+                    } catch (e: Exception) { toast(ctx, L.t("检查失败：", "Check failed: ") + (e.message ?: "")) }
                     checking = false
                 }
             }, leadingContent = { Icon(Icons.Default.SystemUpdate, null) },
                 headlineContent = { Text(com.qdmz.dsh.ui.L.t("检查更新", "Check for updates")) },
-                supportingContent = { Text(if (checking) "检查中…" else "当前 v${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）· GitHub Releases") })
-            ListItem(leadingContent = { Icon(Icons.Default.Autorenew, null) }, headlineContent = { Text("启动时自动检查（每天最多一次）") },
+                supportingContent = { Text(if (checking) L.t("检查中…", "Checking…") else L.t("当前", "Current") + " v${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）· GitHub Releases") })
+            ListItem(leadingContent = { Icon(Icons.Default.Autorenew, null) }, headlineContent = { Text(L.t("启动时自动检查（每天最多一次）", "Check on launch (at most daily)")) },
                 trailingContent = { Switch(autoCheck, { autoCheck = it; AppState.store.autoUpdateCheck = it }) })
             ListItem(modifier = Modifier.clickable { mirrorDialog = true }, leadingContent = { Icon(Icons.Default.CloudDownload, null) },
-                headlineContent = { Text("下载线路") }, supportingContent = { Text(mirrorLabel(mirror)) })
-            SectionHeader("安全")
+                headlineContent = { Text(L.t("下载线路", "Download route")) }, supportingContent = { Text(mirrorLabel(mirror)) })
+            SectionHeader(L.t("安全", "Security"))
             ListItem(modifier = Modifier.clickable { Nav.push(Route.SelfTest) }, leadingContent = { Icon(Icons.Default.VerifiedUser, null) },
-                headlineContent = { Text(L.t("加密协议自检", "Crypto self-test")) }, supportingContent = { Text("与宿主测试向量逐字节比对") })
-            ListItem(leadingContent = { Icon(Icons.Default.Key, null) }, headlineContent = { Text("本机设备密钥 ID") },
-                supportingContent = { Text(AppState.store.identity().keyId + "（设备主密钥与凭据保存在 Android Keystore 加密存储中）") })
+                headlineContent = { Text(L.t("加密协议自检", "Crypto self-test")) }, supportingContent = { Text(L.t("与宿主测试向量逐字节比对", "Byte-for-byte check against host test vectors")) })
+            ListItem(leadingContent = { Icon(Icons.Default.Key, null) }, headlineContent = { Text(L.t("本机设备密钥 ID", "Device key ID")) },
+                supportingContent = { Text(AppState.store.identity().keyId + L.t("（设备主密钥与凭据保存在 Android Keystore 加密存储中）", " (device key and credentials are kept in Android Keystore-encrypted storage)")) })
             ListItem(modifier = Modifier.clickable { Nav.push(Route.Devices) }, leadingContent = { Icon(Icons.Default.Devices, null) },
-                headlineContent = { Text("连接线路、已配对设备、解除配对") })
-            SectionHeader("关于")
-            ListItem(leadingContent = { Icon(Icons.Default.Info, null) }, headlineContent = { Text("DSH 移动端 v${BuildConfig.VERSION_NAME}") },
-                supportingContent = { Text("DeepSeek Harness 的 Android 原生客户端，对接 dsh-mobile-plugin 协议 v2。AI 生成的内容均带「AI 生成」标识，请自行甄别。") })
+                headlineContent = { Text(L.t("连接线路、已配对设备、解除配对", "Routes, paired devices, unpair")) })
+            SectionHeader(L.t("关于", "About"))
+            ListItem(leadingContent = { Icon(Icons.Default.Info, null) }, headlineContent = { Text(L.t("DSH 移动端", "DSH Mobile") + " v${BuildConfig.VERSION_NAME}") },
+                supportingContent = { Text(L.t("DeepSeek Harness 的 Android 原生客户端，对接 dsh-mobile-plugin 协议 v2。AI 生成的内容均带「AI 生成」标识，请自行甄别。", "Native Android client for DeepSeek Harness (dsh-mobile-plugin protocol v2). AI-generated content is labelled.")) })
         }
     }
     if (langDialog) ChoiceDialog("语言 / Language", listOf("system", "zh", "en").map { it to langLabel(it) }, com.qdmz.dsh.ui.L.lang, { langDialog = false }) { com.qdmz.dsh.ui.L.set(ctx, it) }
     if (orientDialog) ChoiceDialog(com.qdmz.dsh.ui.L.t("屏幕方向", "Orientation"), listOf("auto", "portrait", "landscape").map { it to orientLabel(it) }, orientation, { orientDialog = false }) { AppState.setOrientation(it) }
     if (layoutDialog) ChoiceDialog(com.qdmz.dsh.ui.L.t("布局模式", "Layout"), listOf("auto", "single", "dual").map { it to layoutLabel(it) }, layoutMode, { layoutDialog = false }) { AppState.setLayoutMode(it) }
-    if (mirrorDialog) ChoiceDialog("下载线路", (listOf("", "direct") + com.qdmz.dsh.update.AppUpdater.MIRRORS).map { it to mirrorLabel(it) }, mirror, { mirrorDialog = false }) { mirror = it; AppState.store.updateMirror = it }
-    if (themeDialog) ChoiceDialog("主题", listOf("system", "light", "dark", "dynamic").map { it to themeLabel(it) }, theme, { themeDialog = false }) { AppState.setTheme(it) }
+    if (mirrorDialog) ChoiceDialog(L.t("下载线路", "Download route"), (listOf("", "direct") + com.qdmz.dsh.update.AppUpdater.MIRRORS).map { it to mirrorLabel(it) }, mirror, { mirrorDialog = false }) { mirror = it; AppState.store.updateMirror = it }
+    if (voiceDialog) ChoiceDialog(L.t("语音识别", "Speech recognition"), listOf("auto", "host", "phone").map { it to voiceLabel(it) }, voiceMode, { voiceDialog = false }) {
+        voiceMode = it; AppState.store.voiceMode = it; com.qdmz.dsh.ui.components.HostVoice.invalidate()
+    }
+    if (confirmClearCache) ConfirmDialog(L.t("清空离线缓存", "Clear offline cache"), L.t("删除本机保存的所有会话列表和消息缓存（不影响电脑上的数据）。", "Deletes all cached sessions and messages on this phone (host data is untouched)."),
+        L.t("清空", "Clear"), danger = true, onDismiss = { confirmClearCache = false }) { com.qdmz.dsh.data.OfflineCache.clearAll(); toast(ctx, L.t("已清空", "Cleared")) }
+    if (themeDialog) ChoiceDialog(L.t("主题", "Theme"), listOf("system", "light", "dark", "dynamic").map { it to themeLabel(it) }, theme, { themeDialog = false }) { AppState.setTheme(it) }
 }
 
-private fun themeLabel(t: String) = when (t) { "light" -> "浅色"; "dark" -> "深色"; "dynamic" -> "跟随壁纸取色（Android 12+）"; else -> "跟随系统" }
+private fun themeLabel(t: String) = when (t) { "light" -> L.t("浅色", "Light"); "dark" -> L.t("深色", "Dark"); "dynamic" -> L.t("跟随壁纸取色（Android 12+）", "Wallpaper colors (Android 12+)"); else -> L.t("跟随系统", "System") }
+private fun voiceLabel(v: String) = when (v) {
+    "host" -> L.t("优先电脑上的 DSH 识别", "Prefer host (DSH) recognition")
+    "phone" -> L.t("只用手机系统识别", "Phone recognizer only")
+    else -> L.t("自动（电脑可用时由电脑识别，否则用手机）", "Auto (host when available, else phone)")
+}
 
 private fun langLabel(v: String) = when (v) { "zh" -> "简体中文"; "en" -> "English"; else -> "跟随系统 / System" }
 private fun orientLabel(v: String) = when (v) { "portrait" -> com.qdmz.dsh.ui.L.t("竖屏", "Portrait"); "landscape" -> com.qdmz.dsh.ui.L.t("横屏", "Landscape"); else -> com.qdmz.dsh.ui.L.t("自动", "Auto") }
 private fun layoutLabel(v: String) = when (v) { "single" -> com.qdmz.dsh.ui.L.t("手机单栏", "Single pane"); "dual" -> com.qdmz.dsh.ui.L.t("平板双栏（手机横屏也双栏）", "Two panes (also phone landscape)"); else -> com.qdmz.dsh.ui.L.t("自动（宽屏双栏）", "Auto (two panes when wide)") }
-private fun mirrorLabel(v: String) = when (v) { "" -> "自动（直连慢或失败时换国内镜像）"; "direct" -> "仅 GitHub 直连"; else -> "镜像 " + v.removePrefix("https://").trimEnd('/') }
+private fun mirrorLabel(v: String) = when (v) { "" -> L.t("自动（直连慢或失败时换国内镜像）", "Auto (mirror if direct is slow)"); "direct" -> L.t("仅 GitHub 直连", "GitHub direct only"); else -> L.t("镜像 ", "Mirror ") + v.removePrefix("https://").trimEnd('/') }

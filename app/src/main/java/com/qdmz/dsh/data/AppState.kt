@@ -44,6 +44,7 @@ object AppState {
 
     fun init(context: Context) {
         store = Store(context)
+        OfflineCache.init(context)
         theme.value = store.theme
         orientation.value = store.prefs.getString("orientation", "auto") ?: "auto"
         layoutMode.value = store.prefs.getString("layoutMode", "auto") ?: "auto"
@@ -91,8 +92,12 @@ object AppState {
         val list = _hosts.value.filter { it.instanceId != instanceId }
         _hosts.value = list
         store.saveHosts(list)
+        OfflineCache.clearHost(instanceId)
         if (_host.value?.instanceId == instanceId) activate(list.firstOrNull())
     }
+
+    /** 当前宿主的 instanceId（离线缓存的分区键）。 */
+    val instanceId: String? get() = _host.value?.instanceId
 
     fun renameHost(instanceId: String, name: String) {
         _hosts.value.firstOrNull { it.instanceId == instanceId }?.let { persist(it.copy(hostName = name)) }
