@@ -204,12 +204,12 @@ class PreviewProxy(
         }
         wsRef = ws
         try {
-            if (!openLatch.await(25, TimeUnit.SECONDS)) {
-                lastError = Tr.t("预览管道握手超时（25 秒）", "Preview pipe handshake timed out (25 s)"); lastHttpStatus = 0; lastHostCode = "timeout"
+            if (!openLatch.await(HANDSHAKE_TIMEOUT_SEC, TimeUnit.SECONDS)) {
+                lastError = Tr.t("预览管道握手超时（${HANDSHAKE_TIMEOUT_SEC} 秒）", "Preview pipe handshake timed out (${HANDSHAKE_TIMEOUT_SEC} s)"); lastHttpStatus = 0; lastHostCode = "timeout"
                 failedCount.incrementAndGet()
                 onError(Tr.t("$lastError（$endpoint）", "$lastError ($endpoint)"))
                 ws.cancel()
-                writeQueue.offer(errorResponse(0, "timeout", Tr.t("连接宿主的预览管道 25 秒没有握手成功", "The preview pipe to the host didn't complete its handshake within 25 seconds")))
+                writeQueue.offer(errorResponse(0, "timeout", Tr.t("连接宿主的预览管道 ${HANDSHAKE_TIMEOUT_SEC} 秒没有握手成功：中转线路可能不支持 WebSocket 升级", "The preview pipe to the host didn't complete its handshake within ${HANDSHAKE_TIMEOUT_SEC} seconds: the relay route may not support WebSocket upgrades")))
                 writeQueue.offer(eof)
                 writer.join(5000); return
             }
@@ -286,6 +286,88 @@ Time: $time</pre>
         return head.toByteArray(Charsets.ISO_8859_1) + body
     }
 
+    /**
+     * v1.0.5：先试握一条管道（不经浏览器），确认 /preview 升级能在 [timeoutMs] 内建立。
+     * 成功返回 null；失败返回带 HTTP 码 / 宿主错误码的 ApiError（code：preview-timeout / preview-eof / preview-http-<码> / preview-no-route）。
+     * 中转对升级请求不回任何响应时 OkHttp 报 EOFException —— 这正是用户线路上看到的那种。
+     */
+    fun probe(timeoutMs: Long = HANDSHAKE_TIMEOUT_SEC * 1000L): ApiError? {
+        val latch = CountDownLatch(1)
+        var result: ApiError? = null
+        val t0 = System.currentTimeMillis()
+        val ws = client.openWebSocket("$API_PREFIX/preview", query(), object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                opened.incrementAndGet(); probeMs = System.currentTimeMillis() - t0
+                try { webSocket.close(1000, null) } catch (_: Exception) {}
+                latch.countDown()
+            }
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                val status = response?.code ?: 0
+                val body = try { response?.body?.string()?.take(4000) } catch (_: Exception) { null } ?: ""
+                val hostCode = hostCodeOf(body)
+                lastHttpStatus = status; lastHostCode = hostCode
+                val raw = if (response != null) "HTTP $status" + (if (hostCode.isNotBlank()) " · $hostCode" else "") +
+                        (response.message.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: "")
+                    else "${t.javaClass.simpleName}${t.message?.let { ": $it" } ?: ""}"
+                lastError = Tr.t("预览管道失败：$raw", "Preview pipe failed: $raw")
+                failedCount.incrementAndGet()
+                val code = when { response != null -> "preview-http-$status"; t is java.io.EOFException || (t.message ?: "").contains("EOF", true) -> "preview-eof"; else -> "preview-network" }
+                result = ApiError(status, code, lastError!!).also { it.endpoint = endpoint }
+                latch.countDown()
+            }
+        }) ?: return ApiError(0, "preview-no-route", Tr.t("没有可用的连接地址（未配对或连接候选为空）", "No connection address available (not paired, or no connection candidates)")).also { it.endpoint = endpoint }
+        if (!latch.await(timeoutMs, TimeUnit.MILLISECONDS)) {
+            ws.cancel()
+            lastError = Tr.t("预览管道握手超时（${timeoutMs / 1000} 秒）", "Preview pipe handshake timed out (${timeoutMs / 1000} s)"); lastHttpStatus = 0; lastHostCode = "timeout"
+            failedCount.incrementAndGet()
+            return ApiError(0, "preview-timeout", lastError!!).also { it.endpoint = endpoint }
+        }
+        return result
+    }
+
+    /**
+     * 「经 DSH 宿主」线路用：本代理指向宿主本机的 HTTP 代理端口时，经本机端口发一条绝对地址的 HEAD 请求，
+     * 确认宿主那头真有代理在听。返回 null = 代理有应答（任何 HTTP 响应都算）；否则返回给人看的原因。
+     */
+    fun checkHttpProxy(timeoutMs: Int = 12_000, testUrl: String = "http://www.gstatic.com/generate_204"): String? {
+        return try {
+            Socket().use { s ->
+                s.connect(InetSocketAddress(servers.first().inetAddress, localPort), 3000)
+                s.soTimeout = timeoutMs
+                val host = java.net.URI(testUrl).host
+                s.getOutputStream().write("HEAD $testUrl HTTP/1.1\r\nHost: $host\r\nConnection: close\r\n\r\n".toByteArray(Charsets.ISO_8859_1))
+                s.getOutputStream().flush()
+                val buf = java.io.ByteArrayOutputStream()
+                val b = ByteArray(8192)
+                val deadline = System.currentTimeMillis() + timeoutMs
+                while (buf.size() < 16384 && System.currentTimeMillis() < deadline) {
+                    val n = try { s.getInputStream().read(b) } catch (_: java.net.SocketTimeoutException) { break }
+                    if (n < 0) break
+                    buf.write(b, 0, n)
+                    if (buf.toString("UTF-8").contains("\r\n\r\n") && !buf.toString("UTF-8").contains("DSH-PREVIEW-ERROR") && buf.size() > 12 && !buf.toString("UTF-8").startsWith("HTTP/1.1 502")) break
+                }
+                val text = buf.toString("UTF-8")
+                when {
+                    text.isEmpty() -> Tr.t("宿主上 localhost:$targetPort 没有回任何数据（不是 HTTP 代理，或代理没响应）", "localhost:$targetPort on the host returned nothing (not an HTTP proxy, or it didn't respond)")
+                    text.contains("DSH-PREVIEW-ERROR") -> lastError ?: Tr.t("预览管道没建起来", "Preview pipe didn't open")
+                    text.contains("电脑上这个端口没有服务") || text.contains("ECONNREFUSED") -> Tr.t("宿主上 localhost:$targetPort 没有服务在监听：请确认代理软件已启动、端口填对", "Nothing is listening on localhost:$targetPort on the host: make sure the proxy is running and the port is right")
+                    !text.startsWith("HTTP/") -> Tr.t("宿主上 localhost:$targetPort 回的不是 HTTP（${text.take(40).replace(Regex("[\\r\\n]"), " ")}）", "localhost:$targetPort on the host didn't answer with HTTP (${text.take(40).replace(Regex("[\\r\\n]"), " ")})")
+                    else -> { proxyCheckLine = text.lineSequence().first().take(80); null }
+                }
+            }
+        } catch (e: Exception) { Tr.t("检查宿主代理失败：", "Checking the host proxy failed: ") + (e.message ?: e.javaClass.simpleName) }
+    }
+
+    /** 最近一次宿主代理检查拿到的状态行。 */
+    @Volatile var proxyCheckLine: String = ""
+        private set
+
+    /** 最近一次试握耗时（毫秒，-1 = 未试握或失败）。 */
+    @Volatile var probeMs: Long = -1
+        private set
+
+    companion object { const val HANDSHAKE_TIMEOUT_SEC = 15L }
+
     /** 给界面「复制诊断」用的一段纯文本。 */
     fun diagnostics(): String = buildString {
         appendLine(Tr.t("DSH 内置浏览器诊断", "DSH browser diagnostics"))
@@ -294,6 +376,8 @@ Time: $time</pre>
         appendLine(Tr.t("端点: $endpoint", "Endpoint: $endpoint"))
         appendLine(Tr.t("线路: ${route()}", "Route: ${route()}"))
         appendLine(Tr.t("管道: 成功 ${opened.get()} / 失败 ${failedCount.get()}，上行 ${bytesUp.get()} B，下行 ${bytesDown.get()} B", "Pipes: ok ${opened.get()} / failed ${failedCount.get()}, up ${bytesUp.get()} B, down ${bytesDown.get()} B"))
+        if (proxyCheckLine.isNotBlank()) appendLine(Tr.t("宿主代理应答: $proxyCheckLine", "Host proxy answered: $proxyCheckLine"))
+        if (probeMs >= 0) appendLine(Tr.t("试握耗时: $probeMs ms", "Probe handshake: $probeMs ms"))
         if (lastError != null) appendLine(Tr.t("最近错误: $lastError（HTTP ${lastHttpStatus.takeIf { it > 0 } ?: "—"} · ${lastHostCode.ifBlank { "—" }}）", "Last error: $lastError (HTTP ${lastHttpStatus.takeIf { it > 0 } ?: "—"} · ${lastHostCode.ifBlank { "—" }})"))
     }
 

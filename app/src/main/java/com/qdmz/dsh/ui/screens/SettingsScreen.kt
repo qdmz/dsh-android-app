@@ -50,6 +50,8 @@ fun SettingsScreen() {
     var nSub by remember { mutableStateOf(AppState.store.notifySubagent) }
     var voiceMode by remember { mutableStateOf(AppState.store.voiceMode) }
     var voiceDialog by remember { mutableStateOf(false) }
+    var proxyPortDialog by remember { mutableStateOf(false) }
+    var hostProxyPort by remember { mutableStateOf(AppState.store.browserHostProxyPort) }
     var confirmClearCache by remember { mutableStateOf(false) }
     var cacheSize by remember { mutableLongStateOf(0L) }
     LaunchedEffect(confirmClearCache) { cacheSize = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.qdmz.dsh.data.OfflineCache.sizeBytes() } }
@@ -75,6 +77,11 @@ fun SettingsScreen() {
             ListItem(modifier = Modifier.clickable { confirmClearCache = true }, leadingContent = { Icon(Icons.Default.OfflinePin, null) },
                 headlineContent = { Text(L.t("离线缓存", "Offline cache")) },
                 supportingContent = { Text(L.t("按电脑分开保存会话列表和最近消息，断网时也能翻看。已占用 ", "Sessions and recent messages are cached per host for offline reading. Using ") + formatBytes(cacheSize) + L.t("，点按清空", " · tap to clear")) })
+            SectionHeader(L.t("内置浏览器", "Browser"))
+            ListItem(modifier = Modifier.clickable { proxyPortDialog = true }, leadingContent = { Icon(Icons.Default.Dns, null) },
+                headlineContent = { Text(L.t("宿主代理端口（经 DSH 宿主打开网址）", "Host proxy port (open URLs via DSH host)")) },
+                supportingContent = { Text(if (hostProxyPort.isBlank()) L.t("未设置。在宿主机器上运行一个只监听本机的 HTTP 代理（Clash 7890、tinyproxy 8888 等），把端口填在这里，内置浏览器即可「经 DSH 宿主」打开任意网址。", "Not set. Run an HTTP proxy listening on localhost on the host (Clash 7890, tinyproxy 8888, …) and enter its port to open any URL \"via DSH host\" in the browser.")
+                    else L.t("宿主本机 localhost:$hostProxyPort · 点按修改", "Host localhost:$hostProxyPort · tap to change")) })
             SectionHeader(L.t("通知", "Notifications"))
             ListItem(leadingContent = { Icon(Icons.Default.Notifications, null) }, headlineContent = { Text(L.t("审批 / 提问 / 完成提醒", "Approval / question / done alerts")) },
                 supportingContent = { Text(L.t("会话需要你处理或跑完时弹本地通知（App 进程在运行时）", "Local notification when a session needs you or finishes (while the app process runs)")) },
@@ -131,6 +138,10 @@ fun SettingsScreen() {
     }
     if (confirmClearCache) ConfirmDialog(L.t("清空离线缓存", "Clear offline cache"), L.t("删除本机保存的所有会话列表和消息缓存（不影响电脑上的数据）。", "Deletes all cached sessions and messages on this phone (host data is untouched)."),
         L.t("清空", "Clear"), danger = true, onDismiss = { confirmClearCache = false }) { com.qdmz.dsh.data.OfflineCache.clearAll(); toast(ctx, L.t("已清空", "Cleared")) }
+    if (proxyPortDialog) InputDialog(L.t("宿主代理端口", "Host proxy port"), hostProxyPort, L.t("如 7890 / 8888；留空 = 不用", "e.g. 7890 / 8888; empty = off"), number = true, onDismiss = { proxyPortDialog = false }) { v ->
+        val p = v.filter(Char::isDigit).take(5)
+        if (p.isNotBlank() && (p.toIntOrNull() ?: 0) !in 1..65535) toast(ctx, L.t("端口无效", "Invalid port")) else { hostProxyPort = p; AppState.store.browserHostProxyPort = p }
+    }
     if (themeDialog) ChoiceDialog(L.t("主题", "Theme"), listOf("system", "light", "dark", "dynamic").map { it to themeLabel(it) }, theme, { themeDialog = false }) { AppState.setTheme(it) }
 }
 

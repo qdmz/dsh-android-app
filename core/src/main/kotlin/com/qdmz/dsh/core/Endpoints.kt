@@ -270,8 +270,8 @@ class DshApi(val client: ApiClient) {
     /** 宿主网页版：{ available, port, token } 或 { available:false, reason }。需要 manage 权限。 */
     suspend fun hostWeb() = get("/host-web")
     fun previewProxy(port: Int, host: String = "localhost", scheme: String = "http", webapp: Boolean = false,
-                     bindHost: String = "127.0.0.1", onError: (String) -> Unit = {}) =
-        PreviewProxy(client, port, host, scheme, webapp, bindHost = bindHost, onError = onError)
+                     bindHost: String = "127.0.0.1", preferredLocalPort: Int = port, onError: (String) -> Unit = {}) =
+        PreviewProxy(client, port, host, scheme, webapp, preferredLocalPort = preferredLocalPort, bindHost = bindHost, onError = onError)
 
     /* ── 中转控制 ── */
     suspend fun relayConfig() = get("/relay/config")

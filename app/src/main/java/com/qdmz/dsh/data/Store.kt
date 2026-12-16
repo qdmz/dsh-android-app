@@ -106,6 +106,31 @@ class Store(context: Context) {
         get() = prefs.getString("recentPorts", "3000,5173,8080") ?: ""
         set(v) { prefs.edit().putString("recentPorts", v).apply() }
 
+
+    /** 浏览器打开公网网址的线路：direct（手机直连）/ host（经 DSH 宿主上的 HTTP 代理）。v1.0.5 */
+    var browserRoute: String
+        get() = prefs.getString("browserRoute", "direct") ?: "direct"
+        set(v) { prefs.edit().putString("browserRoute", v).apply() }
+
+    /** 宿主本机上的 HTTP 代理端口（Clash 7890、tinyproxy 8888 等），空 = 未设置。 */
+    var browserHostProxyPort: String
+        get() = prefs.getString("browserHostProxyPort", "") ?: ""
+        set(v) { prefs.edit().putString("browserHostProxyPort", v).apply() }
+
+    /** 浏览器「电脑版网站」（桌面 UA）。 */
+    var browserDesktop: Boolean
+        get() = prefs.getBoolean("browserDesktop", false)
+        set(v) { prefs.edit().putBoolean("browserDesktop", v).apply() }
+
+    /** 书签 / 历史：JSON 数组 [{t:标题,u:网址,at:时间}]。 */
+    var browserBookmarks: String
+        get() = prefs.getString("browserBookmarks", "[]") ?: "[]"
+        set(v) { prefs.edit().putString("browserBookmarks", v).apply() }
+
+    var browserHistory: String
+        get() = prefs.getString("browserHistory", "[]") ?: "[]"
+        set(v) { prefs.edit().putString("browserHistory", v).apply() }
+
     var notifyApproval: Boolean
         get() = prefs.getBoolean("notifyApproval", true)
         set(v) { prefs.edit().putBoolean("notifyApproval", v).apply() }

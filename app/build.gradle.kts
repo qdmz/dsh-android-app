@@ -15,8 +15,8 @@ android {
         applicationId = "com.qdmz.dsh"
         minSdk = 26
         targetSdk = 35
-        versionCode = (System.getenv("DSH_VERSION_CODE") ?: "9").toInt()
-        versionName = System.getenv("DSH_VERSION_NAME") ?: "1.0.4"
+        versionCode = (System.getenv("DSH_VERSION_CODE") ?: "10").toInt()
+        versionName = System.getenv("DSH_VERSION_NAME") ?: "1.0.5"
         resourceConfigurations += listOf("zh-rCN", "en")
     }
 
@@ -79,5 +79,6 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.security.crypto)
     implementation(libs.zxing.embedded)
+    implementation(libs.androidx.webkit)
     testImplementation(libs.junit)
 }

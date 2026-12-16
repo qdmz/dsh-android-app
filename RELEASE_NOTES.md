@@ -1,3 +1,45 @@
+## DSH 移动端 v1.0.5（versionCode: 10）
+
+**内置浏览器：点了没反应 / 页面空白时不再无声无息**
+- 每次点击立即有反馈：进度条 + 状态文字（「正在向电脑查询网页版地址…」「正在建立加密预览通道…」「正在加载…」）。
+- 查询网页版（/host-web）与建立预览通道各有 15 秒上限：先试握一条管道，建不起来就给错误卡，而不是一直转圈或白屏。错误卡写明可能是中转线路不支持预览通道的 WebSocket 升级，并给出电脑侧 / 中转 nginx 的配置（`proxy_http_version 1.1`、`Upgrade` / `Connection` 头、较长的 `proxy_read_timeout`）。
+- 空白检测：页面加载完约 3 秒后检查内容；主文档打开了但什么都没渲染出来时，顶部显示警告条（含第一条错误、复制诊断、重试）。经电脑的页面有资源经通道失败（网络错误 / 管道失败 / 5xx）时也会提示。
+- 工具栏常驻「复制诊断」：无论是否出错都能复制，内容含版本、WebView 版本、当前线路与连接地址、/host-web 返回（不含令牌）、代理统计与试握耗时、子资源失败、HTTP 错误、console 错误、操作步骤时间线。
+
+**内置浏览器：变成一个真正能用的浏览器**
+- 地址栏可输入任意地址：纯数字 = 电脑端口；localhost / 127.0.0.1 / 私网 IP / .local 等（可带端口与路径）= 经加密通道走电脑；其它网址（不写协议自动补 https://）= 在内置浏览器里打开。地址栏显示当前网址，可编辑。
+- 公网网址两条线路，地址栏左侧图标切换并标明当前页面走哪条：**手机直连**，或 **经 DSH 宿主**（经加密通道借用宿主机器本机的 HTTP 代理上网，如 Clash 7890 / tinyproxy 8888；在浏览器菜单或「App 设置 → 内置浏览器」填端口）。localhost / 私网地址始终走电脑。
+- 后退 / 前进 / 刷新 / 停止加载 / 主页（起始页）/ 书签按钮；「⋮」菜单：复制当前链接、分享、在系统浏览器打开、书签（添加 / 列表 / 删除）、历史记录（可清空）、页内查找、电脑版网站（UA 切换）、线路与宿主代理端口、复制诊断。
+- 页面里的外链不再踢到系统浏览器，直接在内置浏览器里按当前线路打开；指向电脑其它端口 / 私网地址的链接自动换一条预览通道。
+
+**验证情况**
+- 沙箱里对局域网测试宿主（DSH 0.2.3-alpha.3 / dsh-mobile-plugin 0.5.188，未连中转）验证：DSH 网页版经预览通道完整渲染（无头 Chromium）、电脑上无服务端口的失败页、「经 DSH 宿主」线路（HTTPS 经 CONNECT、HTTP/2，Chromium 与 OkHttp 均通过）。手机真机与中转线路上的表现尚未验证。
+
+用同一签名证书，可直接覆盖安装 1.0.x（1.0.4 内「检查更新」即可升级）。AI 生成的内容均带「AI 生成」标识。
+
+---
+
+## DSH Mobile v1.0.5 (versionCode: 10)
+
+**Browser: no more silent taps or blank pages**
+- Every tap gives immediate feedback: a progress bar plus a status line ("Asking the computer for the web UI address…", "Opening encrypted preview channel…", "Loading…").
+- Looking up the web UI (/host-web) and opening the preview channel are each capped at 15 seconds: the app first test-opens one pipe and shows an error card if it can't, instead of spinning forever or going blank. The card explains that the relay route may not support the preview channel's WebSocket upgrade and lists the nginx settings needed (`proxy_http_version 1.1`, `Upgrade` / `Connection` headers, a long `proxy_read_timeout`).
+- Blank-page detection: about 3 seconds after a page finishes, the app checks whether anything rendered; if the document loaded but nothing rendered, a warning bar shows the first error with Copy diagnostics and Retry. Computer-side pages also warn when resources fail through the channel (network errors / pipe failures / 5xx).
+- "Copy diagnostics" is always on the toolbar, error or not: versions, WebView version, current route and connection address, the /host-web reply (token removed), proxy counters and probe time, subresource failures, HTTP errors, console errors and a timeline of steps.
+
+**Browser: a real browser now**
+- The address bar takes any address: digits = a port on the computer; localhost / 127.0.0.1 / private IPs / .local etc. (with port and path) = through the encrypted channel to the computer; anything else (https:// added if no scheme) = opened inside the app. The bar shows the current URL and is editable.
+- Two routes for public URLs, switched by the icon left of the address bar, which also shows the current page's route: **Phone direct**, or **Via DSH host** (uses an HTTP proxy running on the host machine, e.g. Clash 7890 / tinyproxy 8888, through the encrypted channel; set the port in the browser menu or App settings → Browser). localhost / private addresses always go to the computer.
+- Back / Forward / Reload / Stop / Home (start page) / Bookmark buttons; the ⋮ menu has Copy link, Share, Open in system browser, Bookmarks (add / list / delete), History (clearable), Find in page, Desktop site (UA switch), route and host proxy port, and Copy diagnostics.
+- External links stay inside the app on the current route instead of jumping to the system browser; links to other computer ports / private addresses open a new preview channel automatically.
+
+**Verification**
+- Verified in the sandbox against a LAN-only test host (DSH 0.2.3-alpha.3 / dsh-mobile-plugin 0.5.188, no relay): the DSH web UI renders fully through the preview channel (headless Chromium), the failure page for a port with no service, and the "Via DSH host" route (HTTPS via CONNECT, HTTP/2; passes with Chromium and OkHttp). Behaviour on a real phone and over the relay is not yet verified.
+
+Signed with the same certificate, so it installs over any 1.0.x (in 1.0.4, "Check for updates" upgrades it). AI-generated content is labelled "AI generated".
+
+---
+
 ## DSH 移动端 v1.0.4（versionCode: 9）
 
 **修复：内置浏览器白屏**
