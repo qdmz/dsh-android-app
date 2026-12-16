@@ -93,6 +93,25 @@ dsh web --no-open --port 3080 \
 | 设备与连接 | 当前电脑信息、连接线路管理、宿主状态、多台电脑切换、配对另一台、解除配对（吊销凭据）、已配对设备吊销、**中转与局域网配置**（开关、地址、端口、策略、重连、诊断、探测、检查端口、重启边车）、收件箱清理与自动清理、过程播报开关 |
 | 其它 | 分享到 App（发到新对话 / 上传到工作区）、平板与横屏双栏 + 侧栏导航、屏幕方向与布局设置、语言切换（简体中文 / English，逐步覆盖）、通知分类开关（审批 / 完成 / 子代理）、App 内更新、用量统计、**接口控制台**（对任意契约端点发加密请求；POST 写操作二次确认、请求体 JSON 实时校验与格式化、可直接粘贴完整路径并自动拆出查询参数）、浅色 / 深色 / 动态取色主题、本地通知（审批 / 提问 / 完成 / 出错）、后台保持连接（前台服务） |
 
+## 纯 DSH 与扩展包（1.0.7+）
+
+**只装 DSH + 移动端插件**（纯 DSH 环境）就能用：配对与多宿主、会话与聊天（流式、审批、排队/插话、附件、语音）、子代理、工作区与文件、Git、插件管理、模型与渠道、MCP 服务器管理、技能与 Agent 预设、宿主设置、定时任务、用量统计、接口控制台、内置浏览器、离线缓存、通知与桌面小组件。
+
+**在 DSH 所在服务器上再装扩展包 DSH Mobile Companion**（`host-tools/companion`，一条命令，按模块选）多出：
+
+| 模块 | App 里多出 | agent 多出 |
+|---|---|---|
+| `--credentials` | 「凭据」页：凭据安全卡（只存手机 / 服务器自用 / 两者并存，生物识别保护，审批与审计） | `mcp__credentials__list_sites` / `fill_login`（在服务器浏览器里自动登录，看不到密码） |
+| `--connectors` | 「连接器」页：GitHub、Gmail、Google Drive、阿里云盘的连接、测试、断开、一键加到 DSH | `mcp__github__*`、`mcp__gmail__*`、`mcp__gdrive__*`、`mcp__aliyundrive__*` |
+| `--terminal` | 「终端」页：服务器 shell（多标签、常用键栏、复制粘贴、字号、断线重连），不用开 SSH 端口 | — |
+| `--browser`（需 root） | 「服务器浏览器」页 | `mcp__browser__*`（Playwright） |
+
+```bash
+curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | sudo bash -s -- --all
+```
+
+没装扩展包时，这几页显示「需要安装扩展包」和可复制的安装命令，不报错。纯 Node 的模块也有不需要 root 的 DSH 插件形态。详见 [host-tools/companion/README.md](host-tools/companion/README.md)（含 GitHub / Google OAuth 客户端 / 阿里云盘开放平台的接入步骤、百度网盘可行性）。
+
 ## 服务器浏览器（1.0.6+）
 
 在 DSH 宿主所在的 Linux 服务器上常驻一个有界面的 Chromium：手机「服务器浏览器」页实时查看 / 点击 / 输入（登录、过验证码），DSH agent 经 Playwright MCP 操作**同一个浏览器、同一套 cookie**。所有端口只绑 127.0.0.1，手机经加密预览管道访问。

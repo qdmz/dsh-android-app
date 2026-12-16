@@ -1,0 +1,12 @@
+# dsh-mobile-companion（插件形态）：挂载本插件，并把凭据 MCP 注册进 DSH。
+# 连接器的 MCP（github / gmail / gdrive / aliyundrive）连上后在 App「连接器」页一键加到 DSH。
+- insert:
+    - id: dsh-mobile-companion
+      name: 'dsh-mobile-companion'
+    - id: mcp-server-dsh-credentials
+      name: '@deepseek-ai/dsh-mcp-manager/server'
+      config:
+        serverName: credentials
+        transport: streamable-http
+        url: http://127.0.0.1:8932/mcp/credentials
+        startupTimeoutMs: 60000

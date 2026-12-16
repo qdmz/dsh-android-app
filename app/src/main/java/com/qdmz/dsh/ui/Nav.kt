@@ -30,6 +30,9 @@ sealed interface Route {
     data object SelfTest : Route
     data object Pair : Route
     data object Stats : Route
+    data object Credentials : Route
+    data object Connectors : Route
+    data object Terminal : Route
 }
 
 object Nav {

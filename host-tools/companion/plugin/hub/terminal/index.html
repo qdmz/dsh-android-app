@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>DSH 终端</title>
+<link rel="stylesheet" href="vendor/xterm.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #101214; overflow: hidden; }
+  #t { position: absolute; inset: 0 0 0 4px; }
+  #bar { position: absolute; top: 6px; right: 8px; z-index: 5; font: 12px system-ui, sans-serif; color: #fff; background: rgba(200,60,60,.9); padding: 6px 10px; border-radius: 6px; display: none; }
+  #bar button { margin-left: 8px; }
+  .xterm .xterm-viewport { scrollbar-width: none; }
+</style>
+</head>
+<body>
+<div id="bar"><span id="barText"></span><button id="re">重连 / Reconnect</button></div>
+<div id="t"></div>
+<script src="vendor/xterm.js"></script>
+<script src="vendor/addon-fit.js"></script>
+<script>
+(function () {
+  const q = new URLSearchParams(location.search);
+  const ticket = q.get('t') || '', sid = q.get('s') || ('s' + Math.random().toString(36).slice(2));
+  const fs = +(q.get('fs') || localStorage.getItem('dsh.term.fs') || 14);
+  const term = new Terminal({ fontSize: fs, cursorBlink: true, scrollback: 5000, allowProposedApi: true, convertEol: false,
+    fontFamily: 'ui-monospace, "Droid Sans Mono", "Noto Sans Mono CJK SC", monospace', theme: { background: '#101214' } });
+  const fit = new FitAddon.FitAddon(); term.loadAddon(fit);
+  term.open(document.getElementById('t'));
+  const bridge = window.DshTerm || null; // App 注入：onState(state, detail)、copy(text)
+  const state = (s, d) => { try { bridge && bridge.onState(s, d || ''); } catch (_) {} };
+  let ws = null, mods = { ctrl: false, alt: false }, retry = 0, closedByUser = false;
+  const bar = document.getElementById('bar'), barText = document.getElementById('barText');
+  function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+  function resize() { try { fit.fit(); } catch (_) {} send({ t: 'r', rows: term.rows, cols: term.cols }); }
+  function applyMods(d) {
+    if (d.length === 1 && mods.ctrl) { const c = d.toUpperCase().charCodeAt(0); if (c >= 64 && c <= 95) d = String.fromCharCode(c - 64); else if (d === ' ') d = '\x00'; }
+    if (mods.alt) d = '\x1b' + d;
+    if (mods.ctrl || mods.alt) { mods = { ctrl: false, alt: false }; state('mods', 'none'); }
+    return d;
+  }
+  term.onData((d) => send({ t: 'i', d: applyMods(d) }));
+  function connect() {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    ws = new WebSocket(`${proto}://${location.host}/term/ws?t=${encodeURIComponent(ticket)}&s=${encodeURIComponent(sid)}&rows=${term.rows}&cols=${term.cols}`);
+    ws.binaryType = 'arraybuffer';
+    state('connecting');
+    ws.onopen = () => { retry = 0; bar.style.display = 'none'; state('open'); resize(); };
+    ws.onmessage = (e) => {
+      if (typeof e.data === 'string') { try { const m = JSON.parse(e.data); if (m.t === 'exit') { term.write(`\r\n\x1b[33m[进程已退出 / exited: ${m.code}]\x1b[0m\r\n`); state('exit', String(m.code)); closedByUser = true; } if (m.t === 'err') { term.write(`\r\n\x1b[31m${m.msg}\x1b[0m\r\n`); state('error', m.msg); closedByUser = true; } } catch (_) {} return; }
+      term.write(new Uint8Array(e.data));
+    };
+    ws.onclose = () => {
+      if (closedByUser) return;
+      state('closed');
+      barText.textContent = '连接已断开 / Disconnected';
+      bar.style.display = 'block';
+      if (retry < 5) { const ms = Math.min(1000 * 2 ** retry++, 15000); setTimeout(() => { if (ws.readyState === 3) connect(); }, ms); }
+    };
+  }
+  document.getElementById('re').onclick = () => { retry = 0; closedByUser = false; connect(); };
+  window.addEventListener('resize', () => setTimeout(resize, 50));
+  // 给 App 调用
+  window.dshSend = (s) => { term.focus(); send({ t: 'i', d: applyMods(s) }); };
+  window.dshMod = (m) => { mods[m] = !mods[m]; state('mods', (mods.ctrl ? 'ctrl ' : '') + (mods.alt ? 'alt' : '') || 'none'); term.focus(); };
+  window.dshFont = (delta) => { const n = Math.max(8, Math.min(28, term.options.fontSize + delta)); term.options.fontSize = n; localStorage.setItem('dsh.term.fs', n); resize(); return n; };
+  window.dshCopy = () => { const s = term.getSelection(); try { bridge && bridge.copy(s); } catch (_) {} return s; };
+  window.dshPaste = (s) => { term.focus(); send({ t: 'i', d: s }); };
+  window.dshReconnect = () => { retry = 0; closedByUser = false; try { ws && ws.close(); } catch (_) {} connect(); };
+  window.dshFocus = () => term.focus();
+  window.dshKill = () => { closedByUser = true; send({ t: 'kill' }); };
+  setTimeout(() => { fit.fit(); connect(); term.focus(); }, 30);
+})();
+</script>
+</body>
+</html>

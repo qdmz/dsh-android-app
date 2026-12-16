@@ -324,6 +324,8 @@ private fun InstallGuide(ctx: Context) {
     CmdBox(ctx, ServerBrowser.installCommand(github = true))
     Text(L.t("同时装「经 DSH 宿主」上网用的本机代理（127.0.0.1:8888）：", "Also install the local proxy for the \"Via DSH host\" route (127.0.0.1:8888):"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 14.dp))
     CmdBox(ctx, ServerBrowser.installCommand(withProxy = true))
+    Text(L.t("或用统一扩展包 DSH Mobile Companion 一起装（服务器浏览器 + 凭据 + 连接器 + 终端）：", "Or install it with the unified DSH Mobile Companion package (server browser + credentials + connectors + terminal):"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 14.dp))
+    CmdBox(ctx, com.qdmz.dsh.core.DshCompanion.installCommand(listOf("all")))
     InfoBanner(L.t("脚本自动识别 apt / dnf / yum（Debian、Ubuntu、CentOS/Rocky/Alma、openEuler、华为云 EulerOS；x86_64 / arm64），装 Xvfb + Chromium + x11vnc + 查看页 + Playwright MCP，全部注册为开机自启的 systemd 服务，端口只绑 127.0.0.1。约需 3–10 分钟。",
         "The script detects apt / dnf / yum (Debian, Ubuntu, CentOS/Rocky/Alma, openEuler, Huawei Cloud EulerOS; x86_64 / arm64), installs Xvfb + Chromium + x11vnc + the viewer + Playwright MCP as auto-starting systemd services, all bound to 127.0.0.1. Takes about 3–10 minutes."), "info")
     SectionHeader(L.t("常用管理命令", "Admin commands"))

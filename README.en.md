@@ -79,6 +79,25 @@ Connection order: LAN/direct addresses first, provider HTTP routes next, relay a
 
 **Not implemented (host doesn't support it yet):** "always allow" approval rules — `approval/rules` is listed in the plugin's permission table but no route is registered (checked in plugin 0.5.144 and 0.5.188), and `approval/respond` only accepts `allowed-once` / `rejected`. Side questions are wired, but the plugin currently always answers `side-question-unsupported`; the app says so instead of faking it. Streaming voice (`/voice/stream` WebSocket) is not used; whole-utterance transcription is.
 
+## Plain DSH vs. the companion package (1.0.7+)
+
+**With only DSH + the mobile plugin** you get: pairing and multiple hosts, sessions and chat (streaming, approvals, queue/steer, attachments, voice), subagents, workspaces and files, Git, plugins, models and channels, MCP server management, skills and agent presets, host settings, schedules, usage, the API console, the built-in browser, offline cache, notifications and the home-screen widget.
+
+**Add the DSH Mobile Companion package on the DSH server** (`host-tools/companion`, one command, pick modules) for:
+
+| Module | In the app | For the agent |
+|---|---|---|
+| `--credentials` | Credentials page: credential vault (phone only / server / both, biometric-protected, approvals and audit) | `mcp__credentials__list_sites` / `fill_login` (signs in inside the server browser without seeing passwords) |
+| `--connectors` | Connectors page: connect, test, disconnect GitHub, Gmail, Google Drive, Aliyun Drive and add them to DSH | `mcp__github__*`, `mcp__gmail__*`, `mcp__gdrive__*`, `mcp__aliyundrive__*` |
+| `--terminal` | Terminal page: server shell (tabs, key bar, copy/paste, font size, reconnect) without opening an SSH port | — |
+| `--browser` (root) | Server browser page | `mcp__browser__*` (Playwright) |
+
+```bash
+curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | sudo bash -s -- --all
+```
+
+Without the package those pages show "needs the companion package" with copy-ready install commands instead of errors. The pure-Node modules also come as a no-root DSH plugin. See [host-tools/companion/README.en.md](host-tools/companion/README.en.md) (GitHub / Google OAuth client / Aliyun Open Platform setup, Baidu Netdisk feasibility).
+
 ## Server browser (1.0.6+)
 
 Keeps a headed Chromium running on the Linux server that hosts DSH: watch, tap and type on it live from the app's **Server browser** page (sign in, solve captchas), while the DSH agent drives **the same browser with the same cookies** through Playwright MCP. Every port binds to 127.0.0.1 only; the phone reaches it through the encrypted preview channel.

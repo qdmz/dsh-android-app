@@ -1,0 +1,106 @@
+#!/bin/bash
+# dsh-companion —— DSH Mobile Companion 管理命令
+#   dsh-companion status                  各模块是否在线（凭据/连接器、终端、服务器浏览器）
+#   dsh-companion start|stop|restart      启停服务
+#   dsh-companion logs [-f]               查看日志
+#   dsh-companion reset-pairing           清除与手机的配对（换手机后用；下次打开 App 会重新配对）
+#   dsh-companion register-dsh [名称...] [--patch cordis.patch.yml]
+#                                         把 MCP 写进 DSH profile（默认 credentials；可加 github gmail gdrive aliyundrive）
+#   dsh-companion unregister-dsh          移除上面写入的那段
+#   dsh-companion add-module --terminal|--browser|...   追加模块（重新运行安装器）
+#   dsh-companion uninstall [--purge]     卸载（--purge 连同凭据库一起删）
+#   dsh-companion version
+set -u
+SELF="$(readlink -f "$0")"; PREFIX="$(cd "$(dirname "$SELF")/.." && pwd)"
+if [ -f /etc/dsh-companion/config.env ] && [ "$PREFIX" = /opt/dsh-companion ]; then CONF_DIR=/etc/dsh-companion; else CONF_DIR="${COMPANION_CONF_DIR:-$HOME/.config/dsh-companion}"; fi
+[ -f "$CONF_DIR/config.env" ] || { echo "没找到配置 $CONF_DIR/config.env（未安装？）" >&2; exit 1; }
+set -a; . "$CONF_DIR/config.env"; set +a
+SYSTEM="${COMPANION_SYSTEM:-0}"
+SC="systemctl"; [ "$SYSTEM" = 1 ] || SC="systemctl --user"
+UNITS=""; [ -n "${COMPANION_MODULES:-}" ] && UNITS="dsh-companion"; [ "${COMPANION_TERMINAL:-0}" = 1 ] && UNITS="$UNITS dsh-companion-terminal"
+need_root() { [ "$SYSTEM" = 0 ] || [ "$(id -u)" = 0 ] || { echo "需要 root：sudo dsh-companion $*" >&2; exit 1; }; }
+api() { curl -fsS -m 5 --noproxy '*' "$@"; }
+
+nosd_start() { # 无 systemd 时的后台进程
+  local run="$COMPANION_DATA_DIR/run"; mkdir -p "$run"
+  if [ -n "${COMPANION_MODULES:-}" ]; then
+    ( set -a; [ -f "$CONF_DIR/terminal.env" ] && . "$CONF_DIR/terminal.env"; COMPANION_MODE=user nohup "$COMPANION_NODE" "$PREFIX/hub/companion.cjs" serve >> "$run/hub.log" 2>&1 & echo $! > "$run/hub.pid" )
+  fi
+  if [ "${COMPANION_TERMINAL:-0}" = 1 ]; then
+    ( set -a; . "$CONF_DIR/terminal.env"; COMPANION_MODULES=terminal nohup "$COMPANION_NODE" "$PREFIX/hub/companion.cjs" serve >> "$run/terminal.log" 2>&1 & echo $! > "$run/terminal.pid" )
+  fi
+}
+nosd_stop() { for f in "$COMPANION_DATA_DIR"/run/*.pid; do [ -f "$f" ] && kill "$(cat "$f")" 2>/dev/null; rm -f "$f"; done; }
+
+patch_files() {
+  local h
+  for h in /root /home/*; do
+    for f in "$h"/.dsh/profiles/web/cordis.patch.yml "$h"/.dsh/profiles/desktop/cordis.patch.yml; do [ -f "$f" ] && echo "$f"; done
+  done 2>/dev/null | sort -u
+}
+block() {
+  echo "# >>> dsh-mobile-companion (managed by dsh-companion) >>>"
+  echo "- insert:"
+  for n in "$@"; do cat <<EOB
+    - id: mcp-server-dsh-$n
+      name: '@deepseek-ai/dsh-mcp-manager/server'
+      config:
+        serverName: $n
+        transport: streamable-http
+        url: http://127.0.0.1:${COMPANION_PORT:-8932}/mcp/$n
+        startupTimeoutMs: 60000
+EOB
+  done
+  echo "# <<< dsh-mobile-companion <<<"
+}
+register() {
+  local names=() f=""
+  while [ $# -gt 0 ]; do case "$1" in --patch) f="$2"; shift ;; *) names+=("$1") ;; esac; shift; done
+  [ ${#names[@]} -gt 0 ] || names=(credentials)
+  if [ -z "$f" ]; then
+    mapfile -t c < <(patch_files)
+    [ ${#c[@]} -eq 1 ] || { echo "找到 ${#c[@]} 个 DSH profile，请用 --patch 指定：" >&2; printf '  %s\n' "${c[@]}" >&2; return 1; }
+    f="${c[0]}"
+  fi
+  sed -i '/# >>> dsh-mobile-companion/,/# <<< dsh-mobile-companion/d' "$f"
+  cp -p "$f" "$f.bak.$(date +%Y%m%d%H%M%S)"
+  local body; body=$(grep -v '^[[:space:]]*#' "$f" | grep -v '^[[:space:]]*$' || true)
+  if [ -z "$body" ] || [ "$(echo "$body" | tr -d '[:space:]')" = "[]" ]; then { grep '^[[:space:]]*#' "$f" || true; block "${names[@]}"; } > "$f.tmp"
+  elif echo "$body" | head -1 | grep -q '^- '; then { cat "$f"; echo; block "${names[@]}"; } > "$f.tmp"
+  else echo "patch 文件不是 YAML 列表，请手动加入：" >&2; block "${names[@]}" >&2; return 1; fi
+  cat "$f.tmp" > "$f"; rm -f "$f.tmp"
+  echo "已写入 MCP：${names[*]} → $f（重启 DSH 后生效；agent 工具名 mcp__<名称>__*）"
+}
+
+cmd="${1:-status}"; shift || true
+case "$cmd" in
+  status)
+    echo "DSH Mobile Companion ${COMPANION_VERSION:-?}（$PREFIX，$([ "$SYSTEM" = 1 ] && echo 系统服务 || echo 用户服务)）"
+    if [ -n "${COMPANION_MODULES:-}" ]; then
+      s=$(api "http://127.0.0.1:${COMPANION_PORT:-8932}/api/status" 2>/dev/null) && echo "  凭据/连接器 127.0.0.1:${COMPANION_PORT:-8932}  在线  $s" | cut -c1-220 || echo "  凭据/连接器 127.0.0.1:${COMPANION_PORT:-8932}  未响应"
+    fi
+    if [ "${COMPANION_TERMINAL:-0}" = 1 ]; then
+      api -o /dev/null "http://127.0.0.1:${COMPANION_TERM_PORT:-8933}/term/" && echo "  终端 127.0.0.1:${COMPANION_TERM_PORT:-8933}（用户 ${COMPANION_TERMINAL_USER:-?}） 在线" || echo "  终端 127.0.0.1:${COMPANION_TERM_PORT:-8933}  未响应"
+    fi
+    command -v dsh-browser >/dev/null && echo "  服务器浏览器：已安装（dsh-browser status 查看）" || echo "  服务器浏览器：未安装（sudo dsh-companion add-module --browser）"
+    ;;
+  start|stop|restart)
+    need_root "$cmd"
+    if [ "${COMPANION_NOSYSTEMD:-0}" = 1 ]; then nosd_stop; [ "$cmd" = stop ] || nosd_start
+    else for u in $UNITS; do $SC "$cmd" "$u.service"; done; fi ;;
+  logs)
+    if [ "${COMPANION_NOSYSTEMD:-0}" = 1 ]; then tail "${1:--n200}" "$COMPANION_DATA_DIR"/run/*.log
+    else args=(); for u in $UNITS; do args+=(-u "$u.service"); done; if [ "$SYSTEM" = 1 ]; then journalctl "${args[@]}" -n 200 "$@"; else journalctl --user "${args[@]}" -n 200 "$@"; fi; fi ;;
+  reset-pairing)
+    need_root "$cmd"
+    if [ "$SYSTEM" = 1 ]; then runuser -u dsh-companion -- env COMPANION_DATA_DIR="$COMPANION_DATA_DIR" "$COMPANION_NODE" "$PREFIX/hub/companion.cjs" reset-pairing
+    else COMPANION_DATA_DIR="$COMPANION_DATA_DIR" "$COMPANION_NODE" "$PREFIX/hub/companion.cjs" reset-pairing; fi
+    "$SELF" restart ;;
+  register-dsh) register "$@" ;;
+  unregister-dsh) for f in $(patch_files); do grep -q '>>> dsh-mobile-companion' "$f" && sed -i '/# >>> dsh-mobile-companion/,/# <<< dsh-mobile-companion/d' "$f" && echo "已移除：$f"; done ;;
+  add-module) echo "重新运行一键安装命令并带上要追加的模块（已有数据保留），如："; echo "  curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | sudo bash -s -- --credentials --connectors $*" ;;
+  uninstall) need_root "$cmd"; exec bash "$PREFIX/uninstall.sh" "$@" ;;
+  version) echo "${COMPANION_VERSION:-?}" ;;
+  -h|--help|help) sed -n '2,14p' "$SELF" | sed 's/^# \{0,1\}//' ;;
+  *) echo "未知命令：$cmd（dsh-companion help）" >&2; exit 1 ;;
+esac

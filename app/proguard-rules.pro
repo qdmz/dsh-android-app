@@ -36,3 +36,8 @@
     *** Companion;
     kotlinx.serialization.KSerializer serializer(...);
 }
+
+# WebView JS 桥（服务器浏览器查看页、终端页）：@JavascriptInterface 方法不能被裁剪或改名
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}

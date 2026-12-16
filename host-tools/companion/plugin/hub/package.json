@@ -1,0 +1,9 @@
+{
+  "name": "dsh-mobile-companion-hub",
+  "version": "1.0.7",
+  "private": true,
+  "description": "DSH Mobile Companion: credential vault + MCP, connectors (GitHub/Gmail/Google Drive/Aliyun Drive), PTY terminal. Zero npm dependencies, Node >= 22.",
+  "license": "MIT",
+  "main": "companion.cjs",
+  "engines": { "node": ">=22" }
+}

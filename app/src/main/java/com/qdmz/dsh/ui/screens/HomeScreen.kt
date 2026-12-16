@@ -128,6 +128,8 @@ fun HomeScreen() {
             val links: List<Triple<String, ImageVector, Route>> = listOf(
                 Triple(L.t("会话", "Sessions"), Icons.Default.Forum, Route.Sessions), Triple(L.t("工作区", "Workspaces"), Icons.Default.Folder, Route.Workspaces),
                 Triple(L.t("浏览器", "Browser"), Icons.Default.Language, Route.Browser), Triple(L.t("服务器浏览器", "Srv browser"), Icons.Default.Computer, Route.ServerBrowser),
+                Triple(L.t("终端", "Terminal"), Icons.Default.Terminal, Route.Terminal), Triple(L.t("凭据", "Credentials"), Icons.Default.Key, Route.Credentials),
+                Triple(L.t("连接器", "Connectors"), Icons.Default.Link, Route.Connectors),
                 Triple(L.t("插件", "Plugins"), Icons.Default.Extension, Route.Plugins),
                 Triple(L.t("模型渠道", "Channels"), Icons.Default.Hub, Route.Channels), Triple("MCP", Icons.Default.Cable, Route.Mcp),
                 Triple(L.t("技能", "Skills"), Icons.Default.AutoStories, Route.Skills), Triple(L.t("定时任务", "Schedules"), Icons.Default.Schedule, Route.Schedules),

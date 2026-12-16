@@ -67,6 +67,7 @@ fun DshRoot() {
             } else {
                 MainWithDrawer()
                 ShareTargetDialog()
+                com.qdmz.dsh.ui.screens.GlobalApprovalWatcher()
             }
             val upd by UpdateState.available.collectAsState()
             val show by UpdateState.showDialog.collectAsState()
@@ -83,6 +84,9 @@ private val drawerItems = listOf(
     DrawerItem("工作区与文件", "Workspaces & files", Icons.Default.Folder, Route.Workspaces, 0),
     DrawerItem("内置浏览器", "Browser", Icons.Default.Language, Route.Browser, 0),
     DrawerItem("服务器浏览器", "Server browser", Icons.Default.Computer, Route.ServerBrowser, 0),
+    DrawerItem("终端", "Terminal", Icons.Default.Terminal, Route.Terminal, 0),
+    DrawerItem("凭据", "Credentials", Icons.Default.Key, Route.Credentials, 0),
+    DrawerItem("连接器", "Connectors", Icons.Default.Link, Route.Connectors, 0),
     DrawerItem("定时任务", "Schedules", Icons.Default.Schedule, Route.Schedules, 0),
     DrawerItem("插件管理", "Plugins", Icons.Default.Extension, Route.Plugins, 1),
     DrawerItem("模型与渠道", "Models & channels", Icons.Default.Hub, Route.Channels, 1),
@@ -92,7 +96,7 @@ private val drawerItems = listOf(
     DrawerItem("宿主设置", "Host settings", Icons.Default.Tune, Route.HostSettings, 1),
     DrawerItem("设备与连接", "Devices & links", Icons.Default.Devices, Route.Devices, 2),
     DrawerItem("用量统计", "Usage", Icons.Default.BarChart, Route.Stats, 2),
-    DrawerItem("接口控制台", "API console", Icons.Default.Terminal, Route.Console, 2),
+    DrawerItem("接口控制台", "API console", Icons.Default.DataObject, Route.Console, 2),
     DrawerItem("App 设置", "App settings", Icons.Default.Settings, Route.Settings, 2),
 )
 
@@ -221,6 +225,9 @@ private fun RouteContent(r: Route) {
         Route.SelfTest -> SelfTestScreen()
         Route.Stats -> StatsScreen()
         Route.Pair -> PairScreen(null)
+        Route.Credentials -> CredentialsScreen()
+        Route.Connectors -> ConnectorsScreen()
+        Route.Terminal -> TerminalScreen()
     }
 }
 

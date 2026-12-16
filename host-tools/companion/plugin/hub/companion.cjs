@@ -1,0 +1,254 @@
+#!/usr/bin/env node
+'use strict';
+// DSH Mobile Companion —— 服务器扩展包的纯 Node 部分（零 npm 依赖，Node ≥ 22）。
+// 模块：credentials（凭据库 + dsh-credentials MCP）、connectors（GitHub / Gmail / Google Drive / 阿里云盘 MCP）、terminal（PTY）。
+// 全部只监听 127.0.0.1：手机 App 经 DSH 移动端插件的加密预览管道访问；DSH agent 经本机 MCP 地址访问。
+//
+//   HUB  127.0.0.1:8932  /api/*（App 管理，需 x-companion-token）  /mcp/<name>（MCP，Streamable HTTP）  /oauth/google/callback
+//   TERM 127.0.0.1:8933  /term/（xterm.js 页面）  /term/ws（PTY WebSocket，需票据）
+const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const crypto = require('crypto');
+const { Vault, normSite, hostMatches } = require('./lib/vault.cjs');
+const { createMcpHandler } = require('./lib/mcp.cjs');
+const { fillLogin, cdpUp } = require('./lib/cdp.cjs');
+const { totp } = require('./lib/totp.cjs');
+const { createConnectors } = require('./lib/connectors.cjs');
+const { createTerminal, sign } = require('./lib/terminal.cjs');
+
+const VERSION = require('./package.json').version;
+const PHONE_WAIT_MS = +(process.env.COMPANION_PHONE_WAIT_MS || 120000);
+
+function send(res, code, body, type = 'application/json; charset=utf-8') {
+  const buf = Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
+  res.writeHead(code, { 'content-type': type, 'content-length': buf.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+  res.end(buf);
+}
+function readJson(req, limit = 2 << 20) {
+  return new Promise((resolve, reject) => {
+    let n = 0; const chunks = [];
+    req.on('data', (c) => { n += c.length; if (n > limit) { reject(Object.assign(new Error('body too large'), { status: 413 })); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => { try { const s = Buffer.concat(chunks).toString('utf8'); resolve(s ? JSON.parse(s) : {}); } catch (e) { reject(Object.assign(new Error('bad json'), { status: 400 })); } });
+    req.on('error', reject);
+  });
+}
+function portUp(port) {
+  return new Promise((r) => { const s = require('net').connect(port, '127.0.0.1'); s.setTimeout(800); s.on('connect', () => { s.destroy(); r(true); }); s.on('error', () => r(false)); s.on('timeout', () => { s.destroy(); r(false); }); });
+}
+
+function startCompanion(opts = {}) {
+  const o = {
+    host: '127.0.0.1', hubPort: 8932, termPort: 8933, cdpPort: 9222, mcpBrowserPort: 8931, mode: 'standalone',
+    modules: ['credentials', 'connectors'], terminalSecret: '', log: (...a) => console.log('[companion]', ...a), ...opts,
+  };
+  const mods = new Set(o.modules);
+  const servers = [];
+  let vault = null, connectors = null, term = null;
+  const pending = new Map(); // 手机审批请求 id -> { id, site, username, purpose, at, resolve }
+
+  if (mods.has('credentials') || mods.has('connectors')) {
+    if (!o.dataDir) throw new Error('dataDir 未设置');
+    vault = new Vault(o.dataDir);
+    const downloadDir = o.downloadDir || path.join(os.tmpdir(), 'dsh-companion-files');
+    fs.mkdirSync(downloadDir, { recursive: true }); try { fs.chmodSync(downloadDir, 0o1777); } catch (_) {}
+    const ctx = { vault, port: o.hubPort, oauthPending: new Map(), downloadDir, denyDirs: [path.resolve(o.dataDir), ...(o.denyDirs || [])], audit: (e) => vault.audit(e) };
+    if (mods.has('connectors')) connectors = createConnectors(ctx);
+  }
+  if (mods.has('terminal')) term = createTerminal({ secret: o.terminalSecret, shell: o.shell, python: o.python });
+
+  const mcpUrl = (name) => `http://127.0.0.1:${o.hubPort}/mcp/${name}`;
+
+  // ---------- dsh-credentials MCP ----------
+  function askPhone(site, username, purpose) {
+    const id = crypto.randomBytes(8).toString('hex');
+    return new Promise((resolve) => {
+      const rec = { id, site, username: username || '', purpose: String(purpose || '').slice(0, 300), at: Date.now(), expiresAt: Date.now() + PHONE_WAIT_MS, resolve };
+      pending.set(id, rec);
+      setTimeout(() => { if (pending.has(id)) { pending.delete(id); resolve({ timeout: true }); } }, PHONE_WAIT_MS);
+    });
+  }
+  const credTools = () => [
+    { name: 'list_sites', description: '列出可用的登录凭据：站点域名、用户名、保存在哪里（server=服务器可自动用，phone=需手机批准，both=两边都有）。不返回密码。', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true },
+      handler: async () => vault.listMeta().map((c) => ({ site: c.site, username: c.username, storedOn: c.mode, totp: c.hasTotp, note: c.note })) },
+    { name: 'fill_login', description: '在服务器浏览器（Chromium，CDP）当前页为指定站点填入用户名、密码（与 TOTP 验证码）并提交。密码不会返回给你。只会在域名匹配的页面上填写。「只存手机」的凭据会请求用户在手机上批准（最多等待约 2 分钟）。',
+      inputSchema: { type: 'object', properties: { site: { type: 'string', description: '站点域名，如 github.com' }, url: { type: 'string', description: '可选：先在当前标签页打开这个登录页网址' }, username: { type: 'string', description: '可选：同一站点有多个账号时指定' }, purpose: { type: 'string', description: '为什么要登录（会显示在用户手机的批准弹窗上）' }, submit: { type: 'boolean', description: '填完是否提交，默认 true' } }, required: ['site'] },
+      handler: async (a) => {
+        const site = normSite(a.site);
+        if (a.url) { let h = ''; try { h = new URL(a.url).hostname; } catch (_) {} if (!hostMatches(h, site)) throw new Error(`url 的域名 ${h || '?'} 不属于 ${site}`); }
+        const browser = await cdpUp(o.cdpPort);
+        if (!browser) throw new Error('服务器浏览器没有运行（需要 dsh-mobile-companion 的 --browser 模块，CDP 127.0.0.1:' + o.cdpPort + '）');
+        const cands = vault.findForSite(site, a.username);
+        if (!cands.length) { vault.audit({ kind: 'fill', site, purpose: a.purpose || '', result: 'no-credential' }); throw new Error(`没有 ${site} 的凭据。请用户在 DSH 移动端「凭据」页添加。`); }
+        const srv = cands.find((c) => c.mode !== 'phone' && c.password);
+        let secret, via;
+        if (srv) { secret = { username: srv.username, password: srv.password, totpFn: srv.totp ? () => totp(srv.totp) : null }; via = 'server'; }
+        else {
+          const c = cands[0];
+          vault.audit({ kind: 'fill', site, username: c.username, purpose: a.purpose || '', via: 'phone', result: 'asked' });
+          const r = await askPhone(site, c.username, a.purpose);
+          if (r.timeout) { vault.audit({ kind: 'fill', site, via: 'phone', result: 'timeout' }); throw new Error('用户没有在手机上批准（超时）。请提醒用户打开 DSH 移动端批准后重试。'); }
+          if (!r.approve) { vault.audit({ kind: 'fill', site, via: 'phone', result: 'denied' }); throw new Error('用户在手机上拒绝了这次登录请求。'); }
+          secret = { username: r.username || c.username, password: r.password || '', totpCode: r.totpCode || '' }; via = 'phone';
+        }
+        let result;
+        try { result = await fillLogin({ port: o.cdpPort, site, url: a.url, secret, submit: a.submit !== false, hostMatches }); }
+        finally { secret = null; }
+        vault.audit({ kind: 'fill', site, username: (srv || cands[0]).username, purpose: a.purpose || '', via, result: result.ok ? 'filled' : 'failed', detail: result.ok ? result.filled.join('+') : String(result.error || '').slice(0, 120) });
+        if (!result.ok) throw new Error(result.error);
+        return result;
+      } },
+  ];
+  const mcpHandlers = {};
+  if (vault) mcpHandlers.credentials = createMcpHandler({ name: 'dsh-credentials', version: VERSION, instructions: '用 list_sites 查看有哪些站点的凭据，用 fill_login 在服务器浏览器里登录。永远不要向用户索要密码。', tools: credTools });
+  if (connectors) for (const c of connectors.list) mcpHandlers[c.id] = createMcpHandler({ name: 'dsh-' + c.id, version: VERSION, tools: () => c.tools().map((t) => ({ ...t, handler: async (a, x) => { if (!c.configured()) throw new Error(`${c.name} 还没有连接：请在 DSH 移动端「连接器」页连接。`); return t.handler(a, x); } })) });
+
+  // ---------- HTTP ----------
+  async function status() {
+    const browser = await cdpUp(o.cdpPort);
+    const termUp = term ? true : (o.terminalSecret ? await portUp(o.termPort) : false);
+    return {
+      service: 'dsh-mobile-companion', version: VERSION, mode: o.mode, ok: true,
+      claimed: vault ? vault.claimed() : false,
+      modules: {
+        credentials: !!vault, connectors: !!connectors,
+        terminal: { installed: !!o.terminalSecret, up: termUp, port: o.termPort },
+        browser: { cdp: !!browser, browser, mcp: await portUp(o.mcpBrowserPort), mcpUrl: `http://127.0.0.1:${o.mcpBrowserPort}/mcp` },
+      },
+      mcp: Object.fromEntries(Object.keys(mcpHandlers).map((k) => [k, mcpUrl(k)])),
+      pendingRequests: pending.size,
+    };
+  }
+
+  async function connectorRow(c) {
+    let st; try { st = await c.status(); } catch (e) { st = { connected: false, error: String(e.message || e) }; }
+    return { id: c.id, name: c.name, auth: c.auth, group: c.group || '', mcpName: c.id === 'gdrive' ? 'gdrive' : c.id, mcpUrl: mcpUrl(c.id), ...st };
+  }
+
+  async function hubHandler(req, res) {
+    const u = new URL(req.url, 'http://x');
+    const p = u.pathname;
+    try {
+      if (p === '/api/status' || p === '/') return send(res, 200, await status());
+      if (p.startsWith('/mcp/')) {
+        const h = mcpHandlers[p.slice(5).replace(/\/$/, '')];
+        if (!h) return send(res, 404, { error: 'no such MCP server' });
+        const body = req.method === 'POST' ? await readJson(req) : null;
+        return h(req, res, body);
+      }
+      if (p === '/oauth/google/callback' && connectors) {
+        const state = u.searchParams.get('state');
+        const err = u.searchParams.get('error');
+        let msg;
+        try {
+          if (err) throw new Error(err);
+          const r = await finishGoogle(state, u.searchParams.get('code')); // state 决定是 gmail 还是 gdrive
+          msg = `✅ 已授权 ${r.account || ''}，可以关闭这个页面回到 DSH 移动端。 / Authorized, you can close this page.`;
+        } catch (e) { msg = '❌ 授权失败 / Authorization failed: ' + (e.message || e); }
+        return send(res, 200, `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><body style="font:16px system-ui;padding:24px">${msg.replace(/</g, '&lt;')}</body>`, 'text/html; charset=utf-8');
+      }
+      if (!p.startsWith('/api/')) return send(res, 404, { error: 'not found' });
+      if (!vault) return send(res, 404, { error: 'credentials module not enabled' });
+
+      if (p === '/api/claim' && req.method === 'POST') {
+        const b = await readJson(req);
+        const t = vault.claim(b.device);
+        if (!t) return send(res, 409, { error: 'already-claimed', message: '这个扩展包已经和另一台手机配对。在服务器上运行 sudo dsh-companion reset-pairing 后可重新配对。' });
+        vault.audit({ kind: 'pair', device: String(b.device || '').slice(0, 64) });
+        return send(res, 200, { token: t });
+      }
+      if (!vault.checkAdmin(req.headers['x-companion-token'])) return send(res, 401, { error: 'unauthorized', claimed: vault.claimed() });
+
+      const seg = p.split('/').filter(Boolean); // api, x, ...
+      if (seg[1] === 'credentials') {
+        if (req.method === 'GET') return send(res, 200, { items: vault.listMeta() });
+        if (req.method === 'POST' || req.method === 'PUT') { const b = await readJson(req); const m = vault.upsert(b); vault.audit({ kind: 'credential', action: 'save', site: m.site, username: m.username, mode: m.mode }); return send(res, 200, m); }
+        if (req.method === 'DELETE' && seg[2]) { const ok = vault.remove(seg[2]); if (ok) vault.audit({ kind: 'credential', action: 'delete', id: seg[2] }); return send(res, ok ? 200 : 404, { ok }); }
+      }
+      if (seg[1] === 'audit') return send(res, 200, { items: vault.readAudit(+(u.searchParams.get('limit') || 200)) });
+      if (seg[1] === 'requests') {
+        if (req.method === 'GET') return send(res, 200, { items: [...pending.values()].map(({ resolve, ...r }) => r) });
+        if (req.method === 'POST' && seg[2]) {
+          const r = pending.get(seg[2]); if (!r) return send(res, 404, { error: 'expired' });
+          const b = await readJson(req); pending.delete(seg[2]);
+          r.resolve({ approve: !!b.approve, username: b.username, password: b.password, totpCode: b.totpCode });
+          return send(res, 200, { ok: true });
+        }
+      }
+      if (seg[1] === 'terminal' && seg[2] === 'ticket' && req.method === 'POST') {
+        if (!o.terminalSecret) return send(res, 404, { error: 'terminal-not-installed', message: '没有安装终端模块（--terminal）' });
+        vault.audit({ kind: 'terminal', action: 'ticket' });
+        return send(res, 200, { ticket: sign(o.terminalSecret), port: o.termPort });
+      }
+      if (seg[1] === 'connectors' && connectors) {
+        if (!seg[2]) return send(res, 200, { items: await Promise.all(connectors.list.map(connectorRow)) });
+        const c = connectors.get(seg[2]); if (!c) return send(res, 404, { error: 'no such connector' });
+        const action = seg.slice(3).join('/');
+        const b = req.method === 'POST' ? await readJson(req) : {};
+        const fn = { configure: 'configure', 'auth/start': 'authStart', 'auth/poll': 'authPoll', 'auth/finish': 'authFinish', test: 'test', disconnect: 'disconnect' }[action];
+        if (!action) return send(res, 200, await connectorRow(c));
+        if (!fn || !c[fn]) return send(res, 404, { error: 'unsupported action' });
+        let out;
+        if (fn === 'authStart' && b.openInServerBrowser) {
+          out = await c.authStart(b);
+          const { openInBrowser } = require('./lib/cdp.cjs');
+          try { await openInBrowser(o.cdpPort, out.authUrl || out.qrCodeUrl); out.openedInServerBrowser = true; } catch (e) { out.openedInServerBrowser = false; out.serverBrowserError = String(e.message || e); }
+        } else out = await c[fn](b);
+        if (fn === 'configure' || fn === 'disconnect') vault.audit({ kind: 'connector', connector: c.id, action: fn });
+        return send(res, 200, { ...(out || {}), connector: await connectorRow(c) });
+      }
+      return send(res, 404, { error: 'not found' });
+    } catch (e) {
+      return send(res, e.status && e.status < 500 ? e.status : 500, { error: String(e.message || e) });
+    }
+  }
+
+  async function finishGoogle(state, code) {
+    for (const c of connectors.list) {
+      if (c.group !== 'google') continue;
+      try { return await c.authFinish({ state, code }); } catch (e) { if (!/过期或不匹配/.test(e.message)) throw e; }
+    }
+    throw new Error('授权会话已过期，请在 App 里重新发起');
+  }
+
+  function listen(port, handler, upgrade) {
+    return new Promise((resolve, reject) => {
+      const s = http.createServer((req, res) => { Promise.resolve(handler(req, res)).catch((e) => { try { send(res, 500, { error: String(e.message || e) }); } catch (_) {} }); });
+      if (upgrade) s.on('upgrade', (req, sock, head) => { if (!upgrade(req, sock, head)) sock.destroy(); });
+      s.once('error', reject);
+      s.listen(port, o.host, () => { servers.push(s); resolve(s); });
+    });
+  }
+
+  async function start() {
+    if (vault) { await listen(o.hubPort, hubHandler); o.log(`hub http://${o.host}:${o.hubPort}  (MCP: ${Object.keys(mcpHandlers).join(', ')})`); }
+    if (term) {
+      await listen(o.termPort, (req, res) => { if (!term.serveStatic(req, res)) send(res, 404, { error: 'not found' }); }, (req, sock, head) => term.handleUpgrade(req, sock, head));
+      o.log(`terminal http://${o.host}:${o.termPort}/term/`);
+    }
+    return api;
+  }
+  async function stop() { for (const s of servers) await new Promise((r) => s.close(r)); if (term) term.closeAll(); for (const r of pending.values()) r.resolve({ timeout: true }); pending.clear(); }
+  const api = { start, stop, status, vault: () => vault };
+  return api;
+}
+
+module.exports = { startCompanion, VERSION };
+
+// ---------- 命令行 ----------
+if (require.main === module) {
+  const env = process.env;
+  const cmd = process.argv[2] || 'serve';
+  const dataDir = env.COMPANION_DATA_DIR || path.join(os.homedir(), '.dsh-companion');
+  if (cmd === 'reset-pairing') { const v = new Vault(dataDir); v.resetAdmins(); console.log('已清除手机配对，下次打开 App 会重新配对 / pairing cleared'); process.exit(0); }
+  if (cmd === 'version') { console.log(VERSION); process.exit(0); }
+  const mods = (env.COMPANION_MODULES || 'credentials,connectors').split(',').map((s) => s.trim()).filter(Boolean);
+  startCompanion({
+    dataDir, modules: mods, mode: env.COMPANION_MODE || 'standalone',
+    hubPort: +(env.COMPANION_PORT || 8932), termPort: +(env.COMPANION_TERM_PORT || 8933), cdpPort: +(env.CDP_PORT || 9222), mcpBrowserPort: +(env.MCP_PORT || 8931),
+    terminalSecret: env.TERMINAL_SECRET || '', shell: env.COMPANION_SHELL || '', downloadDir: env.COMPANION_DOWNLOAD_DIR || '',
+    denyDirs: (env.COMPANION_DENY_DIRS || '').split(':').filter(Boolean),
+  }).start().catch((e) => { console.error('[companion] 启动失败:', e.message); process.exit(1); });
+  process.on('SIGTERM', () => process.exit(0));
+}
