@@ -1,5 +1,7 @@
 package com.qdmz.dsh.ui.components
 
+
+import com.qdmz.dsh.ui.L
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -122,9 +124,9 @@ fun StackedBarChart(
     Column(modifier) {
         Box(Modifier.fillMaxWidth().height(20.dp)) {
             val i = selected
-            if (i in labels.indices) Text("${labels[i]} · 合计 ${valueFormat(totals[i])}  " + series.indices.filter { values[i][it] > 0 }.joinToString("  ") { "${series[it].label} ${valueFormat(values[i][it])}" },
+            if (i in labels.indices) Text(L.t("${labels[i]} · 合计 ${valueFormat(totals[i])}  ", "${labels[i]} · total ${valueFormat(totals[i])}  ") + series.indices.filter { values[i][it] > 0 }.joinToString("  ") { "${series[it].label} ${valueFormat(values[i][it])}" },
                 style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            else Text("峰值 ${valueFormat(max)} · 点按柱子看明细", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else Text(L.t("峰值 ${valueFormat(max)} · 点按柱子看明细", "Peak ${valueFormat(max)} · tap a bar for details"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Canvas(Modifier.fillMaxWidth().height(height.dp).pointerInput(labels) {
             detectTapGestures { o ->
@@ -170,7 +172,7 @@ fun StackedBarChart(
 @Composable
 fun DonutChart(
     slices: List<Pair<String, Long>>, modifier: Modifier = Modifier, colors: List<Color> = chartColors(),
-    centerLabel: String = "合计", valueFormat: (Long) -> String = { formatCompact(it) }, size: Int = 132,
+    centerLabel: String = L.t("合计", "Total"), valueFormat: (Long) -> String = { formatCompact(it) }, size: Int = 132,
 ) {
     val total = slices.sumOf { it.second }.coerceAtLeast(0L)
     val progress by animateFloatAsState(1f, tween(700), label = "donut")
@@ -251,13 +253,13 @@ fun Heatmap(days: List<Pair<String, Long>>, modifier: Modifier = Modifier, weeks
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             val s = selected
-            Text(if (s in shown.indices) "${shown[s].first} · ${formatCompact(shown[s].second)} tokens" else "近 $weeks 周 · 点按格子看当天",
+            Text(if (s in shown.indices) "${shown[s].first} · ${formatCompact(shown[s].second)} tokens" else L.t("近 $weeks 周 · 点按格子看当天", "Last $weeks weeks · tap a cell for that day"),
                 Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("少 ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(L.t("少 ", "Less "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             listOf(0f, 0.3f, 0.55f, 0.8f, 1f).forEach { a ->
                 Box(Modifier.padding(horizontal = 1.dp).size(9.dp).background(if (a == 0f) empty else base.copy(alpha = 0.25f + 0.75f * a), RoundedCornerShape(2.dp)))
             }
-            Text(" 多", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(L.t(" 多", " More"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

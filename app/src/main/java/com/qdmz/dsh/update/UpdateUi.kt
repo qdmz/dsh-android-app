@@ -1,5 +1,7 @@
 package com.qdmz.dsh.update
 
+
+import com.qdmz.dsh.ui.L
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -55,35 +57,35 @@ fun UpdateDialog(r: AppUpdater.Release, onDismiss: () -> Unit) {
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         val f = file
         if (f != null && AppUpdater.canInstall(ctx)) AppUpdater.install(ctx, f)
-        else if (f != null) toast(ctx, "没有授予「安装未知应用」权限，无法安装")
+        else if (f != null) toast(ctx, L.t("没有授予「安装未知应用」权限，无法安装", "\"Install unknown apps\" permission not granted; can't install"))
     }
     fun installNow(f: File) {
         if (AppUpdater.canInstall(ctx)) AppUpdater.install(ctx, f)
-        else { toast(ctx, "请允许 DSH 移动端「安装未知应用」，返回后自动继续"); permLauncher.launch(AppUpdater.unknownSourcesIntent(ctx)) }
+        else { toast(ctx, L.t("请允许 DSH 移动端「安装未知应用」，返回后自动继续", "Allow DSH Mobile to \"install unknown apps\"; it continues automatically when you return")); permLauncher.launch(AppUpdater.unknownSourcesIntent(ctx)) }
     }
     AlertDialog(
         onDismissRequest = { if (!downloading) onDismiss() },
         icon = { Icon(Icons.Default.SystemUpdate, null) },
-        title = { Text("发现新版本 ${r.tag}") },
+        title = { Text(L.t("发现新版本 ${r.tag}", "New version ${r.tag}")) },
         text = {
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
-                Text("当前 v${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）→ ${r.versionName}" + if (r.apkSize > 0) " · ${formatBytes(r.apkSize)}" else "",
+                Text(L.t("当前 v${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）→ ${r.versionName}", "Current v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) → ${r.versionName}") + if (r.apkSize > 0) " · ${formatBytes(r.apkSize)}" else "",
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
-                if (r.notes.isNotBlank()) MarkdownText(r.notes) else Text("这一版没有附带更新说明。")
+                if (r.notes.isNotBlank()) MarkdownText(r.notes) else Text(L.t("这一版没有附带更新说明。", "This version has no release notes."))
                 progress?.let { (d, t) ->
                     Spacer(Modifier.height(12.dp))
                     if (t > 0) LinearProgressIndicator(progress = { (d.toFloat() / t).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
                     else LinearProgressIndicator(Modifier.fillMaxWidth())
                     Text("${formatBytes(d)}" + (if (t > 0) " / ${formatBytes(t)}" else "") + " · $via", style = MaterialTheme.typography.labelSmall)
                 }
-                if (file != null) Text("已下载并校验通过（大小" + (if (r.sha256 != null || r.sha256Url != null) " + SHA-256" else "") + "）", color = com.qdmz.dsh.ui.theme.DshColors.add, style = MaterialTheme.typography.labelMedium)
+                if (file != null) Text(L.t("已下载并校验通过（大小", "Downloaded and verified (size ") + (if (r.sha256 != null || r.sha256Url != null) " + SHA-256" else "") + L.t("）", ")"), color = com.qdmz.dsh.ui.theme.DshColors.add, style = MaterialTheme.typography.labelMedium)
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },
         confirmButton = {
             val f = file
-            if (f != null) Button(onClick = { installNow(f) }) { Text("安装") }
+            if (f != null) Button(onClick = { installNow(f) }) { Text(L.t("安装", "Install")) }
             else Button(enabled = !downloading, onClick = {
                 downloading = true; error = null
                 scope.launch {
@@ -93,12 +95,12 @@ fun UpdateDialog(r: AppUpdater.Release, onDismiss: () -> Unit) {
                     } catch (e: Exception) { error = e.message }
                     downloading = false
                 }
-            }) { Text(if (downloading) "下载中…" else "下载并安装") }
+            }) { Text(if (downloading) L.t("下载中…", "Downloading…") else L.t("下载并安装", "Download & install")) }
         },
         dismissButton = {
             Row {
-                if (!downloading) TextButton(onClick = { AppState.store.skippedVersion = r.tag; onDismiss() }) { Text("跳过此版") }
-                TextButton(onClick = onDismiss, enabled = !downloading) { Text("以后") }
+                if (!downloading) TextButton(onClick = { AppState.store.skippedVersion = r.tag; onDismiss() }) { Text(L.t("跳过此版", "Skip this version")) }
+                TextButton(onClick = onDismiss, enabled = !downloading) { Text(L.t("以后", "Later")) }
             }
         },
     )

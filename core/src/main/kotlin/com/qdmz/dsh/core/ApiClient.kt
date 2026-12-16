@@ -131,15 +131,15 @@ class ApiClient(
     }
 
     private fun openEnvelope(env: JsonObject, method: String, path: String, ts: Long, nonce: String): JsonObject {
-        if (env["z"] != null) throw ApiError(0, "compressed-unsupported", "宿主返回了压缩信封")
+        if (env["z"] != null) throw ApiError(0, "compressed-unsupported", Tr.t("宿主返回了压缩信封", "The host returned a compressed envelope"))
         val n = env.str("n"); val c = env.str("c")
-        if (n.isEmpty() || c.isEmpty()) throw ApiError(0, "bad-envelope", "响应信封缺少 n/c 字段")
+        if (n.isEmpty() || c.isEmpty()) throw ApiError(0, "bad-envelope", Tr.t("响应信封缺少 n/c 字段", "Response envelope is missing the n/c fields"))
         val plain = try {
             E2ee.open(keys.down, Bytes.b64urlDecode(n) + Bytes.b64Decode(c), E2ee.downAad(method, path, ts, nonce))
         } catch (e: Exception) {
-            throw ApiError(0, "e2ee-open-failed", "响应解封失败：${e.message ?: e.javaClass.simpleName}")
+            throw ApiError(0, "e2ee-open-failed", Tr.t("响应解封失败：${e.message ?: e.javaClass.simpleName}", "Failed to decrypt response: ${e.message ?: e.javaClass.simpleName}"))
         }
-        return parseJsonOrNull(Bytes.utf8(plain)).obj() ?: throw ApiError(0, "bad-response", "响应明文不是 JSON 对象")
+        return parseJsonOrNull(Bytes.utf8(plain)).obj() ?: throw ApiError(0, "bad-response", Tr.t("响应明文不是 JSON 对象", "Decrypted response is not a JSON object"))
     }
 
     private fun toApiError(status: Int, json: JsonObject?, raw: String): ApiError {
@@ -147,10 +147,10 @@ class ApiClient(
             val err = json["error"]
             if (err.prim()?.isString == true) return ApiError(status, json.str("code"), err.prim()!!.content, json)
             val eo = err.obj()
-            if (eo != null) return ApiError(status, eo.str("code"), eo.str("message").ifEmpty { "请求失败（HTTP $status）" }, eo)
-            if (json.str("code").isNotEmpty()) return ApiError(status, json.str("code"), "请求失败（HTTP $status ${json.str("code")}）", json)
+            if (eo != null) return ApiError(status, eo.str("code"), eo.str("message").ifEmpty { Tr.t("请求失败（HTTP $status）", "Request failed (HTTP $status)") }, eo)
+            if (json.str("code").isNotEmpty()) return ApiError(status, json.str("code"), Tr.t("请求失败（HTTP $status ${json.str("code")}）", "Request failed (HTTP $status ${json.str("code")})"), json)
         }
-        return ApiError(status, "", if (raw.isNotBlank()) raw.take(200) else "请求失败（HTTP $status）")
+        return ApiError(status, "", if (raw.isNotBlank()) raw.take(200) else Tr.t("请求失败（HTTP $status）", "Request failed (HTTP $status)"))
     }
 
     private fun serverTimeOf(json: JsonObject?): Long =
@@ -160,7 +160,7 @@ class ApiClient(
     private inline fun <T> overCandidates(block: (idx: Int, base: String) -> T): T {
         val s = session
         val total = s.candidates.size
-        if (total == 0) throw ApiError(0, "network", "没有可用的连接地址")
+        if (total == 0) throw ApiError(0, "network", Tr.t("没有可用的连接地址", "No connection address available"))
         var lastErr = ""
         for (step in 0 until total) {
             val idx = (s.activeCandidate + step) % total
@@ -170,10 +170,10 @@ class ApiClient(
                 if (idx != session.activeCandidate) updateSession(session.copy(activeCandidate = idx))
                 return r
             } catch (e: IOException) {
-                lastErr = "${base}: ${e.message ?: "网络不通"}"
+                lastErr = Tr.t("${base}: ${e.message ?: "网络不通"}", "${base}: ${e.message ?: "network unreachable"}")
             }
         }
-        throw ApiError(0, "network", "所有连接地址都拨不通（最后错误：$lastErr）")
+        throw ApiError(0, "network", Tr.t("所有连接地址都拨不通（最后错误：$lastErr）", "All connection addresses failed (last error: $lastErr)"))
     }
 
     /** 同步发一条业务请求，返回解封后的明文对象。通道不通换下一条；HTTP 错误不换通道。 */
@@ -229,7 +229,7 @@ class ApiClient(
             }
             throw err
         }
-        if (json == null) throw ApiError(status, "bad-response", "宿主回包不是合法 JSON（${text.length} 字节）：${text.take(80)}")
+        if (json == null) throw ApiError(status, "bad-response", Tr.t("宿主回包不是合法 JSON（${text.length} 字节）：${text.take(80)}", "The host's response is not valid JSON (${text.length} bytes): ${text.take(80)}"))
         if (json.boolOrNull("ok") == false) throw toApiError(status, json, text)
         val env = json.o("env")
         if (env != null) {
@@ -273,7 +273,7 @@ class ApiClient(
         if (raw.status >= 400 || !ct.contains("application/x-dsh-e2ee-chunks")) {
             val text = Bytes.utf8(raw.bytes)
             val json = parseJsonOrNull(text).obj()
-            val err = toApiError(if (raw.status >= 400) raw.status else 0, json, if (raw.status >= 400) text else "宿主没有按分块信封回包")
+            val err = toApiError(if (raw.status >= 400) raw.status else 0, json, if (raw.status >= 400) text else Tr.t("宿主没有按分块信封回包", "The host didn't reply with chunked envelopes"))
             if (err.code == "e2ee-clock-skew" && !retriedSkew) {
                 val st = serverTimeOf(json)
                 if (st > 0) {
@@ -292,7 +292,7 @@ class ApiClient(
                 ((bytes[pos + 2].toInt() and 0xff) shl 8) or (bytes[pos + 3].toInt() and 0xff)
             val start = pos + 4
             val end = start + E2ee.NONCE_BYTES + len
-            if (len < E2ee.TAG_BYTES || end > bytes.size || end < start) throw ApiError(0, "bad-response", "文件分块被截断")
+            if (len < E2ee.TAG_BYTES || end > bytes.size || end < start) throw ApiError(0, "bad-response", Tr.t("文件分块被截断", "File chunk truncated"))
             seq += 1
             out.write(E2ee.open(keys.down, bytes.copyOfRange(start, end), E2ee.fileAad(path, raw.built.nonce, seq)))
             pos = end
@@ -358,7 +358,7 @@ class ApiClient(
         val t = Thread({
             val s = session
             val base = s.candidates.getOrNull(s.activeCandidate)?.url ?: s.candidates.firstOrNull()?.url
-            if (base == null) { handler.onError("没有可用的连接地址"); return@Thread }
+            if (base == null) { handler.onError(Tr.t("没有可用的连接地址", "No connection address available")); return@Thread }
             try {
                 val b = build("GET", path, base, query, extraHeaders = mapOf("Accept" to "text/event-stream"))
                 val call = streamHttp.newCall(toRequest(b))
@@ -386,7 +386,7 @@ class ApiClient(
                                             E2ee.sseAad(path, b.ts, b.nonce, frameSeq))
                                         parseJsonOrNull(Bytes.utf8(plain)).obj()?.let { handler.onPayload(it) }
                                     } catch (e: Exception) {
-                                        handler.onError("流帧解封失败：${e.message}")
+                                        handler.onError(Tr.t("流帧解封失败：${e.message}", "Failed to decrypt stream frame: ${e.message}"))
                                     }
                                 } else handler.onPayload(frame)
                             }
@@ -400,7 +400,7 @@ class ApiClient(
                 }
                 if (!handle.isClosed) handler.onClose()
             } catch (e: Exception) {
-                if (!handle.isClosed) handler.onError("流连接失败：${e.message ?: e.javaClass.simpleName}")
+                if (!handle.isClosed) handler.onError(Tr.t("流连接失败：${e.message ?: e.javaClass.simpleName}", "Stream connection failed: ${e.message ?: e.javaClass.simpleName}"))
             }
         }, "dsh-sse")
         t.isDaemon = true
@@ -412,6 +412,9 @@ class ApiClient(
      * 打开一条 WebSocket 升级路由（/preview 等）：与普通请求同一套签名头，帧是裸字节（不另做信封）。
      * 返回 null 表示当前没有可用地址。
      */
+    /** 当前在用的连接候选（诊断用）。 */
+    fun activeCandidate(): ConnectCandidate? = session.candidates.getOrNull(session.activeCandidate) ?: session.candidates.firstOrNull()
+
     fun openWebSocket(path: String, query: List<Pair<String, String>>, listener: okhttp3.WebSocketListener): okhttp3.WebSocket? {
         val s = session
         val base = s.candidates.getOrNull(s.activeCandidate)?.url ?: s.candidates.firstOrNull()?.url ?: return null

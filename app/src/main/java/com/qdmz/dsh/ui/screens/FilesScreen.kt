@@ -63,10 +63,10 @@ fun FilesScreen(r: Route.Files) {
                 val (name, size) = queryName(ctx, u)
                 val bytes = ctx.contentResolver.openInputStream(u)!!.use { it.readBytes() }
                 api.upload(name, bytes.size.toLong(), { off, len -> bytes.copyOfRange(off.toInt(), off.toInt() + len) }, cur, r.sessionId) {
-                    uploading = "上传 $name ${formatBytes(it)}/${formatBytes(if (size > 0) size else bytes.size.toLong())}"
+                    uploading = L.t("上传 $name ${formatBytes(it)}/${formatBytes(if (size > 0) size else bytes.size.toLong())}", "Uploading $name ${formatBytes(it)}/${formatBytes(if (size > 0) size else bytes.size.toLong())}")
                 }
-                toast(ctx, "已上传 $name")
-            } catch (e: Exception) { toast(ctx, "上传失败：" + e.userText()) }
+                toast(ctx, L.t("已上传 $name", "Uploaded $name"))
+            } catch (e: Exception) { toast(ctx, L.t("上传失败：", "Upload failed: ") + e.userText()) }
             uploading = null
             loader.reload(true)
         }
@@ -77,18 +77,18 @@ fun FilesScreen(r: Route.Files) {
     }
     ScreenScaffold(r.title, cur,
         actions = {
-            IconButton(onClick = { showHidden = !showHidden }) { Icon(if (showHidden) Icons.Default.Visibility else Icons.Default.VisibilityOff, "隐藏文件") }
+            IconButton(onClick = { showHidden = !showHidden }) { Icon(if (showHidden) Icons.Default.Visibility else Icons.Default.VisibilityOff, L.t("隐藏文件", "Hidden files")) }
             var m by remember { mutableStateOf(false) }
             IconButton(onClick = { m = true }) { Icon(Icons.Default.MoreVert, null) }
             DropdownMenu(m, { m = false }) {
-                DropdownMenuItem(text = { Text("上传文件到这里") }, leadingIcon = { Icon(Icons.Default.Upload, null) }, onClick = { m = false; pick.launch(arrayOf("*/*")) })
+                DropdownMenuItem(text = { Text(L.t("上传文件到这里", "Upload a file here")) }, leadingIcon = { Icon(Icons.Default.Upload, null) }, onClick = { m = false; pick.launch(arrayOf("*/*")) })
                 DropdownMenuItem(text = { Text(L.t("新建文本文件", "New text file")) }, leadingIcon = { Icon(Icons.Default.NoteAdd, null) }, onClick = { m = false; newFile = true })
                 DropdownMenuItem(text = { Text(L.t("新建文件夹", "New folder")) }, leadingIcon = { Icon(Icons.Default.CreateNewFolder, null) }, onClick = { m = false; newDir = true })
-                DropdownMenuItem(text = { Text(L.t("添加为工作区", "Add as workspace")) }, leadingIcon = { Icon(Icons.Default.Bookmark, null) }, onClick = { m = false; scope.act(ctx, "已添加工作区") { api.createWorkspace(cur) } })
-                DropdownMenuItem(text = { Text("在这里新建会话") }, leadingIcon = { Icon(Icons.Default.AddComment, null) }, onClick = {
-                    m = false; scope.act(ctx) { val sid = api.newSession(cur).str("sessionId"); if (sid.isNotEmpty()) Nav.push(Route.Chat(sid, "新会话")) }
+                DropdownMenuItem(text = { Text(L.t("添加为工作区", "Add as workspace")) }, leadingIcon = { Icon(Icons.Default.Bookmark, null) }, onClick = { m = false; scope.act(ctx, L.t("已添加工作区", "Workspace added")) { api.createWorkspace(cur) } })
+                DropdownMenuItem(text = { Text(L.t("在这里新建会话", "New session here")) }, leadingIcon = { Icon(Icons.Default.AddComment, null) }, onClick = {
+                    m = false; scope.act(ctx) { val sid = api.newSession(cur).str("sessionId"); if (sid.isNotEmpty()) Nav.push(Route.Chat(sid, L.t("新会话", "New session"))) }
                 })
-                DropdownMenuItem(text = { Text("收件箱（手机上传的文件）") }, leadingIcon = { Icon(Icons.Default.Inbox, null) }, onClick = {
+                DropdownMenuItem(text = { Text(L.t("收件箱（手机上传的文件）", "Inbox (files uploaded from phone)")) }, leadingIcon = { Icon(Icons.Default.Inbox, null) }, onClick = {
                     m = false; scope.act(ctx) { val root = api.inboxStatus().str("root"); if (root.isNotEmpty()) path = root }
                 })
             }
@@ -102,13 +102,13 @@ fun FilesScreen(r: Route.Files) {
                     Text("›")
                 }
             }
-            if (foldersOnly) Text("此位置不在工作区 / 会话目录内，宿主只允许浏览文件夹。把它添加为工作区后即可查看文件。", Modifier.padding(horizontal = 16.dp),
+            if (foldersOnly) Text(L.t("此位置不在工作区 / 会话目录内，宿主只允许浏览文件夹。把它添加为工作区后即可查看文件。", "This location isn't inside a workspace / session folder; the host only allows browsing folders. Add it as a workspace to view files."), Modifier.padding(horizontal = 16.dp),
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             LoadView(loader) { listing ->
                 val entries = listing.objs("entries").filter { showHidden || !it.bool("hidden") }
                     .sortedWith(compareBy<JsonObject> { it.str("kind") == "file" }.thenBy { it.str("name").lowercase() })
                 LazyColumn {
-                    if (entries.isEmpty()) item { EmptyBox("空目录") }
+                    if (entries.isEmpty()) item { EmptyBox(L.t("空目录", "Empty folder")) }
                     items(entries, key = { it.str("path") }) { e ->
                         val isFile = e.str("kind") == "file"
                         ListItem(
@@ -120,7 +120,7 @@ fun FilesScreen(r: Route.Files) {
                             supportingContent = if (isFile) ({ Text(listOf(formatBytes(e.long("size", -1)), formatTime(e.long("modified"))).filter { it.isNotEmpty() }.joinToString(" · "), style = MaterialTheme.typography.labelSmall) }) else null,
                         )
                     }
-                    if (listing.bool("truncated")) item { Text("目录过大，只显示了一部分", Modifier.padding(16.dp), style = MaterialTheme.typography.labelSmall) }
+                    if (listing.bool("truncated")) item { Text(L.t("目录过大，只显示了一部分", "Folder too large, showing part of it"), Modifier.padding(16.dp), style = MaterialTheme.typography.labelSmall) }
                 }
             }
         }
@@ -131,19 +131,19 @@ fun FilesScreen(r: Route.Files) {
             ListItem(headlineContent = { Text(L.t("重命名", "Rename")) }, leadingContent = { Icon(Icons.Default.Edit, null) }, modifier = Modifier.combinedClickable(onClick = { menuFor = null; renameFor = e }))
             ListItem(headlineContent = { Text(L.t("删除", "Delete")) }, leadingContent = { Icon(Icons.Default.Delete, null) }, modifier = Modifier.combinedClickable(onClick = { menuFor = null; deleteFor = e }))
             if (e.str("kind") != "file") ListItem(headlineContent = { Text(L.t("添加为工作区", "Add as workspace")) }, leadingContent = { Icon(Icons.Default.Bookmark, null) },
-                modifier = Modifier.combinedClickable(onClick = { menuFor = null; scope.act(ctx, "已添加工作区") { api.createWorkspace(e.str("path")) } }))
+                modifier = Modifier.combinedClickable(onClick = { menuFor = null; scope.act(ctx, L.t("已添加工作区", "Workspace added")) { api.createWorkspace(e.str("path")) } }))
             Spacer(Modifier.height(24.dp))
         }
     }
-    renameFor?.let { e -> InputDialog("重命名", e.str("name"), onDismiss = { renameFor = null }) { n ->
-        if (n.isNotBlank()) scope.act(ctx, "已重命名", { loader.reload(true) }) { api.fileRename(e.str("path"), n.trim(), r.sessionId) }
+    renameFor?.let { e -> InputDialog(L.t("重命名", "Rename"), e.str("name"), onDismiss = { renameFor = null }) { n ->
+        if (n.isNotBlank()) scope.act(ctx, L.t("已重命名", "Renamed"), { loader.reload(true) }) { api.fileRename(e.str("path"), n.trim(), r.sessionId) }
     } }
-    deleteFor?.let { e -> ConfirmDialog("删除", "删除「${e.str("name")}」？宿主会按自身策略处理（可能移入回收站）。", "删除", true, { deleteFor = null }) {
-        scope.act(ctx, "已删除", { loader.reload(true) }) { api.fileDelete(e.str("path"), r.sessionId) }
+    deleteFor?.let { e -> ConfirmDialog(L.t("删除", "Delete"), L.t("删除「${e.str("name")}」？宿主会按自身策略处理（可能移入回收站）。", "Delete \"${e.str("name")}\"? The host handles it per its own policy (may move it to trash)."), L.t("删除", "Delete"), true, { deleteFor = null }) {
+        scope.act(ctx, L.t("已删除", "Deleted"), { loader.reload(true) }) { api.fileDelete(e.str("path"), r.sessionId) }
     } }
-    if (newDir) InputDialog("新建文件夹", onDismiss = { newDir = false }) { n -> scope.act(ctx, "已创建", { loader.reload(true) }) { api.createDirectory(cur, n.trim()) } }
+    if (newDir) InputDialog(L.t("新建文件夹", "New folder"), onDismiss = { newDir = false }) { n -> scope.act(ctx, L.t("已创建", "Created"), { loader.reload(true) }) { api.createDirectory(cur, n.trim()) } }
     if (newFile) NewFileDialog(onDismiss = { newFile = false }) { name, content ->
-        scope.act(ctx, "已创建", { loader.reload(true) }) { api.fileCreate(cur.trimEnd('/') + "/" + name.trim(), content, r.sessionId) }
+        scope.act(ctx, L.t("已创建", "Created"), { loader.reload(true) }) { api.fileCreate(cur.trimEnd('/') + "/" + name.trim(), content, r.sessionId) }
     }
 }
 
@@ -153,8 +153,8 @@ private fun NewFileDialog(onDismiss: () -> Unit, onCreate: (String, String) -> U
     var content by remember { mutableStateOf("") }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(L.t("新建文本文件", "New text file")) },
         text = { Column {
-            OutlinedTextField(name, { name = it }, label = { Text("文件名") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(content, { content = it }, label = { Text("内容") }, minLines = 5, maxLines = 12, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(name, { name = it }, label = { Text(L.t("文件名", "File name")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(content, { content = it }, label = { Text(L.t("内容", "Content")) }, minLines = 5, maxLines = 12, modifier = Modifier.fillMaxWidth())
         } },
         confirmButton = { TextButton(onClick = { onDismiss(); onCreate(name, content) }, enabled = name.isNotBlank()) { Text(L.t("创建", "Create")) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(L.t("取消", "Cancel")) } })
@@ -181,23 +181,23 @@ fun FilePreviewScreen(r: Route.FilePreview) {
     var rendered by remember { mutableStateOf(true) }
     val name = r.path.substringAfterLast('/')
     ScreenScaffold(name, r.path, actions = {
-        if (name.endsWith(".md", true)) IconButton(onClick = { rendered = !rendered }) { Icon(if (rendered) Icons.Default.Code else Icons.Default.Article, "切换渲染") }
+        if (name.endsWith(".md", true)) IconButton(onClick = { rendered = !rendered }) { Icon(if (rendered) Icons.Default.Code else Icons.Default.Article, L.t("切换渲染", "Toggle rendering")) }
         IconButton(onClick = {
             val d = loader.state.data ?: return@IconButton
-            scope.act(ctx) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { saveToDownloads(ctx, name, d.bytes, d.mediaType.ifBlank { "application/octet-stream" }) }; toast(ctx, "已保存到 下载/DSH/$name") }
-        }) { Icon(Icons.Default.Download, "保存到手机") }
+            scope.act(ctx) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { saveToDownloads(ctx, name, d.bytes, d.mediaType.ifBlank { "application/octet-stream" }) }; toast(ctx, L.t("已保存到 下载/DSH/$name", "Saved to Download/DSH/$name")) }
+        }) { Icon(Icons.Default.Download, L.t("保存到手机", "Save to phone")) }
     }) { pad ->
         LoadView(loader, Modifier.padding(pad)) { f ->
             val mt = f.mediaType.lowercase()
             val isImage = mt.startsWith("image/") || name.substringAfterLast('.').lowercase() in setOf("png", "jpg", "jpeg", "gif", "webp", "bmp")
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(8.dp)) {
-                Text(listOf(f.mediaType, if (f.fileSize >= 0) formatBytes(f.fileSize) else "", if (f.truncated) "仅预览前 ${formatBytes(f.bytes.size.toLong())}" else "")
+                Text(listOf(f.mediaType, if (f.fileSize >= 0) formatBytes(f.fileSize) else "", if (f.truncated) L.t("仅预览前 ${formatBytes(f.bytes.size.toLong())}", "Previewing only the first ${formatBytes(f.bytes.size.toLong())}") else "")
                     .filter { it.isNotEmpty() }.joinToString(" · "), style = MaterialTheme.typography.labelSmall)
                 if (isImage) {
                     coil.compose.AsyncImage(model = f.bytes, contentDescription = name, modifier = Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
                 } else {
                     val text = remember(f) { decodeText(f.bytes) }
-                    if (text == null) Text("二进制文件，无法预览。可点右上角保存到手机。", Modifier.padding(16.dp))
+                    if (text == null) Text(L.t("二进制文件，无法预览。可点右上角保存到手机。", "Binary file, can't preview. Tap the top-right button to save it to the phone."), Modifier.padding(16.dp))
                     else if (name.endsWith(".md", true) && rendered) MarkdownText(text)
                     else CodeBlock(text.take(400_000), Highlighter.langOf(name))
                 }

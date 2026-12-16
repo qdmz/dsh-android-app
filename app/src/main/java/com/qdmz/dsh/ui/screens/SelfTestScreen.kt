@@ -22,10 +22,10 @@ import com.qdmz.dsh.ui.theme.DshColors
 fun SelfTestScreen() {
     val steps = remember { SelfTest.run() }
     val ok = steps.all { it.ok }
-    ScreenScaffold(L.t("加密协议自检", "Crypto self-test"), if (ok) "全部通过（${steps.size} 项）" else "有 ${steps.count { !it.ok }} 项失败") { pad ->
+    ScreenScaffold(L.t("加密协议自检", "Crypto self-test"), if (ok) L.t("全部通过（${steps.size} 项）", "All passed (${steps.size} checks)") else L.t("有 ${steps.count { !it.ok }} 项失败", "${steps.count { !it.ok }} checks failed")) { pad ->
         LazyColumn(Modifier.padding(pad)) {
             item {
-                Text("与宿主 test/e2ee-vectors.json 逐字节比对：HKDF 派生、SHA-256、HMAC 签名、AES-256-GCM 封/解（pair/up/down/params）与规范串。",
+                Text(L.t("与宿主 test/e2ee-vectors.json 逐字节比对：HKDF 派生、SHA-256、HMAC 签名、AES-256-GCM 封/解（pair/up/down/params）与规范串。", "Byte-for-byte comparison with the host's test/e2ee-vectors.json: HKDF derivation, SHA-256, HMAC signatures, AES-256-GCM seal/open (pair/up/down/params) and the canonical string."),
                     Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall)
             }
             items(steps) { s ->

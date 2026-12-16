@@ -14,7 +14,7 @@ sealed interface Route {
     data class Subagents(val sessionId: String) : Route
     data class SubagentChat(val parentSessionId: String, val childSessionId: String, val mode: String, val title: String) : Route
     data object Workspaces : Route
-    data class Files(val path: String? = null, val sessionId: String? = null, val title: String = "文件") : Route
+    data class Files(val path: String? = null, val sessionId: String? = null, val title: String = L.t("文件", "Files")) : Route
     data class FilePreview(val path: String, val sessionId: String? = null) : Route
     data class Git(val workspaceId: String, val repo: String? = null, val title: String = "Git") : Route
     data object Plugins : Route

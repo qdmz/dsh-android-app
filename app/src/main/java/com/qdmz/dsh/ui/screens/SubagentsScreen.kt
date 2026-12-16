@@ -32,11 +32,11 @@ fun SubagentsScreen(sessionId: String) {
             val caps = data.o("capabilities")
             LazyColumn {
                 item {
-                    Text("可继续（continuable）的子代理可以续话、打断；一次性（one-shot）只能查看。续话发图片：" +
-                        when (caps.boolOrNull("images")) { true -> "宿主支持"; false -> "宿主不支持"; null -> "宿主未声明" },
+                    Text(L.t("可继续（continuable）的子代理可以续话、打断；一次性（one-shot）只能查看。续话发图片：", "Continuable subagents can be continued and interrupted; one-shot ones are view-only. Images in follow-ups: ") +
+                        when (caps.boolOrNull("images")) { true -> L.t("宿主支持", "supported by host"); false -> L.t("宿主不支持", "not supported by host"); null -> L.t("宿主未声明", "not declared by host") },
                         Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (entries.isEmpty()) item { EmptyBox("这个会话还没有派出子代理") }
+                if (entries.isEmpty()) item { EmptyBox(L.t("这个会话还没有派出子代理", "This session hasn't spawned any subagents yet")) }
                 items(entries) { e ->
                     val mode = e.str("mode")
                     val readable = mode == "continuable" || mode == "one-shot"
@@ -51,16 +51,16 @@ fun SubagentsScreen(sessionId: String) {
                             Column {
                                 if (e.str("description").isNotBlank()) Text(e.str("description"), maxLines = 2, style = MaterialTheme.typography.bodySmall)
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Tag(when (mode) { "continuable" -> "可继续"; "one-shot" -> "一次性"; "external" -> "外部"; else -> "未知" })
+                                    Tag(when (mode) { "continuable" -> L.t("可继续", "Continuable"); "one-shot" -> L.t("一次性", "One-shot"); "external" -> L.t("外部", "External"); else -> L.t("未知", "Unknown") })
                                     if (e.str("activity").isNotBlank()) Tag(e.str("activity"))
-                                    if (e.boolOrNull("targetAvailable") == false) Tag("离线", MaterialTheme.colorScheme.errorContainer)
+                                    if (e.boolOrNull("targetAvailable") == false) Tag(L.t("离线", "Offline"), MaterialTheme.colorScheme.errorContainer)
                                 }
                             }
                         },
                         trailingContent = {
                             if (mode == "continuable") IconButton(onClick = {
-                                scope.act(ctx, "已发送打断", { loader.reload() }) { api.subagentInterrupt(e.str("parentSessionId").ifBlank { sessionId }, e.str("id")) }
-                            }) { Icon(Icons.Default.PauseCircle, "打断") }
+                                scope.act(ctx, L.t("已发送打断", "Interrupt sent"), { loader.reload() }) { api.subagentInterrupt(e.str("parentSessionId").ifBlank { sessionId }, e.str("id")) }
+                            }) { Icon(Icons.Default.PauseCircle, L.t("打断", "Interrupt")) }
                         },
                     )
                 }

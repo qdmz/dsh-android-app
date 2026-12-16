@@ -1,5 +1,7 @@
 package com.qdmz.dsh.ui.components
 
+
+import com.qdmz.dsh.ui.L
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -44,11 +46,11 @@ object LineDiff {
         var skipped = 0
         all.forEachIndexed { k, l ->
             if (keep[k]) {
-                if (skipped > 0) { out += DiffLine('@', "⋯ 省略 $skipped 行未改动"); skipped = 0 }
+                if (skipped > 0) { out += DiffLine('@', L.t("⋯ 省略 $skipped 行未改动", "⋯ $skipped unchanged lines hidden")); skipped = 0 }
                 out += l
             } else skipped++
         }
-        if (skipped > 0 && out.isNotEmpty()) out += DiffLine('@', "⋯ 省略 $skipped 行未改动")
+        if (skipped > 0 && out.isNotEmpty()) out += DiffLine('@', L.t("⋯ 省略 $skipped 行未改动", "⋯ $skipped unchanged lines hidden"))
         return out
     }
 }
@@ -65,7 +67,7 @@ fun DiffLines(lines: List<DiffLine>, maxLines: Int = 2000) {
                 fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = fg, softWrap = false,
             )
         }
-        if (lines.size > maxLines) Text("…还有 ${lines.size - maxLines} 行", fontSize = 12.sp)
+        if (lines.size > maxLines) Text(L.t("…还有 ${lines.size - maxLines} 行", "…${lines.size - maxLines} more lines"), fontSize = 12.sp)
     }
 }
 

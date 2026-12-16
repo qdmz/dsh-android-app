@@ -269,8 +269,9 @@ class DshApi(val client: ApiClient) {
     /* ── 内置浏览器 / 网页版 ── */
     /** 宿主网页版：{ available, port, token } 或 { available:false, reason }。需要 manage 权限。 */
     suspend fun hostWeb() = get("/host-web")
-    fun previewProxy(port: Int, host: String = "localhost", scheme: String = "http", webapp: Boolean = false, onError: (String) -> Unit = {}) =
-        PreviewProxy(client, port, host, scheme, webapp, onError = onError)
+    fun previewProxy(port: Int, host: String = "localhost", scheme: String = "http", webapp: Boolean = false,
+                     bindHost: String = "127.0.0.1", onError: (String) -> Unit = {}) =
+        PreviewProxy(client, port, host, scheme, webapp, bindHost = bindHost, onError = onError)
 
     /* ── 中转控制 ── */
     suspend fun relayConfig() = get("/relay/config")
@@ -293,7 +294,7 @@ class DshApi(val client: ApiClient) {
         val begin = post("/upload/begin", jsonOf("name" to name, "size" to size, "destPath" to destPath?.ifBlank { null },
             "sessionId" to sessionId?.ifBlank { null }, "caps" to mapOf("wire" to "bin", "pipeline" to 1)))
         val uploadId = begin.str("uploadId")
-        if (uploadId.isEmpty()) throw ApiError(0, "bad-response", "上传没有返回 uploadId")
+        if (uploadId.isEmpty()) throw ApiError(0, "bad-response", Tr.t("上传没有返回 uploadId", "Upload returned no uploadId"))
         try {
             if (begin.str("wire") == "bin") {
                 val chunk = begin.long("chunkSize", 4L * 1024 * 1024).coerceIn(64L * 1024, 4L * 1024 * 1024).toInt()

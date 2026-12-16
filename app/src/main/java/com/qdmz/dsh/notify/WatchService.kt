@@ -1,5 +1,7 @@
 package com.qdmz.dsh.notify
 
+
+import com.qdmz.dsh.ui.L
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -21,8 +23,8 @@ class WatchService : Service() {
         }
         val n = NotificationCompat.Builder(this, Notifier.CH_SERVICE)
             .setSmallIcon(R.drawable.ic_notify)
-            .setContentTitle("DSH 移动端")
-            .setContentText("正在与电脑保持加密连接，审批与完成会及时提醒")
+            .setContentTitle(L.t("DSH 移动端", "DSH Mobile"))
+            .setContentText(L.t("正在与电脑保持加密连接，审批与完成会及时提醒", "Keeping an encrypted connection to your computer for timely approval and completion alerts"))
             .setOngoing(true)
             .setContentIntent(Notifier.openIntent(this, null))
             .build()

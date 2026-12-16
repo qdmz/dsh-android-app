@@ -1,5 +1,7 @@
 package com.qdmz.dsh.ui.components
 
+
+import com.qdmz.dsh.ui.L
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -218,8 +220,8 @@ fun CodeBlock(code: String, lang: String = "", maxLines: Int = Int.MAX_VALUE) {
         Column {
             Row(Modifier.fillMaxWidth().padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(lang.ifBlank { "code" }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                IconButton(onClick = { clip.setText(AnnotatedString(code)); toast(ctx, "已复制") }, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.ContentCopy, "复制", Modifier.size(16.dp))
+                IconButton(onClick = { clip.setText(AnnotatedString(code)); toast(ctx, L.t("已复制", "Copied")) }, modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Default.ContentCopy, L.t("复制", "Copy"), Modifier.size(16.dp))
                 }
             }
             SelectionContainer {

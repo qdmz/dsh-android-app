@@ -7,11 +7,13 @@ Pair your phone with DSH running on your computer or server over an end-to-end e
 
 ## Screenshots
 
-> Placeholders — screenshots will be added to `docs/screenshots/`.
+> Taken on a real Android phone with early versions (v1.0.0 / v1.0.1); the current UI may differ slightly. Computer names and addresses are redacted. The early builds shown here were in Chinese — English UI is complete as of v1.0.4.
 
-| Overview | Chat | Plugins | Browser |
-| --- | --- | --- | --- |
-| _(overview.png)_ | _(chat.png)_ | _(plugins.png)_ | _(browser.png)_ |
+| Navigation drawer | Chat (Markdown) | Plugins · running modules | Plugin market |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/01-drawer.jpg" width="200" alt="Navigation drawer"> | <img src="docs/screenshots/02-chat.jpg" width="200" alt="Chat"> | <img src="docs/screenshots/03-plugins-installed.jpg" width="200" alt="Plugins"> | <img src="docs/screenshots/04-plugin-market.jpg" width="200" alt="Plugin market"> |
+| **Mobile plugin · self-update** | **DeepSeek account** | **New custom channel · fetch models** | **Install a skill** |
+| <img src="docs/screenshots/05-mobile-plugin-update.jpg" width="200" alt="Mobile plugin"> | <img src="docs/screenshots/06-deepseek-account.jpg" width="200" alt="DeepSeek account"> | <img src="docs/screenshots/07-custom-channel.jpg" width="200" alt="Custom channel"> | <img src="docs/screenshots/08-install-skill.jpg" width="200" alt="Install skill"> |
 
 ## Download
 
@@ -49,6 +51,8 @@ Connection order: LAN/direct addresses first, provider HTTP routes next, relay a
 
 ## Features
 
+> **v1.0.4:** fixes the blank built-in browser (the loopback proxy dropped unwritten response bytes when the host closed the pipe; the web UI now requires the local port to equal the computer's web port), shows a diagnostic page on failure (HTTP code · host error code · endpoint · copy diagnostics) plus a loading indicator, and completes the English UI across all screens, including error explanations and diagnostics.
+>
 > **New in v1.0.3:** offline cache per host (sessions and messages readable offline, reading position remembered), edit / withdraw / steer queued messages, steer/queue marks on rows, end-of-run summary card, dedicated default-model picker with read-back verification, host speech recognition with phone fallback, home-screen widget, side question / team mode / schedule details / Git overview / move session, and write confirmation plus live JSON validation in the API console.
 
 | Area | What you can do |

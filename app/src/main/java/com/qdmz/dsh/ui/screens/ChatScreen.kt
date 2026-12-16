@@ -230,7 +230,7 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
             if (c.jobs.isNotEmpty()) Card(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f))) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                    Text("后台任务（${c.jobs.size}）", style = MaterialTheme.typography.labelLarge)
+                    Text(L.t("后台任务（${c.jobs.size}）", "Background jobs (${c.jobs.size})"), style = MaterialTheme.typography.labelLarge)
                     c.jobs.take(6).forEach { j ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (j.str("status") == "running") CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 2.dp) else Icon(Icons.Default.TaskAlt, null, Modifier.size(14.dp))
@@ -312,8 +312,8 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
     if (showModels) c.models?.let { info ->
         ModelPickerDialog(info, { showModels = false }) { p, m, e ->
             scope.launch {
-                try { api.selectModel(sessionId, p, m, e); c.pendingSelection = null; c.loadModels(); toast(ctx, "已切换到 $m") }
-                catch (ex: Exception) { c.pendingSelection = jsonOf("provider" to p, "model" to m, "reasoningEffort" to e); toast(ctx, "将随下一条消息切换（${ex.userText()}）") }
+                try { api.selectModel(sessionId, p, m, e); c.pendingSelection = null; c.loadModels(); toast(ctx, L.t("已切换到 $m", "Switched to $m")) }
+                catch (ex: Exception) { c.pendingSelection = jsonOf("provider" to p, "model" to m, "reasoningEffort" to e); toast(ctx, L.t("将随下一条消息切换（${ex.userText()}）", "Will switch with the next message (${ex.userText()})")) }
             }
         }
     }

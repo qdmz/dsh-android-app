@@ -153,8 +153,8 @@ private fun ErrorDetails(msg: String, cause: Throwable?, center: Boolean = true)
                 Text(com.qdmz.dsh.ui.L.t("技术细节", "Details"), style = MaterialTheme.typography.labelMedium)
             }
             TextButton(onClick = {
-                copyText(ctx, "DSH 错误诊断", cause.diagnosticText())
-                toast(ctx, "已复制诊断信息")
+                copyText(ctx, L.t("DSH 错误诊断", "DSH error diagnostics"), cause.diagnosticText())
+                toast(ctx, L.t("已复制诊断信息", "Diagnostics copied"))
             }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text(com.qdmz.dsh.ui.L.t("复制诊断信息", "Copy diagnostics"), style = MaterialTheme.typography.labelMedium) }
         }
         if (open) {
@@ -222,7 +222,7 @@ fun ScreenScaffold(
                     }
                 },
                 navigationIcon = navigationIcon ?: {
-                    if (Nav.canPop) IconButton(onClick = { Nav.pop() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") }
+                    if (Nav.canPop) IconButton(onClick = { Nav.pop() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, L.t("返回", "Back")) }
                 },
                 actions = actions,
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface, scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer),
@@ -262,7 +262,7 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier, trailing: @Compos
 }
 
 @Composable
-fun ConfirmDialog(title: String, text: String, confirm: String = "确定", danger: Boolean = false, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+fun ConfirmDialog(title: String, text: String, confirm: String = L.t("确定", "OK"), danger: Boolean = false, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -279,7 +279,7 @@ fun ConfirmDialog(title: String, text: String, confirm: String = "确定", dange
 @Composable
 fun InputDialog(
     title: String, initial: String = "", label: String = "", multiline: Boolean = false, number: Boolean = false,
-    confirm: String = "确定", onDismiss: () -> Unit, onConfirm: (String) -> Unit,
+    confirm: String = L.t("确定", "OK"), onDismiss: () -> Unit, onConfirm: (String) -> Unit,
 ) {
     var text by remember { mutableStateOf(initial) }
     AlertDialog(

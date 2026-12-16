@@ -1,5 +1,7 @@
 package com.qdmz.dsh.ui.components
 
+
+import com.qdmz.dsh.ui.L
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -88,10 +90,10 @@ fun rememberVoiceInput(language: String = "zh-CN", onText: (String) -> Unit): Vo
         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
         putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-        putExtra(RecognizerIntent.EXTRA_PROMPT, "请说话")
+        putExtra(RecognizerIntent.EXTRA_PROMPT, L.t("请说话", "Speak now"))
     }
     fun fallbackIntent() {
-        try { intentLauncher.launch(recognizeIntent()) } catch (_: Exception) { toast(ctx, "这台设备没有可用的语音识别服务") }
+        try { intentLauncher.launch(recognizeIntent()) } catch (_: Exception) { toast(ctx, L.t("这台设备没有可用的语音识别服务", "No speech recognition service is available on this device")) }
     }
     fun startRecognizer() {
         if (!SpeechRecognizer.isRecognitionAvailable(ctx)) { fallbackIntent(); return }
@@ -105,8 +107,8 @@ fun rememberVoiceInput(language: String = "zh-CN", onText: (String) -> Unit): Vo
             override fun onError(error: Int) {
                 state.listening = false; state.partial = ""
                 when (error) {
-                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> toast(ctx, "没有听清，请再说一次")
-                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> toast(ctx, "需要麦克风权限")
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> toast(ctx, L.t("没有听清，请再说一次", "Didn't catch that, please try again"))
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> toast(ctx, L.t("需要麦克风权限", "Microphone permission required"))
                     else -> fallbackIntent()
                 }
             }
@@ -125,7 +127,7 @@ fun rememberVoiceInput(language: String = "zh-CN", onText: (String) -> Unit): Vo
     fun startHost(maxSec: Int) {
         stopFlag.set(false)
         hostRecording = true
-        state.listening = true; state.partial = "录音中（电脑识别）…"
+        state.listening = true; state.partial = L.t("录音中（电脑识别）…", "Recording (computer recognition)…")
         scope.launch {
             val pcm = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 val rate = 16000
@@ -145,24 +147,24 @@ fun rememberVoiceInput(language: String = "zh-CN", onText: (String) -> Unit): Vo
                         val n = rec.read(buf, 0, buf.size)
                         if (n > 0) out.write(buf, 0, n)
                         val sec = (System.currentTimeMillis() - t0) / 1000
-                        if (sec != lastTick) { lastTick = sec; kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { state.partial = "录音中 ${sec}s / ${maxSec}s · 再点一次结束" } }
+                        if (sec != lastTick) { lastTick = sec; kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { state.partial = L.t("录音中 ${sec}s / ${maxSec}s · 再点一次结束", "Recording ${sec}s / ${maxSec}s · tap again to stop") } }
                     }
                 } catch (_: Exception) {
                 } finally { try { rec.stop() } catch (_: Exception) {}; rec.release() }
                 out.toByteArray()
             }
             hostRecording = false
-            if (pcm == null) { state.listening = false; state.partial = ""; toast(ctx, "无法打开麦克风"); return@launch }
-            if (pcm.size < 16000) { state.listening = false; state.partial = ""; toast(ctx, "录音太短"); return@launch }
-            state.partial = "电脑正在识别…"
+            if (pcm == null) { state.listening = false; state.partial = ""; toast(ctx, L.t("无法打开麦克风", "Can't open the microphone")); return@launch }
+            if (pcm.size < 16000) { state.listening = false; state.partial = ""; toast(ctx, L.t("录音太短", "Recording too short")); return@launch }
+            state.partial = L.t("电脑正在识别…", "Computer is transcribing…")
             try {
-                val api = com.qdmz.dsh.data.AppState.api ?: throw IllegalStateException("没有连接电脑")
+                val api = com.qdmz.dsh.data.AppState.api ?: throw IllegalStateException(L.t("没有连接电脑", "Not connected to a computer"))
                 val r = api.voiceTranscribe(android.util.Base64.encodeToString(HostVoice.wav(pcm), android.util.Base64.NO_WRAP), HostVoice.langHint())
                 val text = (r["text"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.trim().orEmpty()
-                if (text.isEmpty()) toast(ctx, "没有识别出文字") else latestOnText(text)
+                if (text.isEmpty()) toast(ctx, L.t("没有识别出文字", "No text recognized")) else latestOnText(text)
             } catch (e: Exception) {
                 HostVoice.invalidate()
-                toast(ctx, "电脑识别失败：" + (if (e is com.qdmz.dsh.core.ApiError) e.userText() else (e.message ?: "")) + "（可在 App 设置里改用手机识别）")
+                toast(ctx, L.t("电脑识别失败：", "Computer recognition failed: ") + (if (e is com.qdmz.dsh.core.ApiError) e.userText() else (e.message ?: "")) + L.t("（可在 App 设置里改用手机识别）", " (you can switch to phone recognition in App settings)"))
             }
             state.listening = false; state.partial = ""
         }
@@ -174,7 +176,7 @@ fun rememberVoiceInput(language: String = "zh-CN", onText: (String) -> Unit): Vo
             val max = HostVoice.maxSeconds()
             when {
                 max != null -> startHost(max)
-                mode == "host" -> { toast(ctx, "电脑上的 DSH 没有可用的语音识别服务，改用手机识别"); startRecognizer() }
+                mode == "host" -> { toast(ctx, L.t("电脑上的 DSH 没有可用的语音识别服务，改用手机识别", "DSH on the computer has no speech recognition service; using phone recognition")); startRecognizer() }
                 else -> startRecognizer()
             }
         }

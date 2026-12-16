@@ -1,5 +1,7 @@
 package com.qdmz.dsh.widget
 
+
+import com.qdmz.dsh.ui.L
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -102,8 +104,8 @@ class DshWidget : AppWidgetProvider() {
             val rows = intArrayOf(R.id.w_row0, R.id.w_row1, R.id.w_row2, R.id.w_row3)
             if (host == null) {
                 v.setTextViewText(R.id.w_title, "DSH")
-                v.setTextViewText(R.id.w_status, t("还没有配对电脑", "No host paired"))
-                v.setTextViewText(R.id.w_empty, t("点按打开 App 扫码配对", "Tap to open the app and pair"))
+                v.setTextViewText(R.id.w_status, t(L.t("还没有配对电脑", "No computer paired yet"), "No host paired"))
+                v.setTextViewText(R.id.w_empty, t(L.t("点按打开 App 扫码配对", "Tap to open the app and scan to pair"), "Tap to open the app and pair"))
                 v.setViewVisibility(R.id.w_empty, View.VISIBLE)
                 rows.forEach { v.setViewVisibility(it, View.GONE) }
                 manager.updateAppWidget(ids, v)
@@ -115,13 +117,13 @@ class DshWidget : AppWidgetProvider() {
             val online = HostWatcher.connected.value || System.currentTimeMillis() - lastFetchOk < 60_000
             val running = items.count { it.bool("running") }
             val pending = items.count { it.str("pendingInteraction").isNotEmpty() }
-            v.setTextViewText(R.id.w_title, "DSH · " + host.hostName.ifBlank { t("我的电脑", "My computer") })
+            v.setTextViewText(R.id.w_title, "DSH · " + host.hostName.ifBlank { t(L.t("我的电脑", "My computer"), "My computer") })
             val status = buildString {
-                append(if (online) t("● 已连接", "● Connected") else t("○ 未连接", "○ Offline"))
-                if (running > 0) append(t(" · $running 个运行中", " · $running running"))
-                if (pending > 0) append(t(" · $pending 个待处理", " · $pending waiting"))
-                if (!online && cache != null) append(t(" · 缓存 ", " · cached ") + hm(cache.savedAt))
-                if (online) append(t(" · 更新于 ", " · updated ") + hm(System.currentTimeMillis()))
+                append(if (online) t(L.t("● 已连接", "● Connected"), "● Connected") else t(L.t("○ 未连接", "○ Disconnected"), "○ Offline"))
+                if (running > 0) append(t(L.t(" · $running 个运行中", " · $running running"), " · $running running"))
+                if (pending > 0) append(t(L.t(" · $pending 个待处理", " · $pending pending"), " · $pending waiting"))
+                if (!online && cache != null) append(t(L.t(" · 缓存 ", " · cached "), " · cached ") + hm(cache.savedAt))
+                if (online) append(t(L.t(" · 更新于 ", " · updated "), " · updated ") + hm(System.currentTimeMillis()))
             }
             v.setTextViewText(R.id.w_status, status)
             val recent = items.filter { it.str("parentSessionId").isEmpty() }
@@ -131,20 +133,20 @@ class DshWidget : AppWidgetProvider() {
                 val s = recent.getOrNull(i)
                 if (s == null) { v.setViewVisibility(id, View.GONE); return@forEachIndexed }
                 val mark = when {
-                    s.str("pendingInteraction") == "approval" -> t("【待审批】", "[Approve] ")
-                    s.str("pendingInteraction").isNotEmpty() -> t("【待回答】", "[Answer] ")
-                    s.bool("running") -> t("【运行中】", "[Running] ")
-                    s.o("lastTurnError") != null -> t("【出错】", "[Error] ")
+                    s.str("pendingInteraction") == "approval" -> t(L.t("【待审批】", "[Approval] "), "[Approve] ")
+                    s.str("pendingInteraction").isNotEmpty() -> t(L.t("【待回答】", "[Question] "), "[Answer] ")
+                    s.bool("running") -> t(L.t("【运行中】", "[Running] "), "[Running] ")
+                    s.o("lastTurnError") != null -> t(L.t("【出错】", "[Error] "), "[Error] ")
                     else -> ""
                 }
-                val title = s.str("title").ifBlank { t("未命名会话", "Untitled") }
+                val title = s.str("title").ifBlank { t(L.t("未命名会话", "Untitled session"), "Untitled") }
                 val preview = s.o("lastMessage").str("text").replace('\n', ' ').take(60)
                 v.setTextViewText(id, mark + title + (if (preview.isNotBlank()) "\n" + preview else ""))
                 v.setViewVisibility(id, View.VISIBLE)
                 v.setOnClickPendingIntent(id, openIntent(ctx, s.str("sessionId"), 10 + i))
             }
             v.setViewVisibility(R.id.w_empty, if (recent.isEmpty()) View.VISIBLE else View.GONE)
-            if (recent.isEmpty()) v.setTextViewText(R.id.w_empty, if (online) t("还没有会话，点按新建", "No sessions yet") else t("连不上电脑，点按打开 App 查看", "Can't reach host; tap to open"))
+            if (recent.isEmpty()) v.setTextViewText(R.id.w_empty, if (online) t(L.t("还没有会话，点按新建", "No sessions yet, tap to create one"), "No sessions yet") else t(L.t("连不上电脑，点按打开 App 查看", "Can't reach the computer, tap to open the app"), "Can't reach host; tap to open"))
             manager.updateAppWidget(ids, v)
         }
 

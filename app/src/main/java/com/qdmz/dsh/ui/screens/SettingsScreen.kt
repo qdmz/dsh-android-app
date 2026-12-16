@@ -99,13 +99,13 @@ fun SettingsScreen() {
                         val r = com.qdmz.dsh.update.AppUpdater.fetchLatest(mirror.ifBlank { null })
                         AppState.store.lastUpdateCheck = System.currentTimeMillis()
                         if (r.isNewer) { com.qdmz.dsh.update.UpdateState.available.value = r; com.qdmz.dsh.update.UpdateState.showDialog.value = true }
-                        else toast(ctx, L.t("已是最新版本", "Up to date") + "（v${BuildConfig.VERSION_NAME}）")
+                        else toast(ctx, L.t("已是最新版本", "Up to date") + L.t("（v${BuildConfig.VERSION_NAME}）", " (v${BuildConfig.VERSION_NAME})"))
                     } catch (e: Exception) { toast(ctx, L.t("检查失败：", "Check failed: ") + (e.message ?: "")) }
                     checking = false
                 }
             }, leadingContent = { Icon(Icons.Default.SystemUpdate, null) },
                 headlineContent = { Text(com.qdmz.dsh.ui.L.t("检查更新", "Check for updates")) },
-                supportingContent = { Text(if (checking) L.t("检查中…", "Checking…") else L.t("当前", "Current") + " v${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）· GitHub Releases") })
+                supportingContent = { Text(if (checking) L.t("检查中…", "Checking…") else L.t("当前", "Current") + L.t(" v${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）· GitHub Releases", " v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · GitHub Releases")) })
             ListItem(leadingContent = { Icon(Icons.Default.Autorenew, null) }, headlineContent = { Text(L.t("启动时自动检查（每天最多一次）", "Check on launch (at most daily)")) },
                 trailingContent = { Switch(autoCheck, { autoCheck = it; AppState.store.autoUpdateCheck = it }) })
             ListItem(modifier = Modifier.clickable { mirrorDialog = true }, leadingContent = { Icon(Icons.Default.CloudDownload, null) },

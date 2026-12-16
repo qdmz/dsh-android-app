@@ -77,26 +77,26 @@ class ApiError(val httpStatus: Int, val code: String, message: String, val detai
     ).joinToString(" · ")
 
     fun userText(): String = when (code) {
-        "e2ee-clock-skew" -> "时钟偏差过大，已自动校准并重试"
-        "legacy-pairing-retired" -> "这张二维码已过期，请重新扫码"
-        "pair-not-sealed" -> "宿主回包不是 v2 密文，已拒绝按明文读取凭据"
-        "pair-open-failed" -> "配对回包解封失败（票据可能已过期），请重新扫码"
-        "device-revoked" -> "这台设备已被解除绑定，请重新扫码配对"
-        "device-expired" -> "授权已过期，请重新扫码配对"
-        "unauthorized" -> "凭据无效，请重新扫码配对"
-        "e2ee-required" -> "宿主要求加密请求（已按 v2 发送，请检查中间网络）"
-        "e2ee-replay" -> "请求被判为重放，请重试"
-        "compressed-unsupported" -> "宿主返回了无法解压的压缩信封"
-        "network" -> "网络不通：${message ?: ""}"
+        "e2ee-clock-skew" -> Tr.t("时钟偏差过大，已自动校准并重试", "Clock skew too large; recalibrated and retried")
+        "legacy-pairing-retired" -> Tr.t("这张二维码已过期，请重新扫码", "This QR code has expired; please scan again")
+        "pair-not-sealed" -> Tr.t("宿主回包不是 v2 密文，已拒绝按明文读取凭据", "The host reply isn't v2 ciphertext; refused to read credentials as plain text")
+        "pair-open-failed" -> Tr.t("配对回包解封失败（票据可能已过期），请重新扫码", "Failed to decrypt the pairing reply (ticket may have expired); please scan again")
+        "device-revoked" -> Tr.t("这台设备已被解除绑定，请重新扫码配对", "This device was unpaired; please scan to pair again")
+        "device-expired" -> Tr.t("授权已过期，请重新扫码配对", "Authorization expired; please scan to pair again")
+        "unauthorized" -> Tr.t("凭据无效，请重新扫码配对", "Invalid credential; please scan to pair again")
+        "e2ee-required" -> Tr.t("宿主要求加密请求（已按 v2 发送，请检查中间网络）", "The host requires encrypted requests (sent as v2; check the network in between)")
+        "e2ee-replay" -> Tr.t("请求被判为重放，请重试", "Request flagged as replay; please retry")
+        "compressed-unsupported" -> Tr.t("宿主返回了无法解压的压缩信封", "The host returned a compressed envelope that can't be decompressed")
+        "network" -> Tr.t("网络不通：${message ?: ""}", "Network unreachable: ${message ?: ""}")
         // 宿主插件管理器不可达：dsh-mobile-plugin 对「pluginManager 服务没注册 / 网关不在」一律回这个码，
         // 它自带的文案说「宿主版本太旧」，但实际多半是插件管理器没加载（例如 DSH 不是按 profile 启动），与版本无关。
-        "plugin-market-unavailable" -> "宿主的插件管理器（pluginManager）当前不可用（${chip}）。常见原因：电脑上的 DSH 没有按 profile 方式启动，或插件管理器没加载 / 仍在启动中；不一定是版本问题。宿主原话：${message ?: ""}"
-        "host-unavailable" -> "宿主没有提供这项能力（${chip}）：${message ?: ""}"
-        "catalog-unavailable" -> "宿主拉不到社区插件清单（${chip}）。宿主需要能访问 awesome-dsh-plugin.com 或 cdn.jsdelivr.net：${message ?: ""}"
+        "plugin-market-unavailable" -> Tr.t("宿主的插件管理器（pluginManager）当前不可用（${chip}）。常见原因：电脑上的 DSH 没有按 profile 方式启动，或插件管理器没加载 / 仍在启动中；不一定是版本问题。宿主原话：${message ?: ""}", "The host's plugin manager (pluginManager) is unavailable (${chip}). Common causes: DSH on the computer wasn't started with a profile, or the plugin manager isn't loaded / still starting; not necessarily a version issue. Host said: ${message ?: ""}")
+        "host-unavailable" -> Tr.t("宿主没有提供这项能力（${chip}）：${message ?: ""}", "The host doesn't provide this capability (${chip}): ${message ?: ""}")
+        "catalog-unavailable" -> Tr.t("宿主拉不到社区插件清单（${chip}）。宿主需要能访问 awesome-dsh-plugin.com 或 cdn.jsdelivr.net：${message ?: ""}", "The host can't fetch the community plugin list (${chip}). The host needs access to awesome-dsh-plugin.com or cdn.jsdelivr.net: ${message ?: ""}")
         else -> when {
-            httpStatus == 504 || httpStatus == 502 -> "中转没等到宿主回包（${chip}）：宿主可能正忙或首次加载较慢，请稍后重试。${(message ?: "").take(120)}"
-            (message ?: "").isBlank() -> "请求失败（$chip）"
-            chip.isNotEmpty() && httpStatus > 0 -> "${message}（$chip）"
+            httpStatus == 504 || httpStatus == 502 -> Tr.t("中转没等到宿主回包（${chip}）：宿主可能正忙或首次加载较慢，请稍后重试。${(message ?: "").take(120)}", "The relay didn't get a reply from the host (${chip}): the host may be busy or slow on first load; please retry later. ${(message ?: "").take(120)}")
+            (message ?: "").isBlank() -> Tr.t("请求失败（$chip）", "Request failed ($chip)")
+            chip.isNotEmpty() && httpStatus > 0 -> Tr.t("${message}（$chip）", "${message} ($chip)")
             else -> message ?: ""
         }
     }
@@ -106,8 +106,8 @@ class ApiError(val httpStatus: Int, val code: String, message: String, val detai
 
 fun Throwable.userText(): String = when (this) {
     is ApiError -> userText()
-    is java.net.SocketTimeoutException -> "等待宿主回包超时：${message ?: ""}"
-    is java.io.IOException -> "网络错误：${message ?: javaClass.simpleName}"
+    is java.net.SocketTimeoutException -> Tr.t("等待宿主回包超时：${message ?: ""}", "Timed out waiting for the host: ${message ?: ""}")
+    is java.io.IOException -> Tr.t("网络错误：${message ?: javaClass.simpleName}", "Network error: ${message ?: javaClass.simpleName}")
     else -> "${javaClass.simpleName}: ${message ?: ""}"
 }
 

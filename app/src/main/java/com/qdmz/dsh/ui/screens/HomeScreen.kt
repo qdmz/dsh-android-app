@@ -32,7 +32,7 @@ import kotlinx.serialization.json.JsonObject
 private class HomeData(val status: JsonObject?, val statusErr: Throwable?, val missing: List<String>, val headless: Boolean,
                        val today: JsonObject?, val running: Int, val pending: Int, val sessions: Int)
 
-private val KEY = mapOf("@deepseek-ai/dsh-settings" to "设置服务", "@deepseek-ai/dsh-config-editor" to "配置写入", "@deepseek-ai/dsh-plugin-manager" to "插件管理器")
+private val KEY get() = mapOf("@deepseek-ai/dsh-settings" to L.t("设置服务", "Settings service"), "@deepseek-ai/dsh-config-editor" to L.t("配置写入", "Config writer"), "@deepseek-ai/dsh-plugin-manager" to L.t("插件管理器", "Plugin manager"))
 
 @Composable
 fun HomeScreen() {
@@ -77,7 +77,7 @@ fun HomeScreen() {
         }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             update?.let { r ->
-                InfoBanner("App 有新版本 ${r.tag}", "ok") { TextButton(onClick = { UpdateState.showDialog.value = true }) { Text(L.t("查看", "View")) } }
+                InfoBanner(L.t("App 有新版本 ${r.tag}", "New app version ${r.tag}"), "ok") { TextButton(onClick = { UpdateState.showDialog.value = true }) { Text(L.t("查看", "View")) } }
             }
             val d = loader.state.data
             // 宿主卡
@@ -86,14 +86,14 @@ fun HomeScreen() {
                     IconBadge(Icons.Default.Computer, MaterialTheme.colorScheme.primary, 52)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(d?.status?.strOrNull("name") ?: host?.hostName?.ifBlank { null } ?: "电脑", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        val sub = d?.status?.let { s -> listOfNotNull(s.strOrNull("os")?.let { osLabel(it) }, s.strOrNull("arch"), s.strOrNull("appVersion")?.let { "插件 v$it" }).joinToString(" · ") }
-                        Text(sub ?: (if (loader.state.loading) "连接中…" else ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text(d?.status?.strOrNull("name") ?: host?.hostName?.ifBlank { null } ?: L.t("电脑", "Computer"), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val sub = d?.status?.let { s -> listOfNotNull(s.strOrNull("os")?.let { osLabel(it) }, s.strOrNull("arch"), s.strOrNull("appVersion")?.let { L.t("插件 v$it", "Plugin v$it") }).joinToString(" · ") }
+                        Text(sub ?: (if (loader.state.loading) L.t("连接中…", "Connecting…") else ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
                     when {
-                        d?.status != null -> StatusChip("在线", ok = true)
+                        d?.status != null -> StatusChip(L.t("在线", "Online"), ok = true)
                         loader.state.loading -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        else -> StatusChip("离线", ok = false)
+                        else -> StatusChip(L.t("离线", "Offline"), ok = false)
                     }
                 }
             }
@@ -103,11 +103,11 @@ fun HomeScreen() {
                     Column(Modifier.padding(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.WarningAmber, null, tint = DshColors.warn); Spacer(Modifier.width(8.dp))
-                            Text("宿主缺少：" + d.missing.joinToString("、"), style = MaterialTheme.typography.titleSmall)
+                            Text(L.t("宿主缺少：", "Host is missing: ") + d.missing.joinToString(L.t("、", ", ")), style = MaterialTheme.typography.titleSmall)
                         }
                         Spacer(Modifier.height(6.dp))
-                        FixStepsView(HostHint("", (if (d.headless) "检测到这台 DSH 是以无头方式（host.js）启动的，" else "") +
-                            "宿主设置、渠道管理、MCP 服务器和插件管理会不可用。", PROFILE_FIX_STEPS))
+                        FixStepsView(HostHint("", (if (d.headless) L.t("检测到这台 DSH 是以无头方式（host.js）启动的，", "This DSH appears to have been started headless (host.js), ") else "") +
+                            L.t("宿主设置、渠道管理、MCP 服务器和插件管理会不可用。", "so host settings, channel management, MCP servers and plugin management won't be available."), PROFILE_FIX_STEPS))
                     }
                 }
             }
@@ -116,22 +116,22 @@ fun HomeScreen() {
             val tokens = kpi?.let { it.long("uncachedInputTokens") + it.long("cacheReadTokens") + it.long("cacheWriteTokens") + it.long("outputTokens") }
             val cols = if (wide) 4 else 2
             val cards = listOf(
-                Triple("运行中", d?.running?.toString() ?: "—", Icons.Default.PlayCircle),
-                Triple("等你处理", d?.pending?.toString() ?: "—", Icons.Default.NotificationImportant),
-                Triple("今日 Token", tokens?.let { formatCompact(it) } ?: "—", Icons.Default.DataUsage),
-                Triple("今日对话", kpi?.long("turns")?.toString() ?: "—", Icons.Default.Forum),
+                Triple(L.t("运行中", "Running"), d?.running?.toString() ?: "—", Icons.Default.PlayCircle),
+                Triple(L.t("等你处理", "Needs you"), d?.pending?.toString() ?: "—", Icons.Default.NotificationImportant),
+                Triple(L.t("今日 Token", "Tokens today"), tokens?.let { formatCompact(it) } ?: "—", Icons.Default.DataUsage),
+                Triple(L.t("今日对话", "Chats today"), kpi?.long("turns")?.toString() ?: "—", Icons.Default.Forum),
             )
             cards.chunked(cols).forEach { row ->
                 Row(Modifier.padding(horizontal = 8.dp)) { row.forEach { (t, v, ic) -> StatCard(t, v, Modifier.weight(1f).padding(4.dp), icon = ic) } }
             }
-            SectionHeader("快捷入口")
+            SectionHeader(L.t("快捷入口", "Shortcuts"))
             val links: List<Triple<String, ImageVector, Route>> = listOf(
-                Triple("会话", Icons.Default.Forum, Route.Sessions), Triple("工作区", Icons.Default.Folder, Route.Workspaces),
-                Triple("浏览器", Icons.Default.Language, Route.Browser), Triple("插件", Icons.Default.Extension, Route.Plugins),
-                Triple("模型渠道", Icons.Default.Hub, Route.Channels), Triple("MCP", Icons.Default.Cable, Route.Mcp),
-                Triple("技能", Icons.Default.AutoStories, Route.Skills), Triple("定时任务", Icons.Default.Schedule, Route.Schedules),
-                Triple("宿主设置", Icons.Default.Tune, Route.HostSettings), Triple("用量", Icons.Default.BarChart, Route.Stats),
-                Triple("设备", Icons.Default.Devices, Route.Devices), Triple("设置", Icons.Default.Settings, Route.Settings),
+                Triple(L.t("会话", "Sessions"), Icons.Default.Forum, Route.Sessions), Triple(L.t("工作区", "Workspaces"), Icons.Default.Folder, Route.Workspaces),
+                Triple(L.t("浏览器", "Browser"), Icons.Default.Language, Route.Browser), Triple(L.t("插件", "Plugins"), Icons.Default.Extension, Route.Plugins),
+                Triple(L.t("模型渠道", "Channels"), Icons.Default.Hub, Route.Channels), Triple("MCP", Icons.Default.Cable, Route.Mcp),
+                Triple(L.t("技能", "Skills"), Icons.Default.AutoStories, Route.Skills), Triple(L.t("定时任务", "Schedules"), Icons.Default.Schedule, Route.Schedules),
+                Triple(L.t("宿主设置", "Host settings"), Icons.Default.Tune, Route.HostSettings), Triple(L.t("用量", "Usage"), Icons.Default.BarChart, Route.Stats),
+                Triple(L.t("设备", "Device"), Icons.Default.Devices, Route.Devices), Triple(L.t("设置", "Settings"), Icons.Default.Settings, Route.Settings),
             )
             val per = if (wide) 6 else 4
             links.chunked(per).forEach { row ->
@@ -146,7 +146,7 @@ fun HomeScreen() {
                     repeat(per - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
-            Text("AI 生成的内容都会标注「AI 生成」，请自行甄别。", Modifier.padding(16.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(L.t("AI 生成的内容都会标注「AI 生成」，请自行甄别。", "AI-generated content is labeled \"AI generated\"; please judge it yourself."), Modifier.padding(16.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

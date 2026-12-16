@@ -40,10 +40,10 @@ fun MessageItem(m: JsonObject, api: DshApi, sessionId: String, onStep: (JsonObje
     val role = m.str("role")
     when {
         kind == "turn-error" -> SystemCard(Icons.Default.ErrorOutline, L.t("本轮出错", "Turn failed"), m.str("message").ifBlank { m.str("text") }, error = true)
-        kind == "command" -> SystemLine("命令 /${m.str("name")}" + (m.str("status").takeIf { it.isNotEmpty() }?.let { " · $it" } ?: ""))
-        kind == "compaction" -> SystemLine(L.t("上下文已压缩", "Context compacted") + m.str("text").takeIf { it.isNotEmpty() }?.let { "：${it.take(80)}" }.orEmpty())
+        kind == "command" -> SystemLine(L.t("命令 /${m.str("name")}", "Command /${m.str("name")}") + (m.str("status").takeIf { it.isNotEmpty() }?.let { " · $it" } ?: ""))
+        kind == "compaction" -> SystemLine(L.t("上下文已压缩", "Context compacted") + m.str("text").takeIf { it.isNotEmpty() }?.let { L.t("：${it.take(80)}", ": ${it.take(80)}") }.orEmpty())
         kind == "retry" -> SystemLine(L.t("模型请求重试中…", "Retrying model request…") + m.str("message").take(80))
-        kind == "wake" -> SystemLine(L.t("定时任务唤醒", "Scheduled wake-up") + m.str("text").take(60).let { if (it.isEmpty()) "" else "：$it" })
+        kind == "wake" -> SystemLine(L.t("定时任务唤醒", "Scheduled wake-up") + m.str("text").take(60).let { if (it.isEmpty()) "" else L.t("：$it", ": $it") })
         kind == "question-reply" -> QuestionReplyView(m)
         role == "user" -> UserBubble(m, api, sessionId, onRetry, mark)
         role == "assistant" -> AssistantBlock(m, api, sessionId, onStep)
@@ -88,7 +88,7 @@ private fun UserBubble(m: JsonObject, api: DshApi, sessionId: String, onRetry: (
                 local == "sending" -> Text(L.t("发送中…", "Sending…"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
                 local.startsWith("failed") -> TextButton(onClick = { onRetry(m) }) {
                     Icon(Icons.Default.Refresh, null, Modifier.size(14.dp), tint = DshColors.del)
-                    Text("发送失败，点按重试（${local.removePrefix("failed:").take(40)}）", color = DshColors.del, style = MaterialTheme.typography.labelSmall)
+                    Text(L.t("发送失败，点按重试（${local.removePrefix("failed:").take(40)}）", "Send failed, tap to retry (${local.removePrefix("failed:").take(40)})"), color = DshColors.del, style = MaterialTheme.typography.labelSmall)
                 }
                 else -> Text(formatTime(m.long("time")), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
             }
@@ -125,7 +125,7 @@ private fun AssistantBlock(m: JsonObject, api: DshApi, sessionId: String, onStep
                     leadingIcon = { Icon(Icons.Default.Description, null, Modifier.size(16.dp)) })
             }
         }
-        m.objs("unavailableImages").takeIf { it.isNotEmpty() }?.let { Text("${it.size} 张图片暂时取不回", style = MaterialTheme.typography.labelSmall) }
+        m.objs("unavailableImages").takeIf { it.isNotEmpty() }?.let { Text(L.t("${it.size} 张图片暂时取不回", "${it.size} images can't be fetched right now"), style = MaterialTheme.typography.labelSmall) }
     }
 }
 
@@ -150,7 +150,7 @@ fun StepsView(steps: List<JsonObject>, count: Int, onStep: (JsonObject) -> Unit,
                 if (live) CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp) else Icon(Icons.Default.Build, null, Modifier.size(14.dp))
                 Spacer(Modifier.width(6.dp))
                 val running = steps.lastOrNull()?.str("summary")?.takeIf { live } ?: ""
-                Text(if (live) "进行中 · ${steps.size} 步 ${running.take(30)}" else "过程 · ${maxOf(count, steps.size)} 步", style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (live) L.t("进行中 · ${steps.size} 步 ${running.take(30)}", "In progress · ${steps.size} steps ${running.take(30)}") else L.t("过程 · ${maxOf(count, steps.size)} 步", "Process · ${maxOf(count, steps.size)} steps"), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, Modifier.size(16.dp))
             }
             if (open) steps.forEach { s ->
@@ -182,7 +182,7 @@ fun StepDetailSheet(api: DshApi, sessionId: String, step: JsonObject, onDismiss:
                 st.error != null && st.data == null -> Text(st.error, color = MaterialTheme.colorScheme.error)
                 st.data != null -> {
                     val d = st.data
-                    Row { AiLabel(); Spacer(Modifier.width(6.dp)); Text("状态：${d.str("state").ifBlank { step.str("state") }}" + if (d.bool("live")) "（进行中）" else "", style = MaterialTheme.typography.labelSmall) }
+                    Row { AiLabel(); Spacer(Modifier.width(6.dp)); Text(L.t("状态：${d.str("state").ifBlank { step.str("state") }}", "State: ${d.str("state").ifBlank { step.str("state") }}") + if (d.bool("live")) L.t("（进行中）", " (in progress)") else "", style = MaterialTheme.typography.labelSmall) }
                     if (d.str("text").isNotBlank()) { Spacer(Modifier.height(8.dp)); MarkdownText(d.str("text")) }
                     if (d.str("argsRaw").isNotBlank()) { SectionLabel(L.t("参数", "Arguments")); CodeBlock(prettyJson(d.str("argsRaw")), "json", maxLines = 200) }
                     d.objs("diffs").forEach { f ->
@@ -233,7 +233,7 @@ fun MessageImage(img: JsonObject, api: DshApi, sessionId: String) {
                 coil.compose.AsyncImage(model = data, contentDescription = null, modifier = Modifier.fillMaxWidth().clickable { full = false }, contentScale = ContentScale.Fit)
             }
         }
-        failed -> Text("🖼 图片不可读（${img.str("name")}）", style = MaterialTheme.typography.labelSmall)
+        failed -> Text(L.t("🖼 图片不可读（${img.str("name")}）", "🖼 Image unreadable (${img.str("name")})"), style = MaterialTheme.typography.labelSmall)
         else -> Box(Modifier.size(120.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(20.dp)) }
     }
 }
@@ -248,7 +248,7 @@ private fun QuestionReplyView(m: JsonObject) {
             qr.objs("questions").forEach { q ->
                 Text(q.str("question"), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
                 val a = answers[q.str("id")]
-                val txt = (a.strs("selected") + listOfNotNull(a.strOrNull("custom"))).joinToString("、")
+                val txt = (a.strs("selected") + listOfNotNull(a.strOrNull("custom"))).joinToString(L.t("、", ", "))
                 Text("→ " + txt.ifBlank { L.t("（未答）", "(no answer)") }, style = MaterialTheme.typography.bodySmall)
             }
         }

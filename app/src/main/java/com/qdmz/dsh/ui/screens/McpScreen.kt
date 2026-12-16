@@ -44,15 +44,15 @@ fun McpScreen() {
     fun mutate(ops: List<JsonObject>, ok: String) {
         scope.act(ctx, ok, { loader.reload(true) }) { api.hostSettingsMutate(MCP_NS, ops, ns?.longOrNull("revision")) }
     }
-    ScreenScaffold(L.t("MCP 服务器", "MCP servers"), subtitle = "宿主 mcp-manager · 改动即时生效", navigationIcon = { DrawerButton() },
+    ScreenScaffold(L.t("MCP 服务器", "MCP servers"), subtitle = L.t("宿主 mcp-manager · 改动即时生效", "Host mcp-manager · changes apply immediately"), navigationIcon = { DrawerButton() },
         actions = { IconButton(onClick = { loader.reload() }) { Icon(Icons.Default.Refresh, L.t("刷新", "Refresh")) } },
         fab = { if (ns != null) ExtendedFloatingActionButton(onClick = { edit = null to null }, icon = { Icon(Icons.Default.Add, null) }, text = { Text(L.t("添加服务器", "Add server")) }) }) { pad ->
         LoadView(loader, Modifier.padding(pad)) { d ->
             val servers = ns?.o("value")?.o("servers")?.entries?.mapNotNull { (k, v) -> (v as? JsonObject)?.let { k to it } } ?: emptyList()
             LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
-                if (ns == null) item { InfoBanner("这台宿主的设置里没有 mcp-manager（MCP 管理器没有加载）。", "warn") }
-                else item { InfoBanner("MCP 服务器给 AI 提供额外工具。stdio 型在电脑上启动一个进程；HTTP 型连接一个 Streamable HTTP 地址。手机上无法测试连接，保存后在新会话里看工具是否出现。", "info") }
-                if (ns != null && servers.isEmpty()) item { EmptyBox("还没有配置 MCP 服务器") }
+                if (ns == null) item { InfoBanner(L.t("这台宿主的设置里没有 mcp-manager（MCP 管理器没有加载）。", "This host's settings have no mcp-manager (the MCP manager isn't loaded)."), "warn") }
+                else item { InfoBanner(L.t("MCP 服务器给 AI 提供额外工具。stdio 型在电脑上启动一个进程；HTTP 型连接一个 Streamable HTTP 地址。手机上无法测试连接，保存后在新会话里看工具是否出现。", "MCP servers give the AI extra tools. stdio servers start a process on the computer; HTTP servers connect to a Streamable HTTP URL. Connections can't be tested from the phone; after saving, check in a new session whether the tools appear."), "info") }
+                if (ns != null && servers.isEmpty()) item { EmptyBox(L.t("还没有配置 MCP 服务器", "No MCP servers configured yet")) }
                 items(servers, key = { "mcp:" + it.first }) { (id, sv) ->
                     val http = sv.str("transport") == "streamable-http"
                     val enabled = sv.boolOrNull("enabled") != false
@@ -67,13 +67,13 @@ fun McpScreen() {
                                         style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, maxLines = 2, overflow = TextOverflow.Ellipsis,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                Switch(enabled, { on -> mutate(listOf(DshApi.opSet(listOf("servers", id, "enabled"), on)), if (on) "已启用" else "已停用") })
+                                Switch(enabled, { on -> mutate(listOf(DshApi.opSet(listOf("servers", id, "enabled"), on)), if (on) L.t("已启用", "Enabled") else L.t("已停用", "Disabled")) })
                             }
                             Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                StatusChip(if (enabled) "已启用" else "已停用", ok = if (enabled) true else null)
-                                if (sv.o("env")?.isNotEmpty() == true) Tag("环境变量 ${sv.o("env")!!.size}")
-                                if (sv.o("headers")?.isNotEmpty() == true) Tag("请求头 ${sv.o("headers")!!.size}")
-                                if (sv.str("toolLoading") == "on-demand") Tag("按需加载工具")
+                                StatusChip(if (enabled) L.t("已启用", "Enabled") else L.t("已停用", "Disabled"), ok = if (enabled) true else null)
+                                if (sv.o("env")?.isNotEmpty() == true) Tag(L.t("环境变量 ${sv.o("env")!!.size}", "Env ${sv.o("env")!!.size}"))
+                                if (sv.o("headers")?.isNotEmpty() == true) Tag(L.t("请求头 ${sv.o("headers")!!.size}", "Headers ${sv.o("headers")!!.size}"))
+                                if (sv.str("toolLoading") == "on-demand") Tag(L.t("按需加载工具", "Load tools on demand"))
                             }
                         }
                     }
@@ -85,9 +85,9 @@ fun McpScreen() {
         val ops = mutableListOf<JsonObject>()
         if (id != null && id != newId) ops += DshApi.opUnset(listOf("servers", id))
         ops += DshApi.opSet(listOf("servers", newId), entry)
-        mutate(ops, "已保存")
+        mutate(ops, L.t("已保存", "Saved"))
     } }
-    deleteFor?.let { id -> ConfirmDialog("删除 MCP 服务器", "删除 $id？", "删除", true, { deleteFor = null }) { mutate(listOf(DshApi.opUnset(listOf("servers", id))), "已删除") } }
+    deleteFor?.let { id -> ConfirmDialog(L.t("删除 MCP 服务器", "Delete MCP server"), L.t("删除 $id？", "Delete $id?"), L.t("删除", "Delete"), true, { deleteFor = null }) { mutate(listOf(DshApi.opUnset(listOf("servers", id))), L.t("已删除", "Deleted")) } }
 }
 
 private fun parseKv(text: String): Map<String, String> = text.lines().mapNotNull { l ->
@@ -110,25 +110,25 @@ private fun McpEditDialog(id: String?, sv: JsonObject?, onDismiss: () -> Unit, o
     var enabled by remember { mutableStateOf(sv?.boolOrNull("enabled") != false) }
     var onDemand by remember { mutableStateOf(sv?.str("toolLoading") == "on-demand") }
     val idOk = Regex("^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$").matches(sid)
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (id == null) "添加 MCP 服务器" else "编辑 $id") },
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (id == null) L.t("添加 MCP 服务器", "Add MCP server") else L.t("编辑 $id", "Edit $id")) },
         text = { Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
-            OutlinedTextField(sid, { sid = it.trim() }, label = { Text("服务器 ID（字母数字 . _ -）") }, singleLine = true, isError = sid.isNotEmpty() && !idOk, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(sid, { sid = it.trim() }, label = { Text(L.t("服务器 ID（字母数字 . _ -）", "Server ID (letters, digits, . _ -)")) }, singleLine = true, isError = sid.isNotEmpty() && !idOk, modifier = Modifier.fillMaxWidth())
             Row(Modifier.padding(vertical = 6.dp)) {
-                FilterChip(!http, { http = false }, label = { Text("stdio（本机进程）") }); Spacer(Modifier.width(6.dp))
+                FilterChip(!http, { http = false }, label = { Text(L.t("stdio（本机进程）", "stdio (local process)")) }); Spacer(Modifier.width(6.dp))
                 FilterChip(http, { http = true }, label = { Text("Streamable HTTP") })
             }
             if (!http) {
-                OutlinedTextField(command, { command = it }, label = { Text("命令（如 npx / uvx / node）") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(args, { args = it }, label = { Text("参数（每行一个）") }, minLines = 2, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(env, { env = it }, label = { Text("环境变量（每行 KEY=VALUE）") }, minLines = 2, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(cwd, { cwd = it }, label = { Text("工作目录（可空）") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(command, { command = it }, label = { Text(L.t("命令（如 npx / uvx / node）", "Command (e.g. npx / uvx / node)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(args, { args = it }, label = { Text(L.t("参数（每行一个）", "Arguments (one per line)")) }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(env, { env = it }, label = { Text(L.t("环境变量（每行 KEY=VALUE）", "Environment (one KEY=VALUE per line)")) }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(cwd, { cwd = it }, label = { Text(L.t("工作目录（可空）", "Working directory (optional)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             } else {
-                OutlinedTextField(url, { url = it.trim() }, label = { Text("地址（https://…/mcp）") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(headers, { headers = it }, label = { Text("请求头（每行 Name: value）") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(url, { url = it.trim() }, label = { Text(L.t("地址（https://…/mcp）", "URL (https://…/mcp)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(headers, { headers = it }, label = { Text(L.t("请求头（每行 Name: value）", "Headers (one Name: value per line)")) }, minLines = 2, modifier = Modifier.fillMaxWidth())
             }
-            Row(verticalAlignment = Alignment.CenterVertically) { Text("启用", Modifier.weight(1f)); Switch(enabled, { enabled = it }) }
-            Row(verticalAlignment = Alignment.CenterVertically) { Text("按需加载工具（省上下文）", Modifier.weight(1f)); Switch(onDemand, { onDemand = it }) }
-            Text("密钥类值（Token / API Key）会以明文写进电脑上的设置文件。", style = MaterialTheme.typography.labelSmall, color = com.qdmz.dsh.ui.theme.DshColors.warn)
+            Row(verticalAlignment = Alignment.CenterVertically) { Text(L.t("启用", "Enabled"), Modifier.weight(1f)); Switch(enabled, { enabled = it }) }
+            Row(verticalAlignment = Alignment.CenterVertically) { Text(L.t("按需加载工具（省上下文）", "Load tools on demand (saves context)"), Modifier.weight(1f)); Switch(onDemand, { onDemand = it }) }
+            Text(L.t("密钥类值（Token / API Key）会以明文写进电脑上的设置文件。", "Secret values (tokens / API keys) are written in plain text to the settings file on the computer."), style = MaterialTheme.typography.labelSmall, color = com.qdmz.dsh.ui.theme.DshColors.warn)
         } },
         confirmButton = { TextButton(enabled = idOk && (if (http) url.startsWith("http") else command.isNotBlank()), onClick = {
             val entry = linkedMapOf<String, Any?>("transport" to if (http) "streamable-http" else "stdio", "enabled" to enabled, "toolLoading" to if (onDemand) "on-demand" else "eager")

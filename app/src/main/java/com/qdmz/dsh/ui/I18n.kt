@@ -10,7 +10,7 @@ import java.util.Locale
 /**
  * 应用内语言（v1.0.2）：system / zh / en。
  * Android 13+ 同步写入系统的「按应用设置语言」（LocaleManager），系统设置里也能切；
- * 界面文案用 L.t("中文", "English") 就地给两种写法（首批覆盖导航、设置、首页、错误说明；其余页面陆续补齐）。
+ * 界面文案用 L.t("中文", "English") 就地给两种写法（v1.0.4 起全部页面；core 的错误说明经 core.Tr 跟随同一开关）。
  */
 object L {
     var lang by mutableStateOf("system")
@@ -22,6 +22,7 @@ object L {
 
     fun init(ctx: Context) {
         lang = ctx.getSharedPreferences("dsh_prefs", Context.MODE_PRIVATE).getString("lang", "system") ?: "system"
+        com.qdmz.dsh.core.Tr.isEn = { isEn }
     }
 
     fun set(ctx: Context, v: String) {

@@ -1,5 +1,7 @@
 package com.qdmz.dsh.update
 
+
+import com.qdmz.dsh.ui.L
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -69,13 +71,13 @@ object AppUpdater {
     suspend fun fetchLatest(mirror: String?): Release = withContext(Dispatchers.IO) {
         val errors = mutableListOf<String>()
         if (mirror == null || mirror == "direct") {
-            try { return@withContext parseApi(getText(API)) } catch (e: Exception) { errors += "GitHub API：${e.message}" }
+            try { return@withContext parseApi(getText(API)) } catch (e: Exception) { errors += L.t("GitHub API：${e.message}", "GitHub API: ${e.message}") }
         }
         val prefixes = if (mirror == null) listOf("") + MIRRORS else if (mirror == "direct") listOf("") else listOf(mirror)
         for (p in prefixes) {
-            try { return@withContext parseLatestJson(getText(p + LATEST_JSON)) } catch (e: Exception) { errors += "${p.ifEmpty { "直连" }}：${e.message}" }
+            try { return@withContext parseLatestJson(getText(p + LATEST_JSON)) } catch (e: Exception) { errors += L.t("${p.ifEmpty { "直连" }}：${e.message}", "${p.ifEmpty { "direct" }}: ${e.message}") }
         }
-        throw IOException("查不到新版本信息（" + errors.joinToString("；") + "）")
+        throw IOException(L.t("查不到新版本信息（", "Couldn't get new version info (") + errors.joinToString(L.t("；", "; ")) + L.t("）", ")"))
     }
 
     private fun JsonObject.s(k: String) = this[k]?.jsonPrimitive?.contentOrNull ?: ""
@@ -84,7 +86,7 @@ object AppUpdater {
         val o = json.parseToJsonElement(text).jsonObject
         val tag = o.s("tag_name")
         val assets = o["assets"]?.jsonArray?.map { it.jsonObject } ?: emptyList()
-        val apk = assets.firstOrNull { it.s("name").endsWith(".apk") } ?: throw IOException("这一版没有 APK 附件")
+        val apk = assets.firstOrNull { it.s("name").endsWith(".apk") } ?: throw IOException(L.t("这一版没有 APK 附件", "This release has no APK attached"))
         val apkName = apk.s("name")
         val shaAsset = assets.firstOrNull { it.s("name") == "$apkName.sha256" }
         // latest.json 若在，用它的 versionCode
@@ -128,7 +130,7 @@ object AppUpdater {
         val routes = when (mirror) { null -> listOf("") + MIRRORS; "direct" -> listOf(""); else -> listOf(mirror) }
         val errors = mutableListOf<String>()
         for (p in routes) {
-            val via = if (p.isEmpty()) "GitHub 直连" else p.removePrefix("https://").trimEnd('/')
+            val via = if (p.isEmpty()) L.t("GitHub 直连", "GitHub direct") else p.removePrefix("https://").trimEnd('/')
             try {
                 val c = open(p + r.apkUrl, 12_000, 30_000)
                 try {
@@ -145,21 +147,21 @@ object AppUpdater {
                                 if (n < 0) break
                                 o.write(buf, 0, n); md.update(buf, 0, n); done += n
                                 onProgress(done, total, via)
-                                if (mirror == null && p.isEmpty() && done < 256 * 1024 && System.currentTimeMillis() - started > 8_000) throw IOException("直连太慢")
+                                if (mirror == null && p.isEmpty() && done < 256 * 1024 && System.currentTimeMillis() - started > 8_000) throw IOException(L.t("直连太慢", "Direct download too slow"))
                             }
                         }
                     }
-                    if (r.apkSize > 0 && done != r.apkSize) throw IOException("大小不符（应为 ${r.apkSize}，实得 $done）")
+                    if (r.apkSize > 0 && done != r.apkSize) throw IOException(L.t("大小不符（应为 ${r.apkSize}，实得 $done）", "Size mismatch (expected ${r.apkSize}, got $done)"))
                     val sha = md.digest().joinToString("") { "%02x".format(it) }
-                    if (expectedSha != null && sha != expectedSha) throw IOException("SHA-256 校验失败")
+                    if (expectedSha != null && sha != expectedSha) throw IOException(L.t("SHA-256 校验失败", "SHA-256 verification failed"))
                     return@withContext out
                 } finally { c.disconnect() }
             } catch (e: Exception) {
-                errors += "$via：${e.message}"
+                errors += L.t("$via：${e.message}", "$via: ${e.message}")
                 out.delete()
             }
         }
-        throw IOException("下载失败（" + errors.joinToString("；") + "）")
+        throw IOException(L.t("下载失败（", "Download failed (") + errors.joinToString(L.t("；", "; ")) + L.t("）", ")"))
     }
 
     /** Android 8+ 是否允许本 App 安装应用。 */

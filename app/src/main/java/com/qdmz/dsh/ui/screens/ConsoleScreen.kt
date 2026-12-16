@@ -151,7 +151,7 @@ private fun ConsoleResult(label: String, result: JsonObject?, error: String?, ca
                 StatusChip(formatDuration(latencyMs))
                 if (text.isNotEmpty()) StatusChip(formatBytes(text.toByteArray().size.toLong()))
                 Spacer(Modifier.weight(1f))
-                if (text.isNotEmpty()) IconButton(onClick = { copyText(ctx, "DSH 回包", text); toast(ctx, L.t("已复制 JSON", "JSON copied")) }) { Icon(Icons.Default.ContentCopy, L.t("复制", "Copy")) }
+                if (text.isNotEmpty()) IconButton(onClick = { copyText(ctx, L.t("DSH 回包", "DSH response"), text); toast(ctx, L.t("已复制 JSON", "JSON copied")) }) { Icon(Icons.Default.ContentCopy, L.t("复制", "Copy")) }
             }
             Text(label, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (error != null) ErrorCard(error, cause, Modifier.padding(0.dp))

@@ -29,12 +29,15 @@ import com.qdmz.dsh.ui.theme.DshColors
 import kotlinx.serialization.json.JsonObject
 import java.util.TimeZone
 
+/** 1=周一 … 7=周日。 */
+fun weekdayName(d: Int): String = (if (L.isEn) listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun") else listOf("一", "二", "三", "四", "五", "六", "日")).getOrNull(d - 1) ?: "?"
+
 fun describeTiming(r: JsonObject): String = when (r.str("kind")) {
-    "every" -> "每 " + humanSeconds(r.long("everySeconds"))
-    "after" -> humanSeconds(r.long("afterSeconds")) + "后一次"
-    "at" -> "定时一次 " + r.str("scheduledAt")
-    "daily" -> "每天 ${r.str("time")} (${r.str("timeZone")})"
-    "weekly" -> "每周" + r.a("weekdays").joinToString("、") { "一二三四五六日".getOrNull((it.prim()?.content?.toIntOrNull() ?: 1) - 1)?.toString() ?: "?" } + " ${r.str("time")}"
+    "every" -> L.t("每 ", "Every ") + humanSeconds(r.long("everySeconds"))
+    "after" -> humanSeconds(r.long("afterSeconds")) + L.t("后一次", " later, once")
+    "at" -> L.t("定时一次 ", "Once at ") + r.str("scheduledAt")
+    "daily" -> L.t("每天 ${r.str("time")} (${r.str("timeZone")})", "Daily ${r.str("time")} (${r.str("timeZone")})")
+    "weekly" -> L.t("每周", "Weekly ") + r.a("weekdays").joinToString(L.t("、", ", ")) { weekdayName((it.prim()?.content?.toIntOrNull() ?: 1)) } + " ${r.str("time")}"
     "cron" -> "cron ${r.str("expression")} (${r.str("timeZone")})"
     "rrule" -> "RRULE " + r.str("rrule").take(60)
     else -> r.str("kind")
@@ -42,10 +45,10 @@ fun describeTiming(r: JsonObject): String = when (r.str("kind")) {
 
 fun humanSeconds(s: Long): String = when {
     s <= 0 -> "?"
-    s % 86400 == 0L -> "${s / 86400} 天"
-    s % 3600 == 0L -> "${s / 3600} 小时"
-    s % 60 == 0L -> "${s / 60} 分钟"
-    else -> "$s 秒"
+    s % 86400 == 0L -> L.t("${s / 86400} 天", "${s / 86400} d")
+    s % 3600 == 0L -> L.t("${s / 3600} 小时", "${s / 3600} h")
+    s % 60 == 0L -> L.t("${s / 60} 分钟", "${s / 60} min")
+    else -> L.t("$s 秒", "$s s")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -62,26 +65,26 @@ fun SchedulesScreen() {
         fab = { ExtendedFloatingActionButton(onClick = { Nav.push(Route.ScheduleEdit()) }, icon = { Icon(Icons.Default.Add, null) }, text = { Text(L.t("新建任务", "New task")) }) }) { pad ->
         LoadView(loader, Modifier.padding(pad)) { list ->
             LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
-                if (list.isEmpty()) item { EmptyBox("还没有定时任务") }
+                if (list.isEmpty()) item { EmptyBox(L.t("还没有定时任务", "No schedules yet")) }
                 items(list, key = { it.str("id") }) { r ->
                     val paused = r.str("status") == "paused" || r.str("state") == "inactive"
                     Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clickable { Nav.push(Route.ScheduleEdit(r)) }) {
                         Column(Modifier.padding(12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(r.str("title").ifBlank { "未命名任务" }, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                                Tag(when (r.str("status")) { "active" -> "运行中"; "paused" -> "已暂停"; "ended" -> "已结束"; else -> r.str("status").ifBlank { r.str("state") } },
+                                Text(r.str("title").ifBlank { L.t("未命名任务", "Untitled task") }, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                                Tag(when (r.str("status")) { "active" -> L.t("运行中", "Running"); "paused" -> L.t("已暂停", "Paused"); "ended" -> L.t("已结束", "Finished"); else -> r.str("status").ifBlank { r.str("state") } },
                                     if (paused) MaterialTheme.colorScheme.surfaceVariant else DshColors.addBg)
-                                if (r.bool("executionActive")) { Spacer(Modifier.width(4.dp)); Tag("执行中") }
+                                if (r.bool("executionActive")) { Spacer(Modifier.width(4.dp)); Tag(L.t("执行中", "Running")) }
                             }
                             Text(describeTiming(r), style = MaterialTheme.typography.bodySmall)
                             if (r.str("prompt").isNotBlank()) Text(r.str("prompt"), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            r.o("target")?.let { t -> Text("投递：" + when (t.str("kind")) { "session" -> "会话 ${t.str("sessionId").takeLast(8)}"; "new_once" -> "新会话（之后复用）"; "new" -> "每次新会话"; else -> t.str("kind") }, style = MaterialTheme.typography.labelSmall) }
+                            r.o("target")?.let { t -> Text(L.t("投递：", "Delivery: ") + when (t.str("kind")) { "session" -> L.t("会话 ${t.str("sessionId").takeLast(8)}", "Session ${t.str("sessionId").takeLast(8)}"); "new_once" -> L.t("新会话（之后复用）", "New session (reused afterwards)"); "new" -> L.t("每次新会话", "New session each time"); else -> t.str("kind") }, style = MaterialTheme.typography.labelSmall) }
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                TextButton(onClick = { scope.act(ctx, if (paused) "已恢复" else "已暂停", { loader.reload(true) }) { api.scheduleAction(if (paused) "resume" else "pause", r.str("id")) } }) { Text(if (paused) "恢复" else "暂停") }
-                                TextButton(onClick = { scope.act(ctx, "已触发运行", { loader.reload(true) }) { api.scheduleAction("run", r.str("id")) } }) { Text(L.t("立即运行", "Run now")) }
+                                TextButton(onClick = { scope.act(ctx, if (paused) L.t("已恢复", "Resumed") else L.t("已暂停", "Paused"), { loader.reload(true) }) { api.scheduleAction(if (paused) "resume" else "pause", r.str("id")) } }) { Text(if (paused) L.t("恢复", "Resume") else L.t("暂停", "Pause")) }
+                                TextButton(onClick = { scope.act(ctx, L.t("已触发运行", "Run triggered"), { loader.reload(true) }) { api.scheduleAction("run", r.str("id")) } }) { Text(L.t("立即运行", "Run now")) }
                                 TextButton(onClick = { viewFor = r }) { Text(L.t("详情", "Details")) }
                                 TextButton(onClick = { historyFor = r }) { Text(L.t("历史", "History")) }
-                                TextButton(onClick = { deleteFor = r }) { Text("删除", color = MaterialTheme.colorScheme.error) }
+                                TextButton(onClick = { deleteFor = r }) { Text(L.t("删除", "Delete"), color = MaterialTheme.colorScheme.error) }
                             }
                         }
                     }
@@ -89,8 +92,8 @@ fun SchedulesScreen() {
             }
         }
     }
-    deleteFor?.let { r -> ConfirmDialog("删除定时任务", "删除「${r.str("title")}」？", "删除", true, { deleteFor = null }) {
-        scope.act(ctx, "已删除", { loader.reload(true) }) { api.scheduleDelete(r.str("id"), r.strOrNull("sessionId")) }
+    deleteFor?.let { r -> ConfirmDialog(L.t("删除定时任务", "Delete schedule"), L.t("删除「${r.str("title")}」？", "Delete \"${r.str("title")}\"?"), L.t("删除", "Delete"), true, { deleteFor = null }) {
+        scope.act(ctx, L.t("已删除", "Deleted"), { loader.reload(true) }) { api.scheduleDelete(r.str("id"), r.strOrNull("sessionId")) }
     } }
     viewFor?.let { r ->
         val v = rememberLoader(r.str("id")) { api.scheduleView(r.str("id"), r.strOrNull("sessionId")) }
@@ -123,15 +126,15 @@ fun SchedulesScreen() {
                         runs.forEach { run ->
                             Text((run.strOrNull("startedAt") ?: run.strOrNull("at") ?: run.long("time").let { formatFullTime(it) }) + " · " + run.str("status").ifBlank { run.str("outcome") },
                                 style = MaterialTheme.typography.bodySmall)
-                            run.strOrNull("sessionId")?.let { sid -> TextButton(onClick = { historyFor = null; Nav.push(Route.Chat(sid)) }) { Text("打开会话") } }
+                            run.strOrNull("sessionId")?.let { sid -> TextButton(onClick = { historyFor = null; Nav.push(Route.Chat(sid)) }) { Text(L.t("打开会话", "Open session")) } }
                         }
-                    } ?: Text(h.state.error ?: "加载中…")
+                    } ?: Text(h.state.error ?: L.t("加载中…", "Loading…"))
                 }
             })
     }
 }
 
-private val KINDS = listOf("every" to "固定间隔", "daily" to "每天", "weekly" to "每周", "cron" to "Cron", "at" to "指定时刻一次", "after" to "延时一次", "rrule" to "RRULE")
+private val KINDS get() = listOf("every" to L.t("固定间隔", "Fixed interval"), "daily" to L.t("每天", "Daily"), "weekly" to L.t("每周", "Weekly"), "cron" to "Cron", "at" to L.t("指定时刻一次", "Once at a time"), "after" to L.t("延时一次", "Once after a delay"), "rrule" to "RRULE")
 
 @Composable
 fun ScheduleEditScreen(r: Route.ScheduleEdit) {
@@ -177,7 +180,7 @@ fun ScheduleEditScreen(r: Route.ScheduleEdit) {
     ScreenScaffold(if (editing) L.t("编辑定时任务", "Edit schedule") else L.t("新建定时任务", "New schedule"), actions = {
         TextButton(onClick = {
             saving = true
-            scope.act(ctx, "已保存", { saving = false; Nav.pop() }) {
+            scope.act(ctx, L.t("已保存", "Saved"), { saving = false; Nav.pop() }) {
                 try {
                     if (editing) {
                         api.scheduleUpdate(rec!!.str("id"), jsonOf("title" to title.trim(), "prompt" to prompt, "timing" to timing(), "target" to target(), "active" to active), rec.strOrNull("updatedAt"))
@@ -190,40 +193,40 @@ fun ScheduleEditScreen(r: Route.ScheduleEdit) {
         }, enabled = !saving && title.isNotBlank() && prompt.isNotBlank()) { Text(L.t("保存", "Save")) }
     }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(title, { title = it }, label = { Text("标题") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(prompt, { prompt = it }, label = { Text("要发给 AI 的提示") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(title, { title = it }, label = { Text(L.t("标题", "Title")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(prompt, { prompt = it }, label = { Text(L.t("要发给 AI 的提示", "Prompt to send to the AI")) }, minLines = 3, modifier = Modifier.fillMaxWidth())
             Box {
-                OutlinedButton(onClick = { kindMenu = true }, Modifier.fillMaxWidth()) { Text("时间规则：" + (KINDS.firstOrNull { it.first == kind }?.second ?: kind)) }
+                OutlinedButton(onClick = { kindMenu = true }, Modifier.fillMaxWidth()) { Text(L.t("时间规则：", "Schedule rule: ") + (KINDS.firstOrNull { it.first == kind }?.second ?: kind)) }
                 DropdownMenu(kindMenu, { kindMenu = false }) { KINDS.forEach { (k, l) -> DropdownMenuItem(text = { Text(l) }, onClick = { kind = k; kindMenu = false }) } }
             }
             val num = KeyboardOptions(keyboardType = KeyboardType.Number)
             when (kind) {
-                "every" -> OutlinedTextField(everyN, { everyN = it.filter(Char::isDigit) }, label = { Text("间隔（分钟）") }, keyboardOptions = num, singleLine = true, modifier = Modifier.fillMaxWidth())
-                "after" -> OutlinedTextField(afterN, { afterN = it.filter(Char::isDigit) }, label = { Text("多少分钟后执行") }, keyboardOptions = num, singleLine = true, modifier = Modifier.fillMaxWidth())
+                "every" -> OutlinedTextField(everyN, { everyN = it.filter(Char::isDigit) }, label = { Text(L.t("间隔（分钟）", "Interval (minutes)")) }, keyboardOptions = num, singleLine = true, modifier = Modifier.fillMaxWidth())
+                "after" -> OutlinedTextField(afterN, { afterN = it.filter(Char::isDigit) }, label = { Text(L.t("多少分钟后执行", "Run after how many minutes")) }, keyboardOptions = num, singleLine = true, modifier = Modifier.fillMaxWidth())
                 "at" -> {
-                    OutlinedTextField(date, { date = it }, label = { Text("日期 YYYY-MM-DD") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(time, { time = it }, label = { Text("时间 HH:MM") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(date, { date = it }, label = { Text(L.t("日期 YYYY-MM-DD", "Date YYYY-MM-DD")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(time, { time = it }, label = { Text(L.t("时间 HH:MM", "Time HH:MM")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
-                "daily" -> OutlinedTextField(time, { time = it }, label = { Text("时间 HH:MM") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                "daily" -> OutlinedTextField(time, { time = it }, label = { Text(L.t("时间 HH:MM", "Time HH:MM")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 "weekly" -> {
-                    OutlinedTextField(time, { time = it }, label = { Text("时间 HH:MM") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Row { (1..7).forEach { d -> FilterChip(d in weekdays, { if (d in weekdays) weekdays.remove(d) else weekdays.add(d) }, label = { Text("一二三四五六日"[d - 1].toString()) }, modifier = Modifier.padding(end = 2.dp)) } }
+                    OutlinedTextField(time, { time = it }, label = { Text(L.t("时间 HH:MM", "Time HH:MM")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Row { (1..7).forEach { d -> FilterChip(d in weekdays, { if (d in weekdays) weekdays.remove(d) else weekdays.add(d) }, label = { Text(weekdayName(d)) }, modifier = Modifier.padding(end = 2.dp)) } }
                 }
-                "cron" -> OutlinedTextField(cron, { cron = it }, label = { Text("Cron 表达式（分 时 日 月 周）") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                "rrule" -> OutlinedTextField(rrule, { rrule = it }, label = { Text("DTSTART + RRULE 两行") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                "cron" -> OutlinedTextField(cron, { cron = it }, label = { Text(L.t("Cron 表达式（分 时 日 月 周）", "Cron expression (min hour day month weekday)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                "rrule" -> OutlinedTextField(rrule, { rrule = it }, label = { Text(L.t("DTSTART + RRULE 两行", "DTSTART + RRULE (two lines)")) }, minLines = 2, modifier = Modifier.fillMaxWidth())
             }
-            if (kind in setOf("at", "daily", "weekly", "cron")) OutlinedTextField(tz, { tz = it }, label = { Text("时区（IANA，如 Asia/Shanghai）") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Text("投递到", style = MaterialTheme.typography.labelLarge)
+            if (kind in setOf("at", "daily", "weekly", "cron")) OutlinedTextField(tz, { tz = it }, label = { Text(L.t("时区（IANA，如 Asia/Shanghai）", "Time zone (IANA, e.g. Asia/Shanghai)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Text(L.t("投递到", "Deliver to"), style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("session" to "指定会话", "new_once" to "新会话(复用)", "new" to "每次新会话").forEach { (k, l) -> FilterChip(targetKind == k, { targetKind = k }, label = { Text(l) }) }
+                listOf("session" to L.t("指定会话", "Specific session"), "new_once" to L.t("新会话(复用)", "New session (reused)"), "new" to L.t("每次新会话", "New session each time")).forEach { (k, l) -> FilterChip(targetKind == k, { targetKind = k }, label = { Text(l) }) }
             }
-            if (targetKind == "session") OutlinedTextField(targetSession, { targetSession = it }, label = { Text("会话 ID") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            if (targetKind == "session") OutlinedTextField(targetSession, { targetSession = it }, label = { Text(L.t("会话 ID", "Session ID")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             else {
-                OutlinedTextField(cwd, { cwd = it }, label = { Text("新会话工作目录（可空）") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(preset, { preset = it }, label = { Text("Agent 预设 ID（可空）") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(cwd, { cwd = it }, label = { Text(L.t("新会话工作目录（可空）", "New session working directory (optional)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(preset, { preset = it }, label = { Text(L.t("Agent 预设 ID（可空）", "Agent preset ID (optional)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
-            Row(verticalAlignment = Alignment.CenterVertically) { Text("启用", Modifier.weight(1f)); Switch(active, { active = it }) }
-            if (editing) Text("ID：${rec!!.str("id")} · 更新于 ${rec.str("updatedAt")}", style = MaterialTheme.typography.labelSmall)
+            Row(verticalAlignment = Alignment.CenterVertically) { Text(L.t("启用", "Enabled"), Modifier.weight(1f)); Switch(active, { active = it }) }
+            if (editing) Text(L.t("ID：${rec!!.str("id")} · 更新于 ${rec.str("updatedAt")}", "ID: ${rec!!.str("id")} · updated ${rec.str("updatedAt")}"), style = MaterialTheme.typography.labelSmall)
         }
     }
 }

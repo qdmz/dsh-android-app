@@ -1,5 +1,7 @@
 package com.qdmz.dsh.ui.components
 
+
+import com.qdmz.dsh.ui.L
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -50,9 +52,9 @@ fun formatCompact(n: Long): String {
 /** 毫秒时长：850 ms / 12.3 s / 4 分 12 秒 / 3 小时 5 分。 */
 fun formatDuration(ms: Long): String = when {
     ms < 1000 -> "$ms ms"
-    ms < 60_000 -> String.format(Locale.US, "%.1f 秒", ms / 1000.0)
-    ms < 3_600_000 -> "${ms / 60_000} 分 ${(ms / 1000) % 60} 秒"
-    else -> "${ms / 3_600_000} 小时 ${(ms / 60_000) % 60} 分"
+    ms < 60_000 -> String.format(Locale.US, L.t("%.1f 秒", "%.1f s"), ms / 1000.0)
+    ms < 3_600_000 -> L.t("${ms / 60_000} 分 ${(ms / 1000) % 60} 秒", "${ms / 60_000} min ${(ms / 1000) % 60} s")
+    else -> L.t("${ms / 3_600_000} 小时 ${(ms / 60_000) % 60} 分", "${ms / 3_600_000} h ${(ms / 60_000) % 60} min")
 }
 
 private val TIME_KEY = Regex("(?i)(at|time|ts|timestamp|date|expires|since|until)$")
@@ -136,7 +138,7 @@ fun highlightJson(el: JsonElement, pal: JsonPalette, maxChars: Int = 400_000): A
         }
     }
     walk(el, 0)
-    if (length > maxChars) append("\n… 已截断（内容过长）")
+    if (length > maxChars) append(L.t("\n… 已截断（内容过长）", "\n… truncated (too long)"))
 }
 
 fun prettyJson(el: JsonElement): String = Json { prettyPrint = true; prettyPrintIndent = "  " }.encodeToString(JsonElement.serializer(), el)
@@ -170,7 +172,7 @@ fun JsonTree(el: JsonElement?, name: String? = null, depth: Int = 0, startExpand
                 if (name != null) Text(name, style = MaterialTheme.typography.bodySmall, color = pal.key, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.width(6.dp))
                 Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(4.dp)) {
-                    Text(if (el is JsonObject) "{ $size 项 }" else "[ $size 条 ]", Modifier.padding(horizontal = 5.dp), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (el is JsonObject) L.t("{ $size 项 }", "{ $size keys }") else L.t("[ $size 条 ]", "[ $size items ]"), Modifier.padding(horizontal = 5.dp), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (!open) {
                     Spacer(Modifier.width(6.dp))
@@ -183,18 +185,18 @@ fun JsonTree(el: JsonElement?, name: String? = null, depth: Int = 0, startExpand
                     val arr = el as JsonArray
                     var shown by remember { mutableIntStateOf(50) }
                     arr.take(shown).forEachIndexed { i, v -> JsonTree(v, "#$i", depth + 1) }
-                    if (arr.size > shown) TextButton(onClick = { shown += 100 }, Modifier.padding(start = (14 * (depth + 1)).dp)) { Text("再显示 ${minOf(100, arr.size - shown)} 条（共 ${arr.size}）") }
+                    if (arr.size > shown) TextButton(onClick = { shown += 100 }, Modifier.padding(start = (14 * (depth + 1)).dp)) { Text(L.t("再显示 ${minOf(100, arr.size - shown)} 条（共 ${arr.size}）", "Show ${minOf(100, arr.size - shown)} more (${arr.size} total)")) }
                 }
             }
         }
         else -> Row(pad.fillMaxWidth().padding(start = 18.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.Top) {
-            if (name != null) Text("$name：", style = MaterialTheme.typography.bodySmall, color = pal.key)
+            if (name != null) Text(L.t("$name：", "$name: "), style = MaterialTheme.typography.bodySmall, color = pal.key)
             SelectionContainer(Modifier.weight(1f, fill = false)) {
                 val p = el as? JsonPrimitive
                 when {
                     el == null || el is JsonNull -> Text("null", style = MaterialTheme.typography.bodySmall, color = pal.nul, fontFamily = FontFamily.Monospace)
                     p != null && p.isString -> Text(p.content, style = MaterialTheme.typography.bodySmall, color = pal.string)
-                    p?.booleanOrNull != null -> StatusChip(if (p.boolean) "是 · true" else "否 · false", ok = if (p.boolean) true else null)
+                    p?.booleanOrNull != null -> StatusChip(if (p.boolean) L.t("是 · true", "Yes · true") else L.t("否 · false", "No · false"), ok = if (p.boolean) true else null)
                     p != null -> {
                         val f = friendlyLeaf(name, p)
                         Row(verticalAlignment = Alignment.CenterVertically) {

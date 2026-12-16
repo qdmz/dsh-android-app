@@ -24,20 +24,20 @@ object Pairing {
     fun parseInvite(raw: String): PairInvite {
         val text = raw.trim()
         val at = text.indexOf("data=")
-        if (!text.startsWith("dshpair://") || at < 0) throw IllegalArgumentException("这不是 DSH 配对二维码")
+        if (!text.startsWith("dshpair://") || at < 0) throw IllegalArgumentException(Tr.t("这不是 DSH 配对二维码", "This is not a DSH pairing QR code"))
         val jsonText = try {
             URLDecoder.decode(text.substring(at + 5).replace("+", "%2B"), "UTF-8")
         } catch (e: Exception) {
-            throw IllegalArgumentException("二维码内容损坏（URI 解码失败）")
+            throw IllegalArgumentException(Tr.t("二维码内容损坏（URI 解码失败）", "QR code content is corrupted (URI decoding failed)"))
         }
         val invite = try {
             DshJson.decodeFromString(PairInvite.serializer(), jsonText)
         } catch (e: Exception) {
-            throw IllegalArgumentException("二维码内容损坏（JSON 解析失败）")
+            throw IllegalArgumentException(Tr.t("二维码内容损坏（JSON 解析失败）", "QR code content is corrupted (JSON parsing failed)"))
         }
-        if (invite.type != "dsh-pair" || invite.instanceId.isBlank()) throw IllegalArgumentException("二维码缺少实例号，不是可用的配对码")
-        if (!TICKET_RE.matches(invite.ticket)) throw IllegalArgumentException("二维码缺少有效的配对票据（ticket）")
-        if (invite.proto != null && invite.proto != 2) throw IllegalArgumentException("这张二维码的协议版本不受支持，请在电脑上重新生成")
+        if (invite.type != "dsh-pair" || invite.instanceId.isBlank()) throw IllegalArgumentException(Tr.t("二维码缺少实例号，不是可用的配对码", "QR code has no instance ID; not a usable pairing code"))
+        if (!TICKET_RE.matches(invite.ticket)) throw IllegalArgumentException(Tr.t("二维码缺少有效的配对票据（ticket）", "QR code has no valid pairing ticket"))
+        if (invite.proto != null && invite.proto != 2) throw IllegalArgumentException(Tr.t("这张二维码的协议版本不受支持，请在电脑上重新生成", "This QR code's protocol version isn't supported; regenerate it on the computer"))
         return invite
     }
 
@@ -69,9 +69,9 @@ object Pairing {
     /** 执行配对。成功返回可落盘的 [HostSession]；失败抛 [ApiError] 或 [IllegalStateException]。 */
     fun pair(invite: PairInvite, identity: DeviceIdentity, platform: String = "Android", http: OkHttpClient = client): HostSession {
         val candidates = candidatesOf(invite)
-        if (candidates.isEmpty()) throw IllegalStateException("二维码没有可用的连接地址：请在电脑插件页配好中转或局域网直连，再重新生成二维码")
+        if (candidates.isEmpty()) throw IllegalStateException(Tr.t("二维码没有可用的连接地址：请在电脑插件页配好中转或局域网直连，再重新生成二维码", "QR code has no usable connection address: configure the relay or LAN direct in the computer's plugin page, then regenerate the QR code"))
         val ticket = Bytes.b64urlDecode(invite.ticket)
-        if (ticket.size != 32) throw IllegalStateException("二维码票据长度不对，请重新扫码")
+        if (ticket.size != 32) throw IllegalStateException(Tr.t("二维码票据长度不对，请重新扫码", "QR ticket has the wrong length; please scan again"))
         val pairKey = E2ee.derivePairKey(ticket, invite.instanceId)
         val plain = jsonOf(
             "deviceKey" to identity.deviceKey,
@@ -96,15 +96,15 @@ object Pairing {
             val (status, text) = try {
                 http.newCall(req).execute().use { it.code to (it.body?.string() ?: "") }
             } catch (e: IOException) {
-                lastNetworkError = "${cand.url}: ${e.message ?: "网络不通"}"
+                lastNetworkError = Tr.t("${cand.url}: ${e.message ?: "网络不通"}", "${cand.url}: ${e.message ?: "network unreachable"}")
                 continue
             } catch (e: IllegalArgumentException) {
-                lastNetworkError = "${cand.url}: 地址无效"
+                lastNetworkError = Tr.t("${cand.url}: 地址无效", "${cand.url}: invalid address")
                 continue
             }
             val body = parseJsonOrNull(text).obj()
             if (body == null) {
-                lastNetworkError = "${cand.url} 回包不是 JSON（HTTP $status）"
+                lastNetworkError = Tr.t("${cand.url} 回包不是 JSON（HTTP $status）", "${cand.url} replied with non-JSON (HTTP $status)")
                 continue
             }
             if (status >= 500 && body.boolOrNull("ok") == null) {
@@ -113,19 +113,19 @@ object Pairing {
             }
             if (status != 200) {
                 val code = body.str("code").ifEmpty { body.o("error").str("code") }
-                val msg = body.strOrNull("error") ?: body.o("error").str("message").ifEmpty { "配对失败（HTTP $status）" }
-                if (code == "legacy-pairing-retired") throw ApiError(status, code, "这张二维码已过期，请重新扫电脑面板上当前的二维码")
+                val msg = body.strOrNull("error") ?: body.o("error").str("message").ifEmpty { Tr.t("配对失败（HTTP $status）", "Pairing failed (HTTP $status)") }
+                if (code == "legacy-pairing-retired") throw ApiError(status, code, Tr.t("这张二维码已过期，请重新扫电脑面板上当前的二维码", "This QR code has expired; scan the QR code currently shown on the computer"))
                 throw ApiError(status, code, msg)
             }
             val sealedText = body.str("sealed")
-            if (sealedText.isEmpty()) throw ApiError(status, "pair-not-sealed", "宿主回包不是 v2 密文，已拒绝按明文读取凭据")
+            if (sealedText.isEmpty()) throw ApiError(status, "pair-not-sealed", Tr.t("宿主回包不是 v2 密文，已拒绝按明文读取凭据", "The host reply isn't v2 ciphertext; refused to read credentials as plain text"))
             val opened: JsonObject = try {
                 parseJsonOrNull(Bytes.utf8(E2ee.open(pairKey, Bytes.b64Decode(sealedText), E2ee.pairAad(invite.instanceId)))).obj()
                     ?: throw IllegalStateException()
             } catch (e: Exception) {
-                throw ApiError(status, "pair-open-failed", "配对回包解封失败（票据可能已过期），请重新扫码")
+                throw ApiError(status, "pair-open-failed", Tr.t("配对回包解封失败（票据可能已过期），请重新扫码", "Failed to decrypt the pairing reply (ticket may have expired); please scan again"))
             }
-            if (!opened.bool("ok") || opened.str("token").isEmpty()) throw ApiError(status, "pair-bad-payload", "配对回包缺少凭据字段")
+            if (!opened.bool("ok") || opened.str("token").isEmpty()) throw ApiError(status, "pair-bad-payload", Tr.t("配对回包缺少凭据字段", "Pairing reply is missing the credential field"))
             val merged = candidates.toMutableList()
             for (u in opened.strs("lanUrls")) {
                 val url = u.trimEnd('/')
@@ -146,6 +146,6 @@ object Pairing {
                 historyKey = opened.str("historyKey"),
             )
         }
-        throw IllegalStateException("所有连接地址都拨不通（最后错误：$lastNetworkError）。请确认电脑上 DSH 开着、中转已连接；手机不在同一 Wi-Fi 时局域网地址不通，需要走中转。")
+        throw IllegalStateException(Tr.t("所有连接地址都拨不通（最后错误：$lastNetworkError）。请确认电脑上 DSH 开着、中转已连接；手机不在同一 Wi-Fi 时局域网地址不通，需要走中转。", "All connection addresses failed (last error: $lastNetworkError). Make sure DSH is running on the computer and the relay is connected; LAN addresses don't work when the phone isn't on the same Wi-Fi, so the relay is needed."))
     }
 }

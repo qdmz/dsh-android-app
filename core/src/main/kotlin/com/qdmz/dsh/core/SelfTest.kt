@@ -6,9 +6,9 @@ object SelfTest {
 
     private inline fun step(name: String, expected: String, actual: () -> String): Step = try {
         val a = actual()
-        Step(name, a == expected, if (a == expected) a.take(64) else "期望 $expected\n实际 $a")
+        Step(name, a == expected, if (a == expected) a.take(64) else Tr.t("期望 $expected\n实际 $a", "Expected $expected\nActual $a"))
     } catch (e: Throwable) {
-        Step(name, false, "异常：${e.message ?: e.javaClass.simpleName}")
+        Step(name, false, Tr.t("异常：${e.message ?: e.javaClass.simpleName}", "Exception: ${e.message ?: e.javaClass.simpleName}"))
     }
 
     fun run(): List<Step> {

@@ -8,6 +8,16 @@
 > 功能蓝本与协议实现移植自本作者的鸿蒙客户端 [qdmz/dsh-harmony-app](https://github.com/qdmz/dsh-harmony-app)（E2EE 与配对已在真宿主上验证），
 > 后端契约来自 [WNLUO/dsh-mobile-plugin](https://github.com/WNLUO/dsh-mobile-plugin)（MIT）的 `docs/mobile-api-contract.md` 与 `lib/mobile/*`。
 
+## 截图
+
+> 以下为真机（Android 手机）实拍，来自早期版本 v1.0.0 / v1.0.1，界面细节与当前版本可能略有不同；电脑名、地址等已打码。
+
+| 侧边导航 | 对话（Markdown） | 插件管理 · 运行模块 | 插件市场 |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/01-drawer.jpg" width="200" alt="侧边导航"> | <img src="docs/screenshots/02-chat.jpg" width="200" alt="对话"> | <img src="docs/screenshots/03-plugins-installed.jpg" width="200" alt="插件管理"> | <img src="docs/screenshots/04-plugin-market.jpg" width="200" alt="插件市场"> |
+| **移动端插件 · 自更新** | **DeepSeek 账号** | **新建自建渠道 · 获取模型** | **安装技能** |
+| <img src="docs/screenshots/05-mobile-plugin-update.jpg" width="200" alt="移动端插件"> | <img src="docs/screenshots/06-deepseek-account.jpg" width="200" alt="DeepSeek 账号"> | <img src="docs/screenshots/07-custom-channel.jpg" width="200" alt="自建渠道"> | <img src="docs/screenshots/08-install-skill.jpg" width="200" alt="安装技能"> |
+
 ## 下载
 
 - 最新版 APK：<https://github.com/qdmz/dsh-android-app/releases/latest>
@@ -55,6 +65,8 @@ dsh web --no-open --port 3080 \
 
 ## 功能
 
+> **v1.0.4**：修复内置浏览器白屏（回环代理在宿主关管道时丢掉未写完的响应；网页版本机端口必须与电脑 web 端口一致），失败时显示诊断页（HTTP 码 · 宿主错误码 · 端点 · 复制诊断）与加载进度；全部页面英文化（含错误说明与诊断）。
+>
 > **v1.0.3 新增**：离线缓存（按电脑隔离，断网也能看会话和消息、记住阅读位置）、排队消息编辑 / 撤回 / 改为插话、插话 / 排队行标记、本轮结束摘要卡、专门的默认模型选择器（写后读回校验）、宿主语音识别（手机识别兜底）、桌面小组件、旁问 / 团队模式 / 定时任务详情 / Git 概览 / 移动会话、接口控制台写操作二次确认与 JSON 实时校验。
 
 | 模块 | 功能 |

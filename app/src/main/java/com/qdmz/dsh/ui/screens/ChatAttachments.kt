@@ -1,5 +1,7 @@
 package com.qdmz.dsh.ui.screens
 
+
+import com.qdmz.dsh.ui.L
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
@@ -62,7 +64,7 @@ suspend fun prepareAttachment(ctx: Context, api: DshApi, uri: Uri, asImage: Bool
                 return@withContext Outgoing(id, name, mediaType, bytes.size.toLong(), base64 = java.util.Base64.getEncoder().encodeToString(bytes), preview = preview)
             }
             val r = api.upload(name, bytes.size.toLong(), { off, len -> bytes.copyOfRange(off.toInt(), off.toInt() + len) }, null, sessionId) {
-                progress("上传 ${formatBytes(it)}/${formatBytes(bytes.size.toLong())}")
+                progress(L.t("上传 ${formatBytes(it)}/${formatBytes(bytes.size.toLong())}", "Uploading ${formatBytes(it)}/${formatBytes(bytes.size.toLong())}"))
             }
             return@withContext Outgoing(id, name, mediaType, bytes.size.toLong(), uploadId = r.str("uploadId"), preview = preview)
         }
@@ -77,7 +79,7 @@ suspend fun prepareAttachment(ctx: Context, api: DshApi, uri: Uri, asImage: Bool
                 while (got < len) { val k = stream.read(buf, got, len - got); if (k < 0) break; got += k }
                 pos += got
                 if (got == len) buf else buf.copyOf(got)
-            }, null, sessionId) { progress("上传 ${name.take(16)} ${formatBytes(it)}/${formatBytes(size)}") }
+            }, null, sessionId) { progress(L.t("上传 ${name.take(16)} ${formatBytes(it)}/${formatBytes(size)}", "Uploading ${name.take(16)} ${formatBytes(it)}/${formatBytes(size)}")) }
             Outgoing(id, r.str("name").ifBlank { name }, mime, r.long("bytes", size), hostPath = r.str("path"))
         } finally { stream.close() }
     }
@@ -87,7 +89,7 @@ suspend fun exportLog(ctx: Context, api: DshApi, sessionId: String) {
     val r = api.sessionLog(sessionId)
     val fileName = r.fileName.ifBlank { "dsh-session-${sessionId.takeLast(8)}.zip" }
     withContext(Dispatchers.IO) { saveToDownloads(ctx, fileName, r.bytes, r.mediaType.ifBlank { "application/zip" }) }
-    toast(ctx, "已保存到 下载/DSH/$fileName（${formatBytes(r.bytes.size.toLong())}）")
+    toast(ctx, L.t("已保存到 下载/DSH/$fileName（${formatBytes(r.bytes.size.toLong())}）", "Saved to Download/DSH/$fileName (${formatBytes(r.bytes.size.toLong())})"))
 }
 
 fun saveToDownloads(ctx: Context, fileName: String, bytes: ByteArray, mime: String) {
@@ -97,7 +99,7 @@ fun saveToDownloads(ctx: Context, fileName: String, bytes: ByteArray, mime: Stri
             put(MediaStore.Downloads.MIME_TYPE, mime)
             put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/DSH")
         }
-        val uri = ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw IllegalStateException("无法写入下载目录")
+        val uri = ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw IllegalStateException(L.t("无法写入下载目录", "Can't write to the Download folder"))
         ctx.contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
     } else {
         val dir = ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)!!

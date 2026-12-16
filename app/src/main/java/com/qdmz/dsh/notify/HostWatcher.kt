@@ -1,5 +1,7 @@
 package com.qdmz.dsh.notify
 
+
+import com.qdmz.dsh.ui.L
 import android.content.Context
 import com.qdmz.dsh.core.ApiClient
 import com.qdmz.dsh.core.API_PREFIX
@@ -142,7 +144,7 @@ object HostWatcher {
             lastState[id] = now
             if (!primed || !notify || before == now) continue
             if (AppState.appInForeground && AppState.openSessionId == id) continue
-            val title = s.str("title").ifBlank { "会话" }
+            val title = s.str("title").ifBlank { L.t("会话", "Sessions") }
             val isSub = s.str("parentSessionId").isNotEmpty() || s.str("parentId").isNotEmpty()
             val st = AppState.store
             when {
@@ -150,15 +152,15 @@ object HostWatcher {
                 (now.startsWith("done:") || now.startsWith("error:")) && isSub && !st.notifySubagent -> {}
                 (now.startsWith("done:") || now.startsWith("error:")) && !isSub && !st.notifyDone -> {}
                 isSub && now.startsWith("done:") && (before == "running" || before?.startsWith("pending") == true) ->
-                    Notifier.notifySession(ctx, id, "子代理已完成 · $title", s.o("lastMessage").str("text").take(120).ifBlank { "点按查看" } + "（AI 生成）", false, Notifier.CH_SUBAGENT)
+                    Notifier.notifySession(ctx, id, L.t("子代理已完成 · $title", "Subagent finished · $title"), s.o("lastMessage").str("text").take(120).ifBlank { L.t("点按查看", "Tap to view") } + L.t("（AI 生成）", " (AI generated)"), false, Notifier.CH_SUBAGENT)
                 now.startsWith("pending:") -> {
-                    val what = when (now.removePrefix("pending:")) { "approval" -> "等待你审批工具调用"; "plan-review" -> "计划等你评审"; else -> "有问题等你回答" }
+                    val what = when (now.removePrefix("pending:")) { "approval" -> L.t("等待你审批工具调用", "Waiting for your tool-call approval"); "plan-review" -> L.t("计划等你评审", "A plan is waiting for your review"); else -> L.t("有问题等你回答", "A question is waiting for your answer") }
                     Notifier.notifySession(ctx, id, title, what, attention = true)
                 }
-                now.startsWith("error:") && before == "running" -> Notifier.notifySession(ctx, id, title, "本轮出错：" + s.o("lastTurnError").str("message").ifBlank { "请打开查看" }, false)
+                now.startsWith("error:") && before == "running" -> Notifier.notifySession(ctx, id, title, L.t("本轮出错：", "This turn failed: ") + s.o("lastTurnError").str("message").ifBlank { L.t("请打开查看", "Open to view") }, false)
                 now.startsWith("done:") && (before == "running" || before?.startsWith("pending") == true) -> {
                     val preview = s.o("lastMessage").str("text").take(120)
-                    Notifier.notifySession(ctx, id, "$title · 已完成", preview.ifBlank { "AI 已回复，点按查看" } + "（AI 生成）", false)
+                    Notifier.notifySession(ctx, id, L.t("$title · 已完成", "$title · done"), preview.ifBlank { L.t("AI 已回复，点按查看", "AI replied, tap to view") } + L.t("（AI 生成）", " (AI generated)"), false)
                 }
             }
         }
