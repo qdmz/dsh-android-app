@@ -1,0 +1,13 @@
+{
+  "name": "dsh-server-browser",
+  "version": "1.0.6",
+  "private": true,
+  "description": "DSH server browser: noVNC viewer + WebSocket bridge + status API + Playwright MCP (CDP) for a headed Chromium on a Linux server",
+  "license": "MIT",
+  "type": "commonjs",
+  "dependencies": {
+    "@novnc/novnc": "1.7.0",
+    "@playwright/mcp": "0.0.87",
+    "ws": "8.18.3"
+  }
+}

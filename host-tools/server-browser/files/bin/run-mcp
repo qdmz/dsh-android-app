@@ -1,0 +1,12 @@
+#!/bin/bash
+# Playwright MCP（Streamable HTTP，127.0.0.1:$MCP_PORT/mcp），经 CDP 连「已经开着的」那个 Chromium，
+# 不自己再起浏览器——agent 与手机看到/操作的是同一个窗口、同一套 cookie。
+. "$(dirname "$0")/common.sh"
+mkdir -p "$STATE_DIR/mcp-output"
+cd "$STATE_DIR" || exit 1
+# shellcheck disable=SC2086
+exec "$NODE_BIN" "$APP_DIR/node_modules/@playwright/mcp/cli.js" \
+  --host 127.0.0.1 --port "$MCP_PORT" \
+  --cdp-endpoint "http://127.0.0.1:$CDP_PORT" \
+  --output-dir "$STATE_DIR/mcp-output" \
+  ${MCP_EXTRA_ARGS:-}

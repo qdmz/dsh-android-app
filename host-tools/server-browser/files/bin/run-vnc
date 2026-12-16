@@ -1,0 +1,11 @@
+#!/bin/bash
+# x11vnc：只绑 127.0.0.1，可共享（手机查看页与其他本机 VNC 客户端可同时看）
+. "$(dirname "$0")/common.sh"
+if [ "$DISPLAY_BACKEND" = "xvnc" ]; then log "Xvnc backend provides VNC itself; nothing to do"; exec sleep infinity; fi
+wait_display || exit 1
+PW=(-nopw)
+[ -n "${VNC_PASSWORD_FILE:-}" ] && [ -r "$VNC_PASSWORD_FILE" ] && PW=(-rfbauth "$VNC_PASSWORD_FILE")
+AUTH=()
+[ -n "${XAUTHORITY:-}" ] && AUTH=(-auth "$XAUTHORITY")
+exec "$X11VNC_BIN" -display "$DISPLAY" "${AUTH[@]}" -localhost -rfbport "$VNC_PORT" -forever -shared \
+  -noxdamage -cursor arrow -nowf -noxrecord -quiet "${PW[@]}" ${X11VNC_EXTRA_ARGS:-}

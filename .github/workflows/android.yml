@@ -38,10 +38,13 @@ jobs:
         run: |
           REF="${{ github.event.inputs.release_tag }}"
           if [ -z "$REF" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then REF="${GITHUB_REF#refs/tags/}"; fi
-          if [ -n "$REF" ]; then NAME="${REF#v}"; else NAME="1.0.5"; fi
+          if [ -n "$REF" ]; then NAME="${REF#v}"; else NAME="1.0.6"; fi
           echo "tag=$REF" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "DSH_VERSION_NAME=$NAME" >> "$GITHUB_ENV"
+
+      - name: Server browser installer check (payload in sync + syntax)
+        run: bash host-tools/server-browser/verify-payload.sh
 
       - name: Unit tests (protocol vectors, pairing, envelopes)
         run: ./gradlew --no-daemon :core:test :app:testReleaseUnitTest

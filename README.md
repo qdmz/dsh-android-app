@@ -93,6 +93,20 @@ dsh web --no-open --port 3080 \
 | 设备与连接 | 当前电脑信息、连接线路管理、宿主状态、多台电脑切换、配对另一台、解除配对（吊销凭据）、已配对设备吊销、**中转与局域网配置**（开关、地址、端口、策略、重连、诊断、探测、检查端口、重启边车）、收件箱清理与自动清理、过程播报开关 |
 | 其它 | 分享到 App（发到新对话 / 上传到工作区）、平板与横屏双栏 + 侧栏导航、屏幕方向与布局设置、语言切换（简体中文 / English，逐步覆盖）、通知分类开关（审批 / 完成 / 子代理）、App 内更新、用量统计、**接口控制台**（对任意契约端点发加密请求；POST 写操作二次确认、请求体 JSON 实时校验与格式化、可直接粘贴完整路径并自动拆出查询参数）、浅色 / 深色 / 动态取色主题、本地通知（审批 / 提问 / 完成 / 出错）、后台保持连接（前台服务） |
 
+## 服务器浏览器（1.0.6+）
+
+在 DSH 宿主所在的 Linux 服务器上常驻一个有界面的 Chromium：手机「服务器浏览器」页实时查看 / 点击 / 输入（登录、过验证码），DSH agent 经 Playwright MCP 操作**同一个浏览器、同一套 cookie**。所有端口只绑 127.0.0.1，手机经加密预览管道访问。
+
+在服务器上一行安装（Debian/Ubuntu/CentOS/Rocky/Alma/openEuler/EulerOS，x86_64/arm64）：
+
+```bash
+curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/server-browser/install.sh | sudo bash
+# GitHub 备用：curl -fsSL https://raw.githubusercontent.com/qdmz/dsh-android-app/main/host-tools/server-browser/install.sh | sudo bash
+# 同时装本机代理（内置浏览器「经 DSH 宿主」线路用）：… | sudo bash -s -- --with-proxy
+```
+
+装好后在 App「服务器浏览器」页点「把 Playwright MCP 加到 DSH」（或服务器上 `sudo dsh-browser register-dsh` 后重启 DSH），新会话里 agent 就有 `mcp__browser__*` 工具。管理命令 `dsh-browser status|logs|restart|open|password|resolution|uninstall`。详见 [host-tools/server-browser](host-tools/server-browser/README.md)。
+
 ## 契约不支持 / 未实现的部分
 
 **契约本身不支持（App 无法做到）**

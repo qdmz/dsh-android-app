@@ -54,6 +54,8 @@ import androidx.webkit.WebViewFeature
 import com.qdmz.dsh.core.*
 import com.qdmz.dsh.data.AppState
 import com.qdmz.dsh.ui.DrawerButton
+import com.qdmz.dsh.ui.Nav
+import com.qdmz.dsh.ui.Route
 import com.qdmz.dsh.ui.components.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -498,6 +500,7 @@ fun BrowserScreen() {
                         trailingIcon = { RadioButton(route == "host", null) }, onClick = { moreMenu = false; setRoute("host") })
                     DropdownMenuItem(text = { Text(L.t("宿主代理端口：", "Host proxy port: ") + hostProxyPort.ifBlank { L.t("未设置", "not set") }) }, leadingIcon = { Icon(Icons.Default.SettingsEthernet, null) }, onClick = { moreMenu = false; proxyPortDialog = true })
                     HorizontalDivider()
+                    DropdownMenuItem(text = { Text(L.t("服务器浏览器", "Server browser")) }, leadingIcon = { Icon(Icons.Default.Computer, null) }, onClick = { moreMenu = false; Nav.root(Route.ServerBrowser) })
                     DropdownMenuItem(text = { Text(L.t("复制诊断", "Copy diagnostics")) }, leadingIcon = { Icon(Icons.Default.BugReport, null) }, onClick = { moreMenu = false; copyDiag() })
                 }
             }
@@ -786,6 +789,7 @@ fun BrowserScreen() {
                     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()).padding(8.dp)) {
                         InfoBanner(L.t("地址栏可输入：端口（如 5173）或 localhost:3000/路径、私网地址 → 经加密通道打开电脑上的网页；其它网址（如 example.com）→ 按左侧图标选的线路打开：手机直连，或经 DSH 宿主上的代理。",
                             "Address bar accepts: a port (e.g. 5173), localhost:3000/path or a private address → opened on your computer through the encrypted channel; any other URL (e.g. example.com) → opened via the route chosen by the left icon: phone direct, or through a proxy on the DSH host."), "info")
+                        NavRow(Icons.Default.Computer, L.t("服务器浏览器", "Server browser"), L.t("宿主服务器上常驻的 Chromium：实时查看、点击、输入，DSH agent 经 Playwright MCP 操作同一个浏览器", "A Chromium running on the host server: watch, tap and type live; the DSH agent drives the same browser via Playwright MCP")) { Nav.root(Route.ServerBrowser) }
                         NavRow(Icons.Default.Dashboard, L.t("打开 DSH 网页版", "Open DSH web UI"), L.t("电脑上 DSH 的完整管理界面，含全部插件页面（需要「管理」权限）", "The full DSH admin UI on your computer, including all plugin pages (requires Manage permission)")) { lastAction = { openWebapp() }; openWebapp() }
                         NavRow(if (route == "host") Icons.Default.Dns else Icons.Default.PhoneAndroid, L.t("公网网址线路：", "Public URL route: ") + routeLabel(route),
                             if (route == "host") (if (hostProxyPort.isBlank()) L.t("还没设置宿主代理端口，点此设置", "Host proxy port not set — tap to set") else L.t("宿主本机代理端口 $hostProxyPort · 点此修改", "Host proxy port $hostProxyPort · tap to change"))

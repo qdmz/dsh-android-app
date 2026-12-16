@@ -1,0 +1,43 @@
+#!/bin/bash
+# 有界面的 Chromium：固定 profile（cookie/登录长期保留），CDP 只绑 127.0.0.1:$CDP_PORT
+. "$(dirname "$0")/common.sh"
+wait_display || exit 1
+[ -n "${CHROMIUM_BIN:-}" ] || { log "CHROMIUM_BIN not set in $CONF"; exit 1; }
+mkdir -p "$PROFILE_DIR"
+export HOME="${HOME:-$STATE_DIR}"
+# 上次被杀/断电：清掉单例锁，并把「恢复页面？」气泡的 Crashed 状态改回 Normal
+rm -f "$PROFILE_DIR"/Singleton{Lock,Socket,Cookie} 2>/dev/null
+[ -f "$PROFILE_DIR/Default/Preferences" ] && sed -i 's/"exit_type":"Crashed"/"exit_type":"Normal"/; s/"exited_cleanly":false/"exited_cleanly":true/' "$PROFILE_DIR/Default/Preferences" 2>/dev/null
+
+# 窗口尺寸用 DIP：屏幕像素 ÷ 缩放。Chromium 普通窗口最窄约 500 DIP，缩放过大时自动压到能放下整个窗口
+SCALE_EFF=$(awk -v w="$SCREEN_W" -v s="${SCALE:-1}" 'BEGIN{ if (s<=0) s=1; m=w/500; if (s>m) s=m; if (s<1) s=1; printf "%.3f", s }')
+WIN=$(awk -v w="$SCREEN_W" -v h="$SCREEN_H" -v s="$SCALE_EFF" 'BEGIN{ printf "%d,%d", w/s, h/s }')
+FLAGS=(
+  --user-data-dir="$PROFILE_DIR"
+  --remote-debugging-address=127.0.0.1
+  --remote-debugging-port="$CDP_PORT"
+  --no-first-run --no-default-browser-check --disable-default-apps
+  --password-store=basic --disable-dev-shm-usage
+  --hide-crash-restore-bubble --disable-session-crashed-bubble
+  --disable-features=Translate,MediaRouter,DialMediaRouteProvider
+  --window-position=0,0 --window-size="$WIN"
+  --force-device-scale-factor="$SCALE_EFF"
+  --lang="${BROWSER_LANG:-zh-CN}"
+  --autoplay-policy=no-user-gesture-required
+)
+# 沙箱：root 运行或系统禁止非特权 user namespace（如 Ubuntu 24.04 的 AppArmor 限制）时只能关掉
+case "${CHROMIUM_SANDBOX:-auto}" in
+  off|0|no) FLAGS+=(--no-sandbox) ;;
+  on|1|yes) ;;
+  *)
+    if [ "$(id -u)" = 0 ] || [ "$(cat /proc/sys/user/max_user_namespaces 2>/dev/null || echo 1)" = 0 ] \
+       || [ "$(cat /proc/sys/kernel/unprivileged_userns_clone 2>/dev/null || echo 1)" = 0 ] \
+       || [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || echo 0)" = 1 ]; then
+      FLAGS+=(--no-sandbox)
+    fi ;;
+esac
+[ "${CHROMIUM_KIOSK:-0}" = 1 ] && FLAGS+=(--kiosk)
+[ -n "${CHROMIUM_PROXY:-}" ] && FLAGS+=(--proxy-server="$CHROMIUM_PROXY")
+[ -n "${CHROMIUM_USER_AGENT:-}" ] && FLAGS+=(--user-agent="$CHROMIUM_USER_AGENT")
+# shellcheck disable=SC2086
+exec "$CHROMIUM_BIN" "${FLAGS[@]}" ${CHROMIUM_EXTRA_FLAGS:-} "${START_URL:-about:blank}"

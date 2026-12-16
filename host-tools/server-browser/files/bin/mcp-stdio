@@ -1,0 +1,6 @@
+#!/bin/bash
+# stdio 版 Playwright MCP（给只支持 stdio 的客户端；DSH 推荐用 HTTP 版 http://127.0.0.1:8931/mcp）
+. "$(dirname "$0")/common.sh"
+# shellcheck disable=SC2086
+exec "$NODE_BIN" "$APP_DIR/node_modules/@playwright/mcp/cli.js" --cdp-endpoint "http://127.0.0.1:$CDP_PORT" \
+  --output-dir "${TMPDIR:-/tmp}/dsh-browser-mcp" ${MCP_EXTRA_ARGS:-} "$@"

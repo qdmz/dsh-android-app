@@ -1,0 +1,143 @@
+#!/bin/bash
+# dsh-browser —— DSH 服务器浏览器管理命令
+#   dsh-browser status              各服务与端口状态
+#   dsh-browser start|stop|restart  启停全部服务（dsh-browser.target）
+#   dsh-browser logs [chromium|vnc|xvfb|web|mcp|proxy]   看日志（-f 跟随）
+#   dsh-browser open <网址>          让服务器浏览器打开网址
+#   dsh-browser password set|clear  设置/清除 VNC 密码
+#   dsh-browser resolution <宽x高> [缩放]   改分辨率（如 720x1560 1.4 / 1280x800 1）
+#   dsh-browser mcp                 显示给 DSH 用的 MCP 配置
+#   dsh-browser register-dsh [cordis.patch.yml 路径]   把 MCP 服务器写进 DSH profile
+#   dsh-browser unregister-dsh [路径]                 移除上面写入的那段
+#   dsh-browser uninstall [--purge] 卸载（--purge 连同浏览器资料/配置一起删）
+set -u
+SELF_DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+. "$SELF_DIR/common.sh"
+SERVICES="dsh-browser-xvfb dsh-browser-vnc dsh-browser-chromium dsh-browser-web dsh-browser-mcp dsh-browser-proxy"
+need_root() { [ "$(id -u)" = 0 ] || { echo "需要 root：sudo dsh-browser $* / run with sudo" >&2; exit 1; }; }
+api() { curl -fsS -m 10 --noproxy '*' "$@"; }
+
+set_conf() { # set_conf KEY VALUE
+  local k="$1" v="$2"
+  if grep -q "^$k=" "$CONF" 2>/dev/null; then sed -i "s|^$k=.*|$k=$(printf '%q' "$v" | sed 's/[|&]/\\&/g')|" "$CONF"
+  else printf '%s=%q\n' "$k" "$v" >> "$CONF"; fi
+}
+
+mcp_block() {
+  cat <<EOF
+# >>> dsh-server-browser (managed by dsh-browser) >>>
+- insert:
+    - id: mcp-server-browser
+      name: '@deepseek-ai/dsh-mcp-manager/server'
+      config:
+        serverName: browser
+        transport: streamable-http
+        url: http://127.0.0.1:$MCP_PORT/mcp
+        startupTimeoutMs: 60000
+# <<< dsh-server-browser <<<
+EOF
+}
+
+find_patch_files() {
+  local homes=() h
+  [ -n "${DSH_HOME:-}" ] && echo "$DSH_HOME/profiles/web/cordis.patch.yml"
+  [ -n "${SUDO_USER:-}" ] && homes+=("$(getent passwd "$SUDO_USER" | cut -d: -f6)")
+  homes+=("$HOME" /root)
+  while IFS=: read -r _ _ uid _ _ dir _; do [ "$uid" -ge 1000 ] 2>/dev/null && homes+=("$dir"); done < /etc/passwd
+  for h in "${homes[@]}"; do [ -f "$h/.dsh/profiles/web/cordis.patch.yml" ] && echo "$h/.dsh/profiles/web/cordis.patch.yml"; done | awk '!s[$0]++'
+}
+
+register_dsh() {
+  local f="${1:-}"
+  if [ -z "$f" ]; then
+    mapfile -t cands < <(find_patch_files)
+    if [ "${#cands[@]}" -eq 0 ]; then echo "没找到 DSH 的 profile（~/.dsh/profiles/web/cordis.patch.yml）。请指定路径：dsh-browser register-dsh /path/to/cordis.patch.yml，或在 App「服务器浏览器」页点「加到 DSH」。" >&2; return 1; fi
+    if [ "${#cands[@]}" -gt 1 ]; then printf '找到多个 DSH profile，请指定其中一个：\n'; printf '  %s\n' "${cands[@]}"; return 1; fi
+    f="${cands[0]}"
+  fi
+  [ -f "$f" ] || { echo "文件不存在：$f" >&2; return 1; }
+  if grep -q '>>> dsh-server-browser' "$f"; then echo "已写入过：$f"; return 0; fi
+  if grep -q "127.0.0.1:$MCP_PORT/mcp" "$f"; then echo "这个 profile 里已经有 browser MCP 服务器（多半是 App 里一键添加的），无需再写：$f"; return 0; fi
+  cp -p "$f" "$f.bak.$(date +%Y%m%d%H%M%S)"
+  local body; body=$(grep -v '^[[:space:]]*#' "$f" | grep -v '^[[:space:]]*$' || true)
+  if [ -z "$body" ] || [ "$(echo "$body" | tr -d '[:space:]')" = "[]" ]; then
+    { grep '^[[:space:]]*#' "$f" || true; mcp_block; } > "$f.tmp" && cat "$f.tmp" > "$f" && rm -f "$f.tmp"
+  elif echo "$body" | head -1 | grep -q '^- '; then
+    { cat "$f"; echo; mcp_block; } > "$f.tmp" && cat "$f.tmp" > "$f" && rm -f "$f.tmp"
+  else
+    echo "这个 patch 文件不是 YAML 列表格式，没有自动修改：$f" >&2; echo "请手动把下面这段加进去：" >&2; mcp_block >&2; return 1
+  fi
+  echo "已写入 DSH MCP 服务器「browser」→ $f"
+  echo "重启 DSH 宿主后生效（新会话里 agent 会多出 mcp__browser__* 工具）。"
+}
+
+unregister_dsh() {
+  local files=() f
+  if [ -n "${1:-}" ]; then files=("$1"); else mapfile -t files < <(find_patch_files); fi
+  for f in "${files[@]}"; do
+    grep -q '>>> dsh-server-browser' "$f" 2>/dev/null || continue
+    sed -i '/# >>> dsh-server-browser/,/# <<< dsh-server-browser/d' "$f"
+    if [ -z "$(grep -v '^[[:space:]]*#' "$f" | grep -v '^[[:space:]]*$')" ]; then echo '[]' >> "$f"; fi
+    echo "已从 $f 移除 browser MCP 服务器"
+  done
+}
+
+cmd="${1:-status}"; shift || true
+case "$cmd" in
+  status)
+    for s in $SERVICES; do
+      systemctl list-unit-files "$s.service" >/dev/null 2>&1 || continue
+      printf '%-24s %s\n' "$s" "$(systemctl is-active "$s" 2>/dev/null)"
+    done
+    echo "---"
+    api "http://127.0.0.1:$WEB_PORT/api/status" 2>/dev/null || {
+      echo "查看页服务（127.0.0.1:$WEB_PORT）没有响应"
+      for p in "CDP:$CDP_PORT" "VNC:$VNC_PORT" "MCP:$MCP_PORT"; do port_up "${p#*:}" && echo "${p%%:*} ${p#*:} up" || echo "${p%%:*} ${p#*:} down"; done
+    }
+    echo ;;
+  start|stop) need_root "$cmd"; systemctl "$cmd" dsh-browser.target ;;
+  restart) need_root restart; systemctl restart $(for s in $SERVICES; do systemctl is-enabled "$s" >/dev/null 2>&1 && echo "$s"; done) ;;
+  logs)
+    if [ -n "${1:-}" ] && [ "${1#-}" = "$1" ]; then u="dsh-browser-$1"; shift; exec journalctl -u "$u" -n 200 --no-pager "$@"; fi
+    exec journalctl $(for s in $SERVICES; do echo "-u $s"; done) -n 200 --no-pager "$@" ;;
+  open) [ -n "${1:-}" ] || { echo "用法：dsh-browser open <网址>"; exit 1; }
+    api -H 'content-type: application/json' -d "$(printf '{"url":"%s"}' "$1")" "http://127.0.0.1:$WEB_PORT/api/navigate"; echo ;;
+  password)
+    need_root password
+    PWF="${VNC_PASSWORD_FILE:-/etc/dsh-browser/vncpasswd}"
+    case "${1:-}" in
+      set)
+        read -r -s -p "新 VNC 密码 / new VNC password (6-8 chars): " p1; echo
+        [ -n "$p1" ] || exit 1
+        if command -v x11vnc >/dev/null; then x11vnc -storepasswd "$p1" "$PWF" >/dev/null 2>&1
+        elif command -v vncpasswd >/dev/null; then printf '%s\n' "$p1" | vncpasswd -f > "$PWF"
+        else echo "没有 x11vnc / vncpasswd，无法生成密码文件" >&2; exit 1; fi
+        chown root:dsh-browser "$PWF" 2>/dev/null; chmod 640 "$PWF"; set_conf VNC_PASSWORD_FILE "$PWF"
+        systemctl restart dsh-browser-vnc dsh-browser-xvfb dsh-browser-web 2>/dev/null; echo "已设置。App 查看页首次连接会提示输入密码。" ;;
+      clear) rm -f "$PWF"; set_conf VNC_PASSWORD_FILE ""; systemctl restart dsh-browser-vnc dsh-browser-xvfb dsh-browser-web 2>/dev/null; echo "已清除（VNC 仍只接受本机连接）。" ;;
+      *) echo "用法：dsh-browser password set|clear" ;;
+    esac ;;
+  resolution)
+    need_root resolution
+    [[ "${1:-}" =~ ^[0-9]{3,5}x[0-9]{3,5}$ ]] || { echo "用法：dsh-browser resolution 720x1560 [1.4]"; exit 1; }
+    set_conf RESOLUTION "$1"; [ -n "${2:-}" ] && set_conf SCALE "$2"
+    systemctl restart dsh-browser-xvfb; sleep 1; systemctl restart dsh-browser-vnc dsh-browser-chromium dsh-browser-web; echo "已改为 $1 ${2:-}" ;;
+  mcp)
+    cat <<EOF
+DSH MCP 服务器（推荐 HTTP）：
+  名称 / ID : browser
+  传输      : streamable-http
+  地址      : http://127.0.0.1:$MCP_PORT/mcp
+stdio 方式（备选）：
+  命令      : $SELF_DIR/mcp-stdio
+通用 JSON：
+  {"mcpServers":{"browser":{"url":"http://127.0.0.1:$MCP_PORT/mcp"}}}
+写进 DSH profile：sudo dsh-browser register-dsh
+EOF
+    ;;
+  register-dsh) need_root register-dsh; register_dsh "${1:-}" ;;
+  unregister-dsh) need_root unregister-dsh; unregister_dsh "${1:-}" ;;
+  uninstall) need_root uninstall; exec bash "$SELF_DIR/../uninstall.sh" "$@" ;;
+  -h|--help|help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) echo "未知命令：$cmd（dsh-browser help）"; exit 1 ;;
+esac

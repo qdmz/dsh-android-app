@@ -1,0 +1,6 @@
+#!/bin/bash
+# 手机查看页 + WebSocket⇄VNC + 状态/输入 API，只绑 127.0.0.1:$WEB_PORT
+. "$(dirname "$0")/common.sh"
+export WEB_HOST=127.0.0.1 WEB_PORT VNC_PORT CDP_PORT MCP_PORT PROXY_PORT RESOLUTION SCALE VNC_PASSWORD_FILE
+cd "$APP_DIR" || exit 1
+exec "$NODE_BIN" "$APP_DIR/server.js"

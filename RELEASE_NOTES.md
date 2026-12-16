@@ -1,3 +1,39 @@
+## DSH 移动端 v1.0.6（versionCode: 11）
+
+**新功能：服务器浏览器**
+- 在 DSH 宿主所在的 Linux 服务器上常驻一个有界面的 Chromium（Xvfb :99 + x11vnc + noVNC 查看页 + Playwright MCP），手机侧栏 / 概览 / 浏览器菜单进入「服务器浏览器」，经加密预览管道实时查看、点击、滑动。
+- 查看页为手机优化：后退 / 前进 / 刷新 / 地址栏 / 标签页切换；文字输入框经 CDP 直接输入（支持中文输入法），常用按键（回车、退格、Tab、Esc、方向、翻页），粘贴手机剪贴板、复制网页选中文字。
+- 状态卡：显示、VNC、Chromium（CDP）、标签页与当前页、Playwright MCP、本机代理是否在线；未安装 / 部分服务未运行 / 通道未建立分别给出说明、管理命令与复制诊断。
+- 一键「把 Playwright MCP 加到 DSH」：写入宿主 mcp-manager 设置 servers.browser（Streamable HTTP，http://127.0.0.1:8931/mcp），即时生效；agent 新会话里就有 mcp__browser__* 工具，与你操作同一个浏览器、同一套 cookie。附示例提示词（点即复制）。
+- 服务器端一行安装（Debian/Ubuntu/CentOS/Rocky/Alma/openEuler/EulerOS，x86_64/arm64，systemd 开机自启，全部端口只绑 127.0.0.1）：
+  `curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/server-browser/install.sh | sudo bash`
+  （GitHub 备用：`https://raw.githubusercontent.com/qdmz/dsh-android-app/main/host-tools/server-browser/install.sh`；加 `-s -- --with-proxy` 同时装内置浏览器「经 DSH 宿主」线路用的本机代理 127.0.0.1:8888）。管理命令 `dsh-browser`，说明见 host-tools/server-browser/README.md。
+
+**验证情况**
+- 沙箱（arm64 Debian）里跑通 Xvfb + x11vnc + Chromium + 查看页 + Playwright MCP，对局域网测试宿主（未连中转）经预览管道打开查看页、读状态、一键加 MCP 并由 agent 调用 mcp__browser__browser_navigate 成功；安装脚本做过 curl | bash 的桩环境干跑（apt/systemctl 为桩）。真实服务器上的完整安装、手机真机与中转线路上的表现尚未验证。
+
+用同一签名证书，可直接覆盖安装 1.0.x（App 内「检查更新」即可升级）。AI 生成的内容均带「AI 生成」标识。
+
+---
+
+## DSH Mobile v1.0.6 (versionCode: 11)
+
+**New: Server browser**
+- A headed Chromium kept running on the Linux server that hosts DSH (Xvfb :99 + x11vnc + noVNC viewer + Playwright MCP). Open "Server browser" from the drawer, the overview or the browser menu to watch, tap and scroll it live through the encrypted preview channel.
+- Phone-friendly viewer: back / forward / reload / address bar / tab switcher; a text box that types straight into the page over CDP (works with Chinese IMEs), common keys (Enter, Backspace, Tab, Esc, arrows, Page Down), paste from the phone clipboard and copy the page selection.
+- Status card: display, VNC, Chromium (CDP), tabs and current page, Playwright MCP and the local proxy; "not installed", "some services down" and "channel failed" each come with an explanation, management commands and Copy diagnostics.
+- One tap "Add Playwright MCP to DSH": writes servers.browser into the host's mcp-manager settings (Streamable HTTP, http://127.0.0.1:8931/mcp) and applies immediately; new agent sessions get mcp__browser__* tools on the same browser and cookies you use. Example prompts included (tap to copy).
+- One-line server install (Debian/Ubuntu/CentOS/Rocky/Alma/openEuler/EulerOS, x86_64/arm64, systemd autostart, every port bound to 127.0.0.1):
+  `curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/server-browser/install.sh | sudo bash`
+  (GitHub fallback: `https://raw.githubusercontent.com/qdmz/dsh-android-app/main/host-tools/server-browser/install.sh`; add `-s -- --with-proxy` for the local proxy 127.0.0.1:8888 used by the in-app browser's "Via DSH host" route). Manage with `dsh-browser`; see host-tools/server-browser/README.en.md.
+
+**Verification**
+- In the sandbox (arm64 Debian): Xvfb + x11vnc + Chromium + viewer + Playwright MCP running; against a LAN-only test host (no relay) the viewer opened through the preview channel, status was read, the one-tap MCP add worked and the agent called mcp__browser__browser_navigate successfully; the installer was dry-run as curl | bash with stubbed apt/systemctl. A full install on a real server, real phones and the relay route are not yet verified.
+
+Signed with the same certificate, so it installs over any 1.0.x ("Check for updates" in the app upgrades it). AI-generated content is labelled "AI generated".
+
+---
+
 ## DSH 移动端 v1.0.5（versionCode: 10）
 
 **内置浏览器：点了没反应 / 页面空白时不再无声无息**

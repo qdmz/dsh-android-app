@@ -79,6 +79,20 @@ Connection order: LAN/direct addresses first, provider HTTP routes next, relay a
 
 **Not implemented (host doesn't support it yet):** "always allow" approval rules — `approval/rules` is listed in the plugin's permission table but no route is registered (checked in plugin 0.5.144 and 0.5.188), and `approval/respond` only accepts `allowed-once` / `rejected`. Side questions are wired, but the plugin currently always answers `side-question-unsupported`; the app says so instead of faking it. Streaming voice (`/voice/stream` WebSocket) is not used; whole-utterance transcription is.
 
+## Server browser (1.0.6+)
+
+Keeps a headed Chromium running on the Linux server that hosts DSH: watch, tap and type on it live from the app's **Server browser** page (sign in, solve captchas), while the DSH agent drives **the same browser with the same cookies** through Playwright MCP. Every port binds to 127.0.0.1 only; the phone reaches it through the encrypted preview channel.
+
+One-line install on the server (Debian/Ubuntu/CentOS/Rocky/Alma/openEuler/EulerOS, x86_64/arm64):
+
+```bash
+curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/server-browser/install.sh | sudo bash
+# GitHub fallback: curl -fsSL https://raw.githubusercontent.com/qdmz/dsh-android-app/main/host-tools/server-browser/install.sh | sudo bash
+# with the local proxy for the in-app browser's "Via DSH host" route: … | sudo bash -s -- --with-proxy
+```
+
+Then tap **Add Playwright MCP to DSH** on the Server browser page (or run `sudo dsh-browser register-dsh` on the server and restart DSH); new sessions get `mcp__browser__*` tools. Manage with `dsh-browser status|logs|restart|open|password|resolution|uninstall`. Details: [host-tools/server-browser](host-tools/server-browser/README.en.md).
+
 ## Permissions
 
 | Permission | Why |

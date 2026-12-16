@@ -82,6 +82,7 @@ private val drawerItems = listOf(
     DrawerItem("会话", "Sessions", Icons.Default.Forum, Route.Sessions, 0),
     DrawerItem("工作区与文件", "Workspaces & files", Icons.Default.Folder, Route.Workspaces, 0),
     DrawerItem("内置浏览器", "Browser", Icons.Default.Language, Route.Browser, 0),
+    DrawerItem("服务器浏览器", "Server browser", Icons.Default.Computer, Route.ServerBrowser, 0),
     DrawerItem("定时任务", "Schedules", Icons.Default.Schedule, Route.Schedules, 0),
     DrawerItem("插件管理", "Plugins", Icons.Default.Extension, Route.Plugins, 1),
     DrawerItem("模型与渠道", "Models & channels", Icons.Default.Hub, Route.Channels, 1),
@@ -196,6 +197,7 @@ private fun RouteContent(r: Route) {
     when (r) {
         Route.Home -> HomeScreen()
         Route.Browser -> BrowserScreen()
+        Route.ServerBrowser -> ServerBrowserScreen()
         Route.Mcp -> McpScreen()
         Route.Skills -> SkillsScreen()
         Route.Sessions -> SessionListScreen(archived = false)

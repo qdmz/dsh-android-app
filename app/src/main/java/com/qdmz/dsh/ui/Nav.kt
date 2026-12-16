@@ -6,6 +6,7 @@ import kotlinx.serialization.json.JsonObject
 sealed interface Route {
     data object Home : Route
     data object Browser : Route
+    data object ServerBrowser : Route
     data object Mcp : Route
     data object Skills : Route
     data object Sessions : Route

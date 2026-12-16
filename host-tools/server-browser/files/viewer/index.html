@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title>DSH 服务器浏览器</title>
+<link rel="stylesheet" href="/viewer/viewer.css">
+</head>
+<body>
+<header id="top">
+  <button id="b-back" title="后退">‹</button>
+  <button id="b-fwd" title="前进">›</button>
+  <button id="b-reload" title="刷新">⟳</button>
+  <form id="f-url"><input id="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="网址 / URL"></form>
+  <button id="b-tabs" title="标签页">▣</button>
+  <button id="b-more" title="更多">⋯</button>
+</header>
+<div id="tabs" class="sheet hidden"></div>
+<div id="more" class="sheet hidden">
+  <button data-act="fit">适配屏幕 / Fit</button>
+  <button data-act="native">原始大小（可拖动）/ 1:1</button>
+  <button data-act="viewonly">只看不操作 / View only</button>
+  <button data-act="copysel">复制网页选中文字 / Copy selection</button>
+  <button data-act="newtab">新标签页 / New tab</button>
+  <button data-act="ctrlv">发送 Ctrl+V</button>
+  <button data-act="ctrla">发送 Ctrl+A</button>
+  <button data-act="reconnect">重新连接 / Reconnect</button>
+  <div id="info" class="info"></div>
+</div>
+<main id="screen"><div id="status" class="status">正在连接… / Connecting…</div></main>
+<footer id="bottom">
+  <form id="f-type">
+    <input id="text" type="text" autocomplete="off" placeholder="输入文字发送到网页（支持中文） / Type text">
+    <button type="submit" id="b-send" title="发送">发送</button>
+  </form>
+  <div id="keys">
+    <button data-key="Enter">⏎</button>
+    <button data-key="Backspace">⌫</button>
+    <button data-key="Tab">Tab</button>
+    <button data-key="Escape">Esc</button>
+    <button data-key="ArrowUp">↑</button>
+    <button data-key="ArrowDown">↓</button>
+    <button data-key="PageDown">PgDn</button>
+    <button id="b-paste" title="粘贴手机剪贴板">粘贴</button>
+  </div>
+</footer>
+<div id="toast" class="toast hidden"></div>
+<div id="clip" class="sheet hidden">
+  <div class="cliphead">服务器剪贴板 / Server clipboard <button id="clip-close">✕</button></div>
+  <textarea id="clip-text" readonly></textarea>
+  <button id="clip-copy">复制到手机 / Copy</button>
+</div>
+<script type="module" src="/viewer/viewer.js"></script>
+</body>
+</html>

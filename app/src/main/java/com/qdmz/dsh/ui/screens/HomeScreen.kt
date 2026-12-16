@@ -127,11 +127,12 @@ fun HomeScreen() {
             SectionHeader(L.t("快捷入口", "Shortcuts"))
             val links: List<Triple<String, ImageVector, Route>> = listOf(
                 Triple(L.t("会话", "Sessions"), Icons.Default.Forum, Route.Sessions), Triple(L.t("工作区", "Workspaces"), Icons.Default.Folder, Route.Workspaces),
-                Triple(L.t("浏览器", "Browser"), Icons.Default.Language, Route.Browser), Triple(L.t("插件", "Plugins"), Icons.Default.Extension, Route.Plugins),
+                Triple(L.t("浏览器", "Browser"), Icons.Default.Language, Route.Browser), Triple(L.t("服务器浏览器", "Srv browser"), Icons.Default.Computer, Route.ServerBrowser),
+                Triple(L.t("插件", "Plugins"), Icons.Default.Extension, Route.Plugins),
                 Triple(L.t("模型渠道", "Channels"), Icons.Default.Hub, Route.Channels), Triple("MCP", Icons.Default.Cable, Route.Mcp),
                 Triple(L.t("技能", "Skills"), Icons.Default.AutoStories, Route.Skills), Triple(L.t("定时任务", "Schedules"), Icons.Default.Schedule, Route.Schedules),
                 Triple(L.t("宿主设置", "Host settings"), Icons.Default.Tune, Route.HostSettings), Triple(L.t("用量", "Usage"), Icons.Default.BarChart, Route.Stats),
-                Triple(L.t("设备", "Device"), Icons.Default.Devices, Route.Devices), Triple(L.t("设置", "Settings"), Icons.Default.Settings, Route.Settings),
+                Triple(L.t("设置", "Settings"), Icons.Default.Settings, Route.Settings),
             )
             val per = if (wide) 6 else 4
             links.chunked(per).forEach { row ->
