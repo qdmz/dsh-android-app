@@ -4,10 +4,11 @@
 
 新增「消息通道」页，在手机上管理 DSH 插件 [dsh-mobile-channels](https://github.com/qdmz/dsh-mobile-channels)（企业微信 / 飞书 / 微信 ClawBot / 钉钉 / Telegram / QQ 等聊天软件的消息进 DSH 会话，回复自动回推）。同一密钥签名，可直接覆盖安装 1.0.x。
 - **入口**：侧栏「宿主管理 → 消息通道」，概览页快捷入口「消息通道」。
-- **能力探测**：没装插件时显示「需要安装消息通道插件」和可一键复制的安装命令（`dsh plugin --profile web add …dsh-mobile-channels-0.1.0.tgz --config.strict-dep-builds=false`），不报错；插件已登记但接口没响应时提示重启 DSH。
+- **能力探测**：没装插件时显示「需要安装消息通道插件」和可一键复制的安装命令（`dsh plugin --profile web add …dsh-mobile-channels-0.2.0.tgz --config.strict-dep-builds=false`），不报错；插件已登记但接口没响应时提示重启 DSH。
 - **通道列表**：每个通道的类型图标、状态（在线 / 重连中 / 需要登录 / 出错…）、启用开关、收发计数、会话数、待审批角标；微信 24 小时窗口过期提醒。
 - **通用设计**：通道类型全部来自插件的 /info，插件新增的类型（如钉钉、Telegram）自动出现；企业微信、飞书、微信 ClawBot、QQ、钉钉、Telegram、元宝有专属图标和配置表单，不认识的类型用通用键值编辑。
 - **扫码绑定**：微信 ClawBot / 飞书 / 企业微信扫码，二维码在手机本地渲染，过期自动换码；微信需要时输入手机上显示的数字（PIN）。
+- **钉钉 / Telegram（插件 0.2.0）**：钉钉 AppKey / AppSecret / 可选 robotCode；Telegram Bot Token、代理（http / https / socks5 / socks5h，可带账号密码，插件打码显示为 ***@主机:端口）、消息格式；Telegram 详情显示 @用户名、隐私模式与当前代理；测试推送可选 userId / chatId / openId。
 - **配置表单**：凭据字段只写——只显示「已设置」，留空不修改，App 不保存、宿主也不回传明文；保存后通道自动重连。
 - **谁可以对话**：配对码 / 白名单 / 所有人 / 关闭，一键生成 8 位一次性配对码。
 - **待审批**：IM 会话里需要审批的工具调用列在这里，「同意 / 拒绝」，3 秒自动刷新，并显示最近已处理记录。
@@ -23,6 +24,7 @@ A new **Message channels** screen manages the DSH plugin [dsh-mobile-channels](h
 - **Channel list**: type icon, status (online / reconnecting / needs login / error…), enable switch, in/out counters, sessions, pending-approval badge; WeChat 24-hour window warning.
 - **Generic by design**: channel types come from the plugin's /info, so new ones (e.g. DingTalk, Telegram) appear automatically; WeCom, Feishu, WeChat ClawBot, QQ, DingTalk, Telegram and Yuanbao get their own icon and form, unknown types get a key/value editor.
 - **QR binding** for WeChat ClawBot / Feishu / WeCom, rendered locally and refreshed when it expires; enter the PIN shown on the phone when WeChat asks.
+- **DingTalk / Telegram (plugin 0.2.0)**: DingTalk AppKey / AppSecret / optional robotCode; Telegram bot token, proxy (http / https / socks5 / socks5h, credentials allowed and shown masked as ***@host:port) and message format; the Telegram detail shows @username, privacy mode and the active proxy; test send lets you pick userId / chatId / openId.
 - **Config forms** with write-only credentials (shown only as "set", blank keeps the old value; neither the app nor the host ever shows them); the channel reconnects after saving.
 - **Who can talk**: pair code / allowlist / anyone / off, plus one-time 8-digit pair codes.
 - **Approvals**: tool calls awaiting approval from IM sessions, with Approve / Reject, auto-refresh every 3 s, and recent decisions.

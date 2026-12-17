@@ -217,7 +217,7 @@ class ScreenshotTest {
         {"kind":"feishu","label":"飞书","maturity":"stable","login":"both","capabilities":{"proactive":true}},
         {"kind":"wechat","label":"微信 ClawBot","maturity":"beta","login":"qr","capabilities":{"proactive":true,"window":"24h"}},
         {"kind":"dingtalk","label":"钉钉","maturity":"beta","login":"credentials","capabilities":{"proactive":true}},
-        {"kind":"telegram","label":"Telegram","maturity":"beta","login":"credentials","capabilities":{"proactive":true}},
+        {"kind":"telegram","label":"Telegram","maturity":"beta","login":"credentials","capabilities":{"proactive":true,"proxy":true,"approvalButtons":true}},
         {"kind":"qq","label":"QQ 机器人","maturity":"external","login":"external","external":{"package":"@tencent-connect/dsh-qqbot","integration":"qqbot"}}],
         "features":["qr-login","qr-pin","approvals","logs"],"approvals":{"mode":"im","pending":1}}"""))
 
@@ -260,7 +260,7 @@ class ScreenshotTest {
         val d = McDetail(c, j("""{}"""), listOf("botToken"), listOf(j("""{"routeKey":"wx1:p2p:o9x","sessionId":"ch-1","title":"${L.t("微信 · 主人", "WeChat · owner")}","lastAt":${now - 300_000}}""")), emptyList(), j("""{"mode":"pairing"}"""))
         val login = ChannelLogin("needs_pin", "https://liteapp.weixin.qq.com/q/7GiQu1?qrcode=demo&bot_type=3", now + 300_000, 0, L.t("请在微信里确认，并输入手机上显示的数字", "Confirm in WeChat and enter the number shown"), "")
         ScreenScaffold(c.label, subtitle = L.t("微信 ClawBot", "WeChat ClawBot") + " · wx1") { pad ->
-            Box(Modifier.padding(pad)) { McDetailContent(d, mcInfo().kind("wechat"), login, null, false, {}, {}, {}, {}, { _, _, _ -> }, {}, {}, { _, _ -> }, {}) }
+            Box(Modifier.padding(pad)) { McDetailContent(d, mcInfo().kind("wechat"), login, null, false, {}, {}, {}, {}, { _, _, _ -> }, {}, {}, { _, _, _ -> }, {}) }
         }
     }
 
@@ -268,7 +268,15 @@ class ScreenshotTest {
         val c = mcChannels()[1]
         val d = McDetail(c, j("""{"welcome":"${L.t("你好，我是 DSH", "Hi, I'm DSH")}"}"""), listOf("botId", "secret"), emptyList(), emptyList(), j("""{"mode":"allowlist"}"""))
         ScreenScaffold(c.label, subtitle = L.t("企业微信", "WeCom") + " · wecom-1") { pad ->
-            Box(Modifier.padding(pad)) { McDetailContent(d, mcInfo().kind("wecom"), null, j("""{"code":"82204009","expiresAt":${now + 600_000}}"""), false, {}, {}, {}, {}, { _, _, _ -> }, {}, {}, { _, _ -> }, {}) }
+            Box(Modifier.padding(pad)) { McDetailContent(d, mcInfo().kind("wecom"), null, j("""{"code":"82204009","expiresAt":${now + 600_000}}"""), false, {}, {}, {}, {}, { _, _, _ -> }, {}, {}, { _, _, _ -> }, {}) }
+        }
+    }
+
+    @Test fun msgChannelTelegram() = shot("17-msgchannel-telegram") {
+        val c = MobileChannelsApi.parseChannel(j("""{"id":"tg-1","kind":"telegram","label":"Telegram","enabled":true,"status":{"state":"online","username":"dsh_helper_bot","botId":"7311","privacyMode":true,"proxy":"socks5://***@10.0.0.2:1080"},"access":{"mode":"pairing","owners":1},"counters":{"in":9,"out":9,"err":0},"sessions":1,"pendingApprovals":0}"""))
+        val d = McDetail(c, j("""{"proxy":"socks5://***@10.0.0.2:1080","proxyHasAuth":true,"parseMode":"html"}"""), listOf("botToken", "proxy"), emptyList(), emptyList(), j("""{"mode":"pairing"}"""))
+        ScreenScaffold(c.label, subtitle = "Telegram · tg-1") { pad ->
+            Box(Modifier.padding(pad)) { McDetailContent(d, mcInfo().kind("telegram"), null, null, false, {}, {}, {}, {}, { _, _, _ -> }, {}, {}, { _, _, _ -> }, {}) }
         }
     }
 
@@ -276,6 +284,11 @@ class ScreenshotTest {
         L.set(ctx, "en")
         shot("13-msgchannels-en") { McFrame(0, McData(ChannelsProbe.Ready(mcInfo()), mcChannels(), mcApprovals(), mcRecent())) }
         shot("12-msgchannels-install-en", listOf("dark")) { McFrame(0, McData(ChannelsProbe.NotInstalled(""))) }
+        shot("17-msgchannel-telegram-en", listOf("light")) {
+            val c = MobileChannelsApi.parseChannel(j("""{"id":"tg-1","kind":"telegram","label":"Telegram","enabled":true,"status":{"state":"online","username":"dsh_helper_bot","proxy":"socks5://***@10.0.0.2:1080"},"access":{"mode":"pairing","owners":1},"counters":{"in":9,"out":9,"err":0},"sessions":1}"""))
+            val d = McDetail(c, j("""{"proxy":"socks5://***@10.0.0.2:1080","parseMode":"html"}"""), listOf("botToken", "proxy"), emptyList(), emptyList(), j("""{"mode":"pairing"}"""))
+            ScreenScaffold(c.label, subtitle = "Telegram · tg-1") { pad -> Box(Modifier.padding(pad)) { McDetailContent(d, mcInfo().kind("telegram"), null, null, false, {}, {}, {}, {}, { _, _, _ -> }, {}, {}, { _, _, _ -> }, {}) } }
+        }
         L.set(ctx, "zh")
     }
 }

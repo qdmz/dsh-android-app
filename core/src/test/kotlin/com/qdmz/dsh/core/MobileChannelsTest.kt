@@ -55,7 +55,10 @@ class MobileChannelsTest {
         assertEquals(listOf("token"), mx.map { it.key }); assertTrue(mx[0].secret)
         // 已知类型内置字段
         assertEquals(listOf("botId", "secret", "welcome"), ChannelFields.forKind(null, "wecom").map { it.key })
-        assertEquals(listOf("botToken", "proxy"), ChannelFields.forKind(null, "telegram").map { it.key })
+        assertEquals(listOf("botToken", "proxy", "parseMode"), ChannelFields.forKind(null, "telegram").map { it.key })
+        assertFalse(ChannelFields.forKind(null, "telegram")[1].secret)
+        assertEquals(listOf("appKey", "appSecret", "robotCode"), ChannelFields.forKind(null, "dingtalk").map { it.key })
+        assertEquals("chatId", ChannelFields.targetKeys("telegram").first())
         assertTrue(ChannelFields.known("wechat-clawbot"))
     }
 
@@ -68,7 +71,7 @@ class MobileChannelsTest {
     }
 
     @Test fun installCommand() {
-        assertTrue(MobileChannels.INSTALL_COMMAND.startsWith("dsh plugin --profile web add https://github.com/qdmz/dsh-mobile-channels/releases/download/v0.1.0/"))
+        assertTrue(MobileChannels.INSTALL_COMMAND.startsWith("dsh plugin --profile web add https://github.com/qdmz/dsh-mobile-channels/releases/download/v0.2.0/"))
         assertTrue(MobileChannels.INSTALL_COMMAND.endsWith("--config.strict-dep-builds=false"))
     }
 }

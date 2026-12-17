@@ -24,7 +24,7 @@ object MobileChannels {
     const val API_VERSION = 1
     const val REPO_URL = "https://github.com/qdmz/dsh-mobile-channels"
     const val RELEASES_URL = "https://github.com/qdmz/dsh-mobile-channels/releases"
-    const val TGZ_URL = "https://github.com/qdmz/dsh-mobile-channels/releases/download/v0.1.0/dsh-mobile-channels-0.1.0.tgz"
+    const val TGZ_URL = "https://github.com/qdmz/dsh-mobile-channels/releases/download/v0.2.0/dsh-mobile-channels-0.2.0.tgz"
     const val INSTALL_COMMAND = "dsh plugin --profile web add $TGZ_URL --config.strict-dep-builds=false"
 }
 
@@ -116,13 +116,23 @@ object ChannelFields {
         ),
         "telegram" to listOf(
             s("botToken", "Bot Token", "Bot token", "在 @BotFather 创建机器人得到", "From @BotFather"),
-            s("proxy", "代理（可选）", "Proxy (optional)", "如 http://127.0.0.1:7890 或 socks5://…，宿主访问不了 Telegram 时填", "e.g. http://127.0.0.1:7890 or socks5://… if the host can't reach Telegram", req = false),
+            c("proxy", "代理（可选）", "Proxy (optional)", "http:// https:// socks5:// socks5h://，可带 user:pass@（密码由插件转存为凭据，之后显示为 ***@主机:端口）。中国大陆服务器需要。从未设置时用宿主环境变量 DSH_CHANNELS_TELEGRAM_PROXY；清空后保存 = 直连", "http:// https:// socks5:// socks5h://, user:pass@ allowed (the plugin moves the password into secrets and then shows ***@host:port). Needed on mainland-China servers. Never set = the host's DSH_CHANNELS_TELEGRAM_PROXY; clearing it and saving = direct"),
+            c("parseMode", "消息格式", "Message format", "html = 渲染 Markdown（默认），plain = 纯文本", "html = render Markdown (default), plain = plain text", listOf("html", "plain")),
         ),
         "yuanbao" to listOf(
             s("appKey", "AppID", "AppID", "元宝 App「派 → 我的 Bot」里复制", "From the Yuanbao app: Pai → My Bot"),
             s("appSecret", "AppSecret", "AppSecret"),
         ),
     )
+
+    /** 测试推送的接收人字段（第一个为默认）。 */
+    fun targetKeys(kind: String): List<String> = when (normalize(kind)) {
+        "telegram" -> listOf("chatId", "userId")
+        "feishu" -> listOf("chatId", "openId")
+        "dingtalk", "wecom" -> listOf("userId", "chatId")
+        "wechat" -> listOf("userId")
+        else -> listOf("userId", "chatId", "openId")
+    }
 
     fun known(kind: String): Boolean = table.containsKey(normalize(kind))
 
@@ -239,8 +249,9 @@ class MobileChannelsApi(private val api: DshApi, private val service: String = M
         call("PATCH", "/channels/${enc(id)}", jsonOf("label" to label, "config" to config?.takeIf { it.isNotEmpty() }, "secrets" to secrets?.takeIf { it.isNotEmpty() }))
     suspend fun delete(id: String) = call("DELETE", "/channels/${enc(id)}")
     suspend fun setEnabled(id: String, enabled: Boolean) = call("POST", "/channels/${enc(id)}/${if (enabled) "enable" else "disable"}")
-    suspend fun test(id: String, target: String?, text: String) =
-        call("POST", "/channels/${enc(id)}/test", jsonOf("target" to target?.ifBlank { null }?.let { mapOf("userId" to it) }, "text" to text))
+    /** targetKey：userId / chatId / openId（各通道支持哪种见 [ChannelFields.targetKeys]）；target 空 = 省略（微信 = 主人）。 */
+    suspend fun test(id: String, targetKey: String, target: String?, text: String) =
+        call("POST", "/channels/${enc(id)}/test", jsonOf("target" to target?.trim()?.ifBlank { null }?.let { mapOf(targetKey to it) }, "text" to text))
 
     /* ── 扫码登录 ── */
     suspend fun loginStart(id: String) = parseLogin(call("POST", "/channels/${enc(id)}/login"))

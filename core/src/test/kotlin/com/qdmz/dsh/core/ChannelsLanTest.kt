@@ -45,6 +45,12 @@ class ChannelsLanTest {
             try { mc.loginStart(id).let { log("wecom login start -> ${it?.state} qr=${it?.qrContent?.take(40)}") }; mc.loginCancel(id) } catch (e: ApiError) { log("login -> ${e.httpStatus} ${e.code} ${e.hostMessage}") }
             try { log("qqbot=" + mc.integration("qqbot").str("state")) } catch (e: ApiError) { log("qqbot -> ${e.code}") }
             try { mc.call("GET", "/api/mobile/v1/status"); log("path escape: unexpected ok") } catch (e: ApiError) { log("path escape -> ${e.httpStatus} ${e.code}") }
+            val tg = mc.create("telegram", "E2E TG", mapOf("proxy" to "http://u:pw@127.0.0.1:9"), mapOf("botToken" to "123:abc"), enable = false).o("channel").str("id")
+            val tgd = mc.channel(tg); log("telegram config=${tgd.o("config")} hasSecrets=${tgd.strs("hasSecrets")} leak=${tgd.toString().contains("pw@")}")
+            try { mc.update(tg, null, mapOf("proxy" to "ftp://x"), null); log("bad proxy unexpected ok") } catch (e: ApiError) { log("bad proxy -> ${e.httpStatus} ${e.code}") }
+            try { mc.test(tg, "chatId", "42", "hi") } catch (e: ApiError) { log("tg test -> ${e.httpStatus} ${e.code}") }
+            mc.delete(tg)
+            log("kinds020=" + mc.probe().let { (it as ChannelsProbe.Ready).info.kinds.joinToString { k -> k.kind } })
             mc.delete(id); log("deleted; list size=" + mc.channels().size)
         }
         File(dir, "channels-lan.out").writeText(out.toString())

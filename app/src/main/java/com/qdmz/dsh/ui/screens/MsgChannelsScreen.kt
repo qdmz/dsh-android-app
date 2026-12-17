@@ -129,6 +129,7 @@ fun mcErrText(e: Throwable): String {
         "no-approval" -> L.t("这条审批已超时或已被处理", "This approval already expired or was handled")
         "use-official-plugin" -> L.t("QQ 请使用腾讯官方插件 @tencent-connect/dsh-qqbot", "For QQ, use Tencent's official plugin @tencent-connect/dsh-qqbot")
         "sdk-missing" -> L.t("宿主缺少该通道的可选依赖（如飞书 SDK），请在电脑端按插件 README 补装", "The host lacks this channel's optional dependency (e.g. the Feishu SDK); install it per the plugin README")
+        "bad-proxy" -> L.t("代理地址格式不对：支持 http:// https:// socks5:// socks5h://，可带 user:pass@", "Bad proxy address: use http:// https:// socks5:// socks5h://, optionally with user:pass@")
         "bad-pin" -> L.t("数字格式不对（4–8 位）", "Wrong format (4–8 digits)")
         else -> listOfNotNull(a.hostMessage.ifBlank { null }, a.chip.ifBlank { null }).joinToString(" · ")
     }
@@ -548,7 +549,7 @@ fun MsgChannelScreen(id: String, title: String) {
                         } catch (e: Exception) { toast(ctx, mcErrText(e)) }
                     } },
                     onPairCode = { scope.launch { try { pairCode = mc.pairCode(id) } catch (e: Exception) { toast(ctx, mcErrText(e)) } } },
-                    onTest = { target, text -> scope.launch { try { mc.test(id, target, text); toast(ctx, L.t("已发送", "Sent")) } catch (e: Exception) { toast(ctx, mcErrText(e)) } } },
+                    onTest = { key, target, text -> scope.launch { try { mc.test(id, key, target, text); toast(ctx, L.t("已发送", "Sent")) } catch (e: Exception) { toast(ctx, mcErrText(e)) } } },
                     onOpenSession = { s -> s.str("sessionId").ifBlank { null }?.let { Nav.push(Route.Chat(it, s.str("title"))) } },
                 )
             }
@@ -567,7 +568,7 @@ internal fun McDetailContent(
     d: McDetail, kind: ChannelKind?, login: ChannelLogin?, pairCode: JsonObject?, busy: Boolean,
     onToggle: (Boolean) -> Unit, onStartQr: () -> Unit, onCancelQr: () -> Unit, onPin: (String) -> Unit,
     onSave: (String?, Map<String, String>, Map<String, String>) -> Unit, onAccessMode: (String) -> Unit, onPairCode: () -> Unit,
-    onTest: (String?, String) -> Unit, onOpenSession: (JsonObject) -> Unit,
+    onTest: (String, String?, String) -> Unit, onOpenSession: (JsonObject) -> Unit,
 ) {
     val c = d.summary
     val ctx = LocalContext.current
@@ -588,6 +589,14 @@ internal fun McDetailContent(
             }
             val note = c.error.ifBlank { c.hint }
             if (note.isNotBlank()) Text(note, style = MaterialTheme.typography.bodySmall, color = if (c.error.isNotBlank()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
+            val st = c.raw.o("status")
+            val extras = listOfNotNull(
+                st.str("username").ifBlank { null }?.let { "@$it" },
+                st.str("botId").ifBlank { null }?.let { "bot $it" },
+                if (st.bool("privacyMode")) L.t("隐私模式：群里只收 @ / 命令 / 回复", "Privacy mode: in groups only @mentions / commands / replies") else null,
+                st.str("proxy").ifBlank { null }?.let { L.t("代理 ", "Proxy ") + it },
+            )
+            if (extras.isNotEmpty()) Text(extras.joinToString(" · "), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
             Row(Modifier.padding(top = 10.dp)) {
                 StatPillMini(L.t("收到", "In"), "${c.countIn}", Modifier.weight(1f)); StatPillMini(L.t("发出", "Out"), "${c.countOut}", Modifier.weight(1f))
                 StatPillMini(L.t("错误", "Errors"), "${c.countErr}", Modifier.weight(1f)); StatPillMini(L.t("会话", "Sessions"), "${c.sessions}", Modifier.weight(1f))
@@ -720,6 +729,13 @@ internal fun McQrCard(kind: String, login: ChannelLogin?, onStart: () -> Unit, o
     }
 }
 
+private fun targetHint(kind: String, key: String): String = when (ChannelFields.normalize(kind) to key) {
+    "telegram" to "chatId" -> L.t("私聊 = 用户数字 id，群为负数", "DM = numeric user id, groups are negative")
+    "dingtalk" to "userId" -> L.t("员工 userId（单聊）", "Staff userId (1:1)")
+    "dingtalk" to "chatId" -> L.t("群 openConversationId（cid…）", "Group openConversationId (cid…)")
+    else -> key
+}
+
 /** 本地二维码（zxing 编码 + Canvas 画格子，不依赖 Bitmap）。 */
 @Composable
 fun QrImage(content: String, sizeDp: Int) {
@@ -807,18 +823,23 @@ internal fun McConfigForm(c: ChannelSummary, fields: List<ChannelField>, config:
 }
 
 @Composable
-private fun McTestSend(kind: String, onTest: (String?, String) -> Unit) {
+private fun McTestSend(kind: String, onTest: (String, String?, String) -> Unit) {
     var target by remember { mutableStateOf("") }
+    val keys = ChannelFields.targetKeys(kind)
+    var key by remember(kind) { mutableStateOf(keys.first()) }
     var text by remember { mutableStateOf(L.t("来自 DSH 移动端的测试消息", "Test message from DSH Mobile")) }
     val isWx = ChannelFields.normalize(kind) == "wechat"
     DshCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp), padding = PaddingValues(14.dp)) {
+        if (keys.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 4.dp)) {
+            keys.forEach { k -> FilterChip(selected = key == k, onClick = { key = k }, label = { Text(k, fontFamily = FontFamily.Monospace, fontSize = 12.sp) }) }
+        }
         OutlinedTextField(target, { target = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-            label = { Text(L.t("接收人 ID", "Recipient ID")) },
-            placeholder = { Text(if (isWx) L.t("留空 = 主人", "Blank = owner") else "userId / chatId / openId") })
+            label = { Text(L.t("接收人 ", "Recipient ") + key) },
+            placeholder = { Text(if (isWx) L.t("留空 = 主人", "Blank = owner") else targetHint(kind, key)) })
         Spacer(Modifier.height(6.dp))
         OutlinedTextField(text, { text = it }, modifier = Modifier.fillMaxWidth(), label = { Text(L.t("内容", "Text")) }, maxLines = 4)
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
-            Button(onClick = { onTest(target, text) }, enabled = text.isNotBlank() && (isWx || target.isNotBlank())) {
+            Button(onClick = { onTest(key, target, text) }, enabled = text.isNotBlank() && (isWx || target.isNotBlank())) {
                 Icon(Icons.AutoMirrored.Filled.Send, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(L.t("发送", "Send"))
             }
         }
