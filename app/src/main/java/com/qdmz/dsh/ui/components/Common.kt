@@ -24,6 +24,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.foundation.background
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -120,13 +122,17 @@ fun ErrorBox(msg: String, cause: Throwable? = null, onRetry: (() -> Unit)? = nul
 @Composable
 fun ErrorCard(msg: String, cause: Throwable? = null, modifier: Modifier = Modifier, onRetry: (() -> Unit)? = null) {
     val hint = hostHintOf(cause)
-    Card(modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)),
+    val sem = com.qdmz.dsh.ui.theme.DshColors.semantic
+    Card(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        border = androidx.compose.foundation.BorderStroke(1.dp, sem.danger.copy(alpha = 0.35f)),
         shape = MaterialTheme.shapes.medium) {
-        Column(Modifier.padding(14.dp)) {
+        Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.ErrorOutline, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(22.dp))
-                Spacer(Modifier.width(8.dp))
+                Surface(color = sem.dangerContainer, shape = RoundedCornerShape(10.dp), modifier = Modifier.size(32.dp)) {
+                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.ErrorOutline, null, tint = sem.danger, modifier = Modifier.size(20.dp)) }
+                }
+                Spacer(Modifier.width(12.dp))
                 Text(friendlyMessage(msg, cause), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
             }
             Spacer(Modifier.height(6.dp))
@@ -178,27 +184,70 @@ fun copyText(ctx: Context, label: String, text: String) {
     cm.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
 }
 
-/** 状态小药丸：成功绿、失败红、中性灰。 */
+/** 状态小药丸：成功绿、失败红、中性灰；带一个小圆点。 */
 @Composable
 fun StatusChip(text: String, ok: Boolean? = null) {
+    val sem = com.qdmz.dsh.ui.theme.DshColors.semantic
     val (bg, fg) = when (ok) {
-        true -> com.qdmz.dsh.ui.theme.DshColors.addBg to com.qdmz.dsh.ui.theme.DshColors.add
-        false -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
-        null -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+        true -> sem.okContainer to sem.onOkContainer
+        false -> sem.dangerContainer to sem.onDangerContainer
+        null -> MaterialTheme.colorScheme.surfaceContainerHigh to MaterialTheme.colorScheme.onSurfaceVariant
     }
+    val dot = when (ok) { true -> sem.ok; false -> sem.danger; null -> MaterialTheme.colorScheme.outline }
     Surface(color = bg, shape = RoundedCornerShape(50)) {
-        Text(text, Modifier.padding(horizontal = 8.dp, vertical = 2.dp), fontSize = 11.sp, color = fg, fontWeight = FontWeight.Medium)
+        Row(Modifier.padding(start = 8.dp, end = 10.dp, top = 3.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(6.dp).background(dot, androidx.compose.foundation.shape.CircleShape))
+            Spacer(Modifier.width(5.dp))
+            Text(text, fontSize = 11.sp, lineHeight = 14.sp, color = fg, fontWeight = FontWeight.Medium, maxLines = 1)
+        }
     }
 }
 
+/** 空状态：圆形图标底 + 标题 + 说明 + 可选操作。 */
 @Composable
-fun EmptyBox(text: String) {
-    Column(Modifier.fillMaxWidth().padding(36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(Icons.Default.Inbox, null, Modifier.size(44.dp), tint = MaterialTheme.colorScheme.outline)
-        Spacer(Modifier.height(8.dp))
-        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+fun EmptyBox(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Default.Inbox, title: String? = null, action: (@Composable () -> Unit)? = null) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Surface(color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f), shape = androidx.compose.foundation.shape.CircleShape, modifier = Modifier.size(72.dp)) {
+            Box(contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(34.dp), tint = MaterialTheme.colorScheme.primary) }
+        }
+        Spacer(Modifier.height(16.dp))
+        if (title != null) {
+            Text(title, style = MaterialTheme.typography.titleMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Spacer(Modifier.height(4.dp))
+        }
+        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        if (action != null) { Spacer(Modifier.height(16.dp)); action() }
     }
 }
+
+/** 统一卡片：浅色是白底细描边，深色是一级色调高度；圆角 16dp。 */
+@Composable
+fun DshCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, padding: PaddingValues = PaddingValues(0.dp),
+            container: androidx.compose.ui.graphics.Color? = null, content: @Composable ColumnScope.() -> Unit) {
+    val light = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f > 0.5f }
+    val color = container ?: if (light) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.surfaceContainerLow
+    val border = if (light && container == null) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)) else null
+    val colors = CardDefaults.cardColors(containerColor = color)
+    if (onClick != null) Card(onClick = onClick, modifier = modifier, shape = MaterialTheme.shapes.medium, colors = colors, border = border) { Column(Modifier.padding(padding), content = content) }
+    else Card(modifier = modifier, shape = MaterialTheme.shapes.medium, colors = colors, border = border) { Column(Modifier.padding(padding), content = content) }
+}
+
+/** 设置 / 列表分组：小标题 + 一张卡片包住若干行（行之间细分隔线由调用方决定）。 */
+@Composable
+fun SettingsGroup(title: String? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxWidth()) {
+        if (title != null) SectionHeader(title)
+        DshCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp), padding = PaddingValues(vertical = 4.dp), content = content)
+    }
+}
+
+/** ListItem 放进卡片时用的透明底色。 */
+@Composable
+fun cardListItemColors() = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent)
+
+/** 卡片里行与行之间的分隔线（左侧对齐到文字）。 */
+@Composable
+fun RowDivider(start: androidx.compose.ui.unit.Dp = 56.dp) = HorizontalDivider(Modifier.padding(start = start, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -211,13 +260,17 @@ fun ScreenScaffold(
     navigationIcon: (@Composable () -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
+    // 内容滚动时顶栏换成一级色调（Material 3 tonal elevation），静止时与页面同色
+    val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
+        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {
                     Column {
-                        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
-                        if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.labelSmall,
+                        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp, lineHeight = 26.sp))
+                        if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
                             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 },
@@ -225,7 +278,13 @@ fun ScreenScaffold(
                     if (Nav.canPop) IconButton(onClick = { Nav.pop() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, L.t("返回", "Back")) }
                 },
                 actions = actions,
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface, scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer),
+                scrollBehavior = scroll,
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+                    actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
             )
         },
         floatingActionButton = fab,
@@ -237,8 +296,8 @@ fun ScreenScaffold(
 /** 明确标注 AI 生成内容（合规要求）。 */
 @Composable
 fun AiLabel(modifier: Modifier = Modifier) {
-    Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(4.dp), modifier = modifier) {
-        Row(Modifier.padding(horizontal = 5.dp, vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
+    Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(6.dp), modifier = modifier) {
+        Row(Modifier.padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.AutoAwesome, null, Modifier.size(11.dp), tint = MaterialTheme.colorScheme.onTertiaryContainer)
             Spacer(Modifier.width(2.dp))
             Text(com.qdmz.dsh.ui.L.t("AI 生成", "AI-generated"), fontSize = 10.sp, color = MaterialTheme.colorScheme.onTertiaryContainer)
@@ -248,15 +307,17 @@ fun AiLabel(modifier: Modifier = Modifier) {
 
 @Composable
 fun Tag(text: String, color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.secondaryContainer) {
-    Surface(color = color, shape = RoundedCornerShape(4.dp)) {
-        Text(text, Modifier.padding(horizontal = 6.dp, vertical = 1.dp), fontSize = 11.sp)
+    Surface(color = color, shape = RoundedCornerShape(6.dp)) {
+        Text(text, Modifier.padding(horizontal = 7.dp, vertical = 2.dp), fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium,
+            color = contentColorFor(color), maxLines = 1)
     }
 }
 
+/** 分组小标题：主色、中粗、左对齐页面边距；可带右侧操作。 */
 @Composable
 fun SectionHeader(text: String, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
-    Row(modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+    Row(modifier.fillMaxWidth().heightIn(min = 40.dp).padding(start = 20.dp, end = 8.dp, top = 16.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.sp), color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
         trailing()
     }
 }

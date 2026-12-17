@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.*
@@ -129,7 +129,8 @@ fun FixStepsView(hint: HostHint) {
                 Column(Modifier.weight(1f)) {
                     Text(s.text, style = MaterialTheme.typography.bodySmall)
                     s.command?.let { cmd ->
-                        Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(8.dp), modifier = Modifier.padding(top = 4.dp).fillMaxWidth()) {
+                        Surface(color = com.qdmz.dsh.ui.theme.DshColors.semantic.codeBg, shape = RoundedCornerShape(10.dp), modifier = Modifier.padding(top = 6.dp).fillMaxWidth(),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 SelectionContainer(Modifier.weight(1f).padding(8.dp)) { Text(cmd, fontFamily = FontFamily.Monospace, fontSize = 11.5.sp) }
                                 IconButton(onClick = { copyText(ctx, L.t("命令", "Command"), cmd); toast(ctx, L.t("已复制命令", "Command copied")) }) { Icon(Icons.Default.ContentCopy, L.t("复制", "Copy"), Modifier.size(16.dp)) }
@@ -158,7 +159,7 @@ fun SkeletonList(rows: Int = 6, modifier: Modifier = Modifier) {
     val brush = shimmerBrush()
     Column(modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         repeat(rows) {
-            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+            DshCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp)) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(brush))
                     Spacer(Modifier.width(12.dp))
@@ -177,7 +178,7 @@ fun SkeletonList(rows: Int = 6, modifier: Modifier = Modifier) {
 
 @Composable
 fun DshTabs(titles: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    ScrollableTabRow(selectedTabIndex = selected, edgePadding = 12.dp, containerColor = MaterialTheme.colorScheme.surface,
+    ScrollableTabRow(selectedTabIndex = selected, edgePadding = 12.dp, containerColor = MaterialTheme.colorScheme.background,
         divider = { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) }) {
         titles.forEachIndexed { i, t ->
             Tab(selected = selected == i, onClick = { onSelect(i) },
@@ -290,18 +291,27 @@ private fun ReadableFields(obj: JsonObject, hideKeys: Set<String>, depth: Int) {
     }
 }
 
-/** 彩色强调的信息条（成功 / 警告 / 提示）。 */
+/** 彩色强调的信息条（info / ok / warn / error）：语义色容器 + 左侧图标 + 文字 + 可选操作。 */
 @Composable
 fun InfoBanner(text: String, tone: String = "info", modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
-    val (bg, fg) = when (tone) {
-        "ok" -> com.qdmz.dsh.ui.theme.DshColors.addBg to com.qdmz.dsh.ui.theme.DshColors.add
-        "warn" -> com.qdmz.dsh.ui.theme.DshColors.warnBg to com.qdmz.dsh.ui.theme.DshColors.warn
-        "error" -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
-        else -> com.qdmz.dsh.ui.theme.DshColors.infoBg to MaterialTheme.colorScheme.primary
+    val sem = com.qdmz.dsh.ui.theme.DshColors.semantic
+    val (bg, fg, accent) = when (tone) {
+        "ok" -> Triple(sem.okContainer, sem.onOkContainer, sem.ok)
+        "warn" -> Triple(sem.warnContainer, sem.onWarnContainer, sem.warn)
+        "error" -> Triple(sem.dangerContainer, sem.onDangerContainer, sem.danger)
+        else -> Triple(sem.infoContainer, sem.onInfoContainer, sem.info)
     }
-    Surface(color = bg, shape = RoundedCornerShape(12.dp), modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = if (tone == "error") fg else MaterialTheme.colorScheme.onSurface)
+    val icon = when (tone) {
+        "ok" -> Icons.Default.CheckCircle
+        "warn" -> Icons.Default.WarningAmber
+        "error" -> Icons.Default.ErrorOutline
+        else -> Icons.Default.Info
+    }
+    Surface(color = bg, shape = RoundedCornerShape(12.dp), modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp)) {
+        Row(Modifier.padding(start = 12.dp, end = if (action != null) 4.dp else 14.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = accent, modifier = Modifier.size(20.dp).align(Alignment.Top))
+            Spacer(Modifier.width(10.dp))
+            Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = fg)
             action?.invoke()
         }
     }
@@ -310,23 +320,24 @@ fun InfoBanner(text: String, tone: String = "info", modifier: Modifier = Modifie
 /** 统一的圆角图标块（列表行左侧）。 */
 @Composable
 fun IconBadge(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color = MaterialTheme.colorScheme.primary, size: Int = 40) {
-    Surface(color = tint.copy(alpha = 0.14f), shape = RoundedCornerShape((size / 3.2).dp), modifier = Modifier.size(size.dp)) {
-        Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = tint, modifier = Modifier.size((size * 0.55).dp)) }
+    Surface(color = tint.copy(alpha = 0.12f), shape = RoundedCornerShape((size * 0.3).dp), modifier = Modifier.size(size.dp)) {
+        Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = tint, modifier = Modifier.size((size * 0.52).dp)) }
     }
 }
 
-/** 可点的整行（图标 + 标题 + 副标题 + 尾部）。 */
+/** 可点的整行（图标 + 标题 + 副标题 + 尾部；可点且无尾部时显示 ›）。 */
 @Composable
 fun NavRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String? = null, tint: Color = MaterialTheme.colorScheme.primary,
            trailing: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick) else it }.padding(horizontal = 16.dp, vertical = 10.dp),
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).let { if (onClick != null) it.clickable(onClick = onClick) else it }.padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        IconBadge(icon, tint, 38)
+        IconBadge(icon, tint, 40)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
             subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis) }
         }
-        trailing?.invoke()
+        if (trailing != null) trailing()
+        else if (onClick != null) Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.outline)
     }
 }
