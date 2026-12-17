@@ -5,6 +5,15 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// Robolectric 运行时 android-all（截图测试用）：经 Gradle 下载并缓存，避免 Robolectric 自己直连 Maven Central 被限流（HTTP 429）
+val robolectricRuntime: Configuration by configurations.creating
+dependencies { robolectricRuntime("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7") }
+val robolectricJarsDir = layout.buildDirectory.dir("robolectric-jars")
+val copyRobolectricJars by tasks.registering(Copy::class) {
+    from(robolectricRuntime)
+    into(robolectricJarsDir)
+}
+
 val keystorePath: String? = System.getenv("DSH_KEYSTORE_FILE")
 
 android {
@@ -65,6 +74,11 @@ android {
                 it.systemProperty("dsh.screenshots", (project.findProperty("dshScreenshots") ?: "false").toString())
                 it.systemProperty("dsh.shotsDir", layout.buildDirectory.dir("screenshots").get().asFile.absolutePath)
                 it.systemProperty("robolectric.graphicsMode", "NATIVE")
+                if (project.findProperty("dshScreenshots") == "true") {
+                    it.dependsOn(copyRobolectricJars)
+                    it.systemProperty("robolectric.offline", "true")
+                    it.systemProperty("robolectric.dependency.dir", robolectricJarsDir.get().asFile.absolutePath)
+                }
                 it.maxHeapSize = "3g"
             }
         }
