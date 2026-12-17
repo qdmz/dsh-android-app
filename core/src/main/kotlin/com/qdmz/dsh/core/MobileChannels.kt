@@ -12,7 +12,10 @@ import kotlinx.serialization.json.booleanOrNull
  * App 不直连插件：经移动端插件现成的加密转发接口
  *   POST /api/mobile/v1/extension/data  { service, method, path, body: <JSON 字符串> }
  *   → { ok, status, headers, body: <上游 JSON 字符串> }
- * 插件没装（或装了没重启 DSH）时外层 code = service-unknown → [Probe.NotInstalled]，界面显示安装命令而不是报错。
+ * 插件没装（或装了没重启 DSH）时外层 code = service-unknown → [ChannelsProbe.NotInstalled]，界面显示安装命令而不是报错。
+ * service-unknown 的真实含义是「移动端插件在它自己所在 profile 的 node_modules 里没找到声明这个服务的包」：
+ * 插件可能根本没装，也可能装进了别的 profile（例如 web，而 DSH 跑的是 mobile / desktop）。探测时再查一次
+ * 宿主运行中的插件清单（/plugins）区分这几种，并尽量从模块路径里认出 profile 名。
  *
  * 设计成通用：通道类型（kind）全部来自 GET /info 的 kinds[]，新类型（钉钉、Telegram…）自动出现；
  * 已知类型只额外带图标 / 品牌色 / 配置字段表（[ChannelFields]）。
@@ -24,14 +27,54 @@ object MobileChannels {
     const val API_VERSION = 1
     const val REPO_URL = "https://github.com/qdmz/dsh-mobile-channels"
     const val RELEASES_URL = "https://github.com/qdmz/dsh-mobile-channels/releases"
-    const val TGZ_URL = "https://github.com/qdmz/dsh-mobile-channels/releases/download/v0.2.0/dsh-mobile-channels-0.2.0.tgz"
-    const val INSTALL_COMMAND = "dsh plugin --profile web add $TGZ_URL --config.strict-dep-builds=false"
+    const val PLUGIN_VERSION = "0.2.2"
+    const val TGZ_URL = "https://github.com/qdmz/dsh-mobile-channels/releases/download/v$PLUGIN_VERSION/dsh-mobile-channels-$PLUGIN_VERSION.tgz"
+    const val INSTALL_SCRIPT_URL = "https://github.com/qdmz/dsh-mobile-channels/releases/download/v$PLUGIN_VERSION/install.sh"
+    /** 一键安装：脚本自动找出装了移动端插件的 profile 和正在运行的 profile，全部装上。 */
+    const val INSTALL_COMMAND = "curl -fsSL $INSTALL_SCRIPT_URL | bash"
+    /** 找移动端插件装在哪个 profile。 */
+    const val FIND_PROFILE_COMMAND = "ls -d ~/.dsh/profiles/*/node_modules/dsh-mobile-plugin"
+    /** 手动装进指定 profile（不知道就留占位符）。 */
+    fun manualCommand(profile: String?): String =
+        "dsh plugin --profile ${profile?.takeIf { PROFILE_RE.matches(it) } ?: "<profile>"} add $TGZ_URL --config.strict-dep-builds=false"
+    private val PROFILE_RE = Regex("^[A-Za-z0-9._-]{1,64}$")
+    private val PROFILE_IN_PATH = Regex("""[/\\]profiles[/\\]([A-Za-z0-9._-]{1,64})[/\\]node_modules[/\\]""")
+
+    /** 从运行中插件清单（/plugins 的 items）里看本插件在不在、以及这台 DSH 的 profile 名（模块是绝对路径时才认得出）。 */
+    fun inspectPlugins(items: List<JsonObject>): Pair<PluginPresence, String?> {
+        fun JsonObject.s(k: String) = (this[k] as? JsonPrimitive)?.content.orEmpty()
+        val mine = items.filter { it.s("entryId") == SERVICE || it.s("moduleName") == SERVICE || it.s("moduleName").contains("/$SERVICE/") || it.s("moduleName").contains("\\$SERVICE\\") }
+        val presence = when {
+            mine.isEmpty() -> PluginPresence.Absent
+            mine.any { it.s("fiberPhase") == "failed" } && mine.none { it.s("fiberPhase") == "active" } -> PluginPresence.Failed
+            else -> PluginPresence.Loaded
+        }
+        // 只认移动端插件那一行（无头宿主按绝对路径挂载时带 profiles/<名>/node_modules）：本插件要装进的正是它所在的 profile。
+        // 别的模块的路径（尤其是经 --patch 从别处挂进来的本插件自己）不能说明这一点，不拿来猜。
+        val byMobile = items.firstOrNull { it.s("moduleName").contains("dsh-mobile-plugin") }?.s("moduleName")?.let { PROFILE_IN_PATH.find(it)?.groupValues?.get(1) }
+        return presence to byMobile
+    }
+}
+
+/** 本插件在宿主运行中插件清单里的状态。 */
+enum class PluginPresence {
+    /** 清单拿不到（旧宿主 / 无清单服务）。 */
+    Unknown,
+    /** 这台 DSH 没加载它：没装，或装进了 DSH 没在用的 profile。 */
+    Absent,
+    /** 已加载运行，但移动端插件没登记它的服务（装在别的 profile 的 node_modules、经 --patch 挂进来、或 0.2.0 及更早版本）。 */
+    Loaded,
+    /** 已装但加载失败。 */
+    Failed,
 }
 
 /** 能力探测结果。 */
 sealed interface ChannelsProbe {
-    /** 外层 service-unknown：插件没装，或装了没重启 DSH。 */
-    data class NotInstalled(val detail: String) : ChannelsProbe
+    /**
+     * 外层 service-unknown：移动端插件没登记这个服务。[presence] 区分「没加载」「已加载但没登记」「加载失败」；
+     * [profile] 是从模块路径认出的 profile 名（认不出为 null）。
+     */
+    data class NotInstalled(val detail: String, val presence: PluginPresence = PluginPresence.Unknown, val profile: String? = null) : ChannelsProbe
     /** 插件在但 /info 404（旧版或守护进程没跑）。 */
     data class NotRunning(val detail: String) : ChannelsProbe
     data class Ready(val info: ChannelsInfo) : ChannelsProbe
@@ -55,6 +98,10 @@ data class ChannelsInfo(
     val raw: JsonObject,
 ) {
     val readOnly: Boolean get() = apiVersion > MobileChannels.API_VERSION
+    /** 插件 0.2.1+：另一个 DSH 进程持有通道（本进程只读能力，其余接口 503 standby）。 */
+    val standby: Boolean get() = (raw["instance"] as? JsonObject)?.str("state") == "standby"
+    val standbyHolderPid: String get() = (raw["instance"] as? JsonObject)?.o("holder")?.let { (it["pid"] as? JsonPrimitive)?.content }.orEmpty()
+    val standbyHolderProfile: String get() = (raw["instance"] as? JsonObject)?.o("holder")?.str("profile").orEmpty()
     fun kind(k: String): ChannelKind? = kinds.firstOrNull { it.kind == k }
 }
 
@@ -233,7 +280,10 @@ class MobileChannelsApi(private val api: DshApi, private val service: String = M
         ChannelsProbe.Ready(parseInfo(call("GET", "/info")))
     } catch (e: ApiError) {
         when {
-            e.code == "service-unknown" -> ChannelsProbe.NotInstalled(e.chip + " " + e.hostMessage)
+            e.code == "service-unknown" -> {
+                val (presence, profile) = try { MobileChannels.inspectPlugins(api.plugins().objs("items")) } catch (_: Exception) { PluginPresence.Unknown to null }
+                ChannelsProbe.NotInstalled(e.chip + " " + e.hostMessage, presence, profile)
+            }
             e.httpStatus == 404 || e.code == "not-found" || e.code == "upstream-unreachable" -> ChannelsProbe.NotRunning(e.chip + " " + e.hostMessage)
             else -> throw e
         }
@@ -278,5 +328,45 @@ class MobileChannelsApi(private val api: DshApi, private val service: String = M
     }
     suspend fun integration(id: String): JsonObject = call("GET", "/integrations/${enc(id)}").o("integration") ?: jsonOf()
 
+    /* ── QQ 官方插件 @tencent-connect/dsh-qqbot（插件 0.2.2+：经官方插件自己的配置 RPC） ── */
+    suspend fun qqStatus(): QqStatus = QqStatus.parse(call("GET", "/integrations/qqbot/status"))
+    /** 凭据只写：保存后官方插件自动热重载。 */
+    suspend fun qqCredentials(appId: String, appSecret: String) = call("POST", "/integrations/qqbot/credentials", jsonOf("appId" to appId.trim(), "appSecret" to appSecret.trim()))
+    suspend fun qqRefreshQr() = call("POST", "/integrations/qqbot/qr")
+    suspend fun qqUnbind() = call("POST", "/integrations/qqbot/unbind")
+    suspend fun qqConfig(patch: JsonObject) = call("PATCH", "/integrations/qqbot/config", patch)
+    suspend fun qqPairStatus(): JsonObject = call("GET", "/integrations/qqbot/pair").o("result") ?: jsonOf()
+    /** purpose：owner / allow-c2c / allow-group。 */
+    suspend fun qqPairIssue(purpose: String): JsonObject = call("POST", "/integrations/qqbot/pair", jsonOf("action" to "issue", "purpose" to purpose)).o("result") ?: jsonOf()
+    suspend fun qqPairRevoke(purpose: String, openid: String) = call("POST", "/integrations/qqbot/pair", jsonOf("action" to "revoke", "purpose" to purpose, "openid" to openid))
+
     private fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+}
+
+/** QQ 官方插件状态（GET /integrations/qqbot/status）。凭据从不回传。 */
+data class QqStatus(
+    /** not-installed / installed-not-loaded / disabled / failed / needs-config / active … */
+    val state: String, val installed: Boolean, val loaded: Boolean, val version: String, val profile: String, val runningProfile: String,
+    val hint: String, val restartHint: String, val installCommands: List<String>, val installThen: String, val docs: String,
+    /** true = 官方插件在当前 DSH 里、配置接口可用。 */
+    val configurable: Boolean,
+    /** starting / waiting / saving / failed / bound */
+    val bindPhase: String, val appId: String, val qrUrl: String, val bindReason: String,
+    val connState: String, val connReason: String, val connPing: Long?,
+    val config: JsonObject?, val error: String, val setupDocs: String, val platform: String,
+) {
+    val bound: Boolean get() = bindPhase == "bound"
+    companion object {
+        fun parse(j: JsonObject): QqStatus {
+            val i = j.o("integration"); val b = j.o("bind"); val c = b.o("connection"); val ins = i.o("install")
+            return QqStatus(
+                i.str("state"), i.bool("installed"), i.bool("loaded"), i.str("version"), i.str("profile"), i.str("runningProfile"),
+                i.str("hint"), j.str("restartHint"), listOf(ins.str("command"), ins.str("commandMirror")).filter { it.isNotBlank() }, ins.str("then"), ins.str("docs"),
+                j.bool("configurable"), b.str("phase"), b.str("appId"), b.str("url"), b.str("reason"),
+                c.str("state"), c.str("reason"), c.longOrNull("ping"), j.o("config"),
+                listOfNotNull(j.o("bindError")?.str("message")?.ifBlank { null }, j.o("configError")?.str("message")?.ifBlank { null }).joinToString("；"),
+                j.str("setupDocs").ifBlank { "https://bot.q.qq.com/wiki/" }, j.str("platform").ifBlank { "https://q.qq.com" },
+            )
+        }
+    }
 }

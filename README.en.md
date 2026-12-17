@@ -60,6 +60,7 @@ Connection order: LAN/direct addresses first, provider HTTP routes next, relay a
 
 **Release highlights**
 
+- **v1.0.11:** fixes the Message channels screen showing `service-unknown` and telling you to install into `web` when DSH runs another profile (e.g. the headless mobile host's `mobile`): the install command is now plugin 0.2.2's script (detects the profile) plus a manual command; the probe tells "not loaded / loaded but not registered / failed to load" apart and fills in the profile when it can; standby hosts say which DSH process runs the channels; no more hard-coded web profile in the text. New **QQ bot page** (official plugin @tencent-connect/dsh-qqbot, needs channels plugin 0.2.2): QR binding (drawn on the phone, auto-polling) or write-only AppID / AppSecret, then @mention / streaming / access modes / pair codes / unbind, hot reload without restarting DSH.
 - **v1.0.10:** **Message channels** screen for the DSH plugin [dsh-mobile-channels](https://github.com/qdmz/dsh-mobile-channels): capability probe (install command when the plugin is missing), channel list with enable switches, QR binding for WeChat ClawBot / Feishu / WeCom (QR rendered locally + PIN), per-channel config forms (write-only credentials), pair codes and access mode, IM approvals with Approve / Reject, logs and test send; channel types come from the plugin, so new ones appear automatically.
 - **v1.0.9:** UI redesign — one Material 3 design system (calm indigo primary, cool neutral surfaces, full light/dark tonal schemes, semantic colors, 8dp grid, 16dp cards), **dark mode** (*App settings → Appearance*: Light / Dark / System; optional wallpaper colors on Android 12+, off by default), new chat bubbles / code blocks / tool-call cards / pill input bar, grouped drawer, overview hero and stat cards, session status avatars, consistent banners / empty states / section headers; *About* links to the project (please star it ⭐), the companion guide and the channels plugin. No functional changes.
 - **v1.0.8:** hotfix for the USE_BIOMETRIC permission error on Credentials (permission added; falls back to screen-lock confirmation when biometrics are unavailable; Android 9 and below use screen-lock confirmation directly; clear message when no screen lock is set).
@@ -132,19 +133,20 @@ Without the package those pages show "needs the companion package" with copy-rea
 
 To bring messages from WeCom / Feishu / WeChat ClawBot / DingTalk / Telegram / QQ into DSH sessions and push the replies back, use the companion DSH plugin [qdmz/dsh-mobile-channels](https://github.com/qdmz/dsh-mobile-channels) (pure Node, no root, no change to the mobile plugin).
 
-**Deploy** (on the DSH computer / server, into the web profile used by `dsh web`):
+**Deploy** (on the DSH computer / server, as the user that runs DSH, no sudo). The plugin must be in **the same DSH profile as the mobile plugin** (dsh-mobile-plugin) — not necessarily `web`: the headless mobile host defaults to `mobile`, the desktop app uses `desktop`. The install script detects it:
 
 ```bash
-dsh plugin --profile web add https://github.com/qdmz/dsh-mobile-channels/releases/download/v0.2.0/dsh-mobile-channels-0.2.0.tgz --config.strict-dep-builds=false
-# then restart DSH
-dsh web
+curl -fsSL https://github.com/qdmz/dsh-mobile-channels/releases/download/v0.2.2/install.sh | bash
+# then restart DSH the way you normally start it (dsh web / dsh mobile / the mobile host service …)
 ```
 
-`--config.strict-dep-builds=false` keeps newer pnpm versions from failing with `ERR_PNPM_IGNORED_BUILDS` on the Feishu SDK's dependencies. Other install options (install.sh, daemon mode) are in the plugin's README.
+Manual install: find the mobile plugin's profile with `ls -d ~/.dsh/profiles/*/node_modules/dsh-mobile-plugin`, then `dsh plugin --profile <name> add https://github.com/qdmz/dsh-mobile-channels/releases/download/v0.2.2/dsh-mobile-channels-0.2.2.tgz --config.strict-dep-builds=false`. `--config.strict-dep-builds=false` keeps newer pnpm versions from failing with `ERR_PNPM_IGNORED_BUILDS` on the Feishu SDK's dependencies. Daemon mode, uninstall and troubleshooting are in the plugin's README.
 
 **In the app**: drawer *Host → Message channels*, or the *IM channels* shortcut on the overview. The app reaches the plugin's admin API `/api/dsh-channels/v1/*` through the mobile plugin's existing encrypted relay (`POST /api/mobile/v1/extension/data`, service `dsh-mobile-channels`):
 
-- Plugin missing (outer `service-unknown`) → "Channels plugin required" with a copyable install command; plugin registered but its API returns 404 → a hint to restart DSH. Neither shows as an error.
+- Outer `service-unknown` (the mobile plugin found no channels plugin in its own profile) → the app checks the running plugin list: not loaded → "Channels plugin required"; loaded but not registered (other profile / mounted via --patch / plugin 0.2.0) → "Plugin running but not registered"; failed → check the log. Each shows the install-script command plus a manual command (with the profile filled in when the app can tell). Registered but the API returns 404 → a hint to restart DSH. None shows as an error.
+- QQ uses Tencent's official plugin: the *QQ bot* card opens its setup page — bind by QR or with AppID / AppSecret (plugin 0.2.2 writes through the official plugin's own config API, hot reload, no restart); install commands only show when the running DSH hasn't loaded it.
+- Since plugin 0.2.1 only one DSH process per machine runs the channels; the app shows which one (pid / profile) when this one is on standby.
 - Channel types all come from the plugin's `/info`, so new types show up in *Add channel* automatically; known types (WeCom, Feishu, WeChat ClawBot, QQ, DingTalk, Telegram, Yuanbao) get their own icon and form, others a key/value editor.
 - Credentials are write-only: the host only reports which fields are set; the app neither stores nor shows them.
 - Since plugin 0.2.0: DingTalk (AppKey / AppSecret / optional robotCode) and Telegram (bot token; on mainland-China servers set a proxy in the channel config — http / https / socks5 / socks5h, credentials are masked as ***@host:port).

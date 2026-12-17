@@ -244,7 +244,21 @@ class ScreenshotTest {
     }
 
     @Test fun msgChannelsInstall() = shot("12-msgchannels-install") {
-        McFrame(0, McData(ChannelsProbe.NotInstalled("HTTP 404 · service-unknown")))
+        McFrame(0, McData(ChannelsProbe.NotInstalled("HTTP 404 · service-unknown 没有登记这个服务：dsh-mobile-channels", PluginPresence.Absent, null)))
+    }
+
+    @Test fun msgChannelsNotRegistered() = shot("12b-msgchannels-not-registered") {
+        McFrame(0, McData(ChannelsProbe.NotInstalled("HTTP 404 · service-unknown 没有登记这个服务：dsh-mobile-channels", PluginPresence.Loaded, "mobile")))
+    }
+
+    @Test fun qqBotBind() = shot("18-qqbot-bind") {
+        val s = QqStatus.parse(j("""{"ok":true,"configurable":true,"integration":{"state":"needs-config","installed":true,"loaded":true,"version":"0.5.6","profile":"mobile","runningProfile":"mobile"},"bind":{"phase":"waiting","url":"https://q.qq.com/qqbot/openclaw/connect.html?task_id=demo","issuedAt":1}}"""))
+        ScreenScaffold(L.t("QQ 机器人", "QQ bot"), subtitle = L.t("腾讯官方插件", "Tencent official plugin") + " · 0.5.6") { pad -> Box(Modifier.padding(pad)) { QqBotContent(s, null, false, {}, { _, _ -> }, {}, {}, {}, {}) } }
+    }
+
+    @Test fun qqBotBound() = shot("19-qqbot-bound") {
+        val s = QqStatus.parse(j("""{"ok":true,"configurable":true,"integration":{"state":"active","installed":true,"loaded":true,"version":"0.5.6","profile":"mobile"},"bind":{"phase":"bound","appId":"102000000","connection":{"state":"online","since":1,"ping":42}},"config":{"appId":"102000000","requireMention":true,"streaming":true,"messageHandlingMode":"queue","access":{"c2cMode":"allowlist","groupMode":"open","commandMode":"open"}}}"""))
+        ScreenScaffold(L.t("QQ 机器人", "QQ bot"), subtitle = L.t("腾讯官方插件", "Tencent official plugin") + " · 0.5.6") { pad -> Box(Modifier.padding(pad)) { QqBotContent(s, null, false, {}, { _, _ -> }, {}, {}, {}, {}) } }
     }
 
     @Test fun msgChannelsList() = shot("13-msgchannels") {

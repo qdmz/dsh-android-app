@@ -244,6 +244,7 @@ private fun RouteContent(r: Route) {
         Route.Terminal -> TerminalScreen()
         Route.MsgChannels -> MsgChannelsScreen()
         is Route.MsgChannel -> key(r.id) { MsgChannelScreen(r.id, r.title) }
+        Route.QqBot -> QqBotScreen()
     }
 }
 

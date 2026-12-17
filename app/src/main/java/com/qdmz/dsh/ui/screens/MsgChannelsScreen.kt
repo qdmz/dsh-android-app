@@ -213,7 +213,7 @@ fun MsgChannelsScreen() {
         }
     }
     if (adding && ready != null) AddChannelDialog(ready.info.kinds, onDismiss = { adding = false }) { kind, label ->
-        if (kind.external) { adding = false; integration = kind; return@AddChannelDialog }
+        if (kind.external) { adding = false; if (kind.externalIntegration == "qqbot" || kind.kind == "qq") Nav.push(Route.QqBot) else integration = kind; return@AddChannelDialog }
         scope.launch {
             try {
                 val r = mc.create(kind.kind, label, emptyMap(), emptyMap(), enable = false)
@@ -233,9 +233,12 @@ internal fun MsgChannelsContent(
     onRetry: () -> Unit, onOpen: (ChannelSummary) -> Unit, onToggle: (ChannelSummary, Boolean) -> Unit, onDecide: (ChannelApproval, Boolean) -> Unit,
 ) {
     when (val p = d.probe) {
-        is ChannelsProbe.NotInstalled -> McInstallGuide(p.detail, running = false, onRetry = onRetry)
+        is ChannelsProbe.NotInstalled -> McInstallGuide(p.detail, running = false, onRetry = onRetry, presence = p.presence, profile = p.profile)
         is ChannelsProbe.NotRunning -> McInstallGuide(p.detail, running = true, onRetry = onRetry)
         is ChannelsProbe.Ready -> Column(Modifier.fillMaxSize()) {
+            if (p.info.standby) InfoBanner(L.t(
+                "消息通道正由这台电脑上另一个 DSH 进程运行（pid ${p.info.standbyHolderPid}${if (p.info.standbyHolderProfile.isNotBlank()) "，profile ${p.info.standbyHolderProfile}" else ""}）。请连接那个 DSH 管理，或停掉它，本进程 30 秒内自动接管。",
+                "Channels are being run by another DSH process on this computer (pid ${p.info.standbyHolderPid}${if (p.info.standbyHolderProfile.isNotBlank()) ", profile ${p.info.standbyHolderProfile}" else ""}). Manage them there, or stop it and this one takes over within 30 s."), "warn")
             val pend = d.pending.size
             DshTabs(listOf(L.t("通道", "Channels") + " ${d.channels.size}", L.t("待审批", "Approvals") + if (pend > 0) " $pend" else "", L.t("日志", "Logs")), tab, onTab)
             when (tab) {
@@ -247,27 +250,57 @@ internal fun MsgChannelsContent(
     }
 }
 
-/** 没装 / 没跑：安装命令 + 复制，不报错。 */
+/** 没装 / 没登记 / 没跑：安装命令 + 复制，不报错。 */
 @Composable
-internal fun McInstallGuide(detail: String, running: Boolean, onRetry: () -> Unit) {
+internal fun McInstallGuide(detail: String, running: Boolean, onRetry: () -> Unit, presence: PluginPresence = PluginPresence.Unknown, profile: String? = null) {
     val ctx = LocalContext.current
+    val loaded = !running && presence == PluginPresence.Loaded
+    val failed = !running && presence == PluginPresence.Failed
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
         EmptyBox(
-            if (running) L.t("插件已经登记，但管理接口没有响应：多半是装好后还没重启 DSH，或守护进程形态没在运行。", "The plugin is registered but its admin API didn't answer — DSH probably needs a restart, or the daemon isn't running.")
-            else L.t("让企业微信、飞书、微信 ClawBot、钉钉、Telegram、QQ 的消息进 DSH 会话，回复自动回推；审批也能在 IM 里点。", "Bring WeCom, Feishu, WeChat ClawBot, DingTalk, Telegram and QQ messages into DSH sessions, with replies pushed back and approvals in the chat."),
+            when {
+                running -> L.t("插件已经登记，但管理接口没有响应：多半是装好后还没重启 DSH，或守护进程形态没在运行。", "The plugin is registered but its admin API didn't answer — DSH probably needs a restart, or the daemon isn't running.")
+                loaded -> L.t("消息通道插件已经在这台 DSH 上运行，但没装在移动端插件所在的 profile，所以手机访问不到（service-unknown）。用下面的命令升级到 ${MobileChannels.PLUGIN_VERSION}（会装进正确的 profile，并能自动登记），再重启 DSH。",
+                    "The channels plugin is running on this DSH, but it isn't installed in the profile the mobile plugin lives in, so the phone can't reach it (service-unknown). Upgrade to ${MobileChannels.PLUGIN_VERSION} with the command below (it installs into the right profile and self-registers), then restart DSH.")
+                failed -> L.t("消息通道插件装上了，但 DSH 加载它失败。请看电脑上 DSH 的启动日志，或用下面的命令重装后重启 DSH。", "The channels plugin is installed but DSH failed to load it. Check DSH's startup log on the computer, or reinstall with the command below and restart DSH.")
+                else -> L.t("让企业微信、飞书、微信 ClawBot、钉钉、Telegram、QQ 的消息进 DSH 会话，回复自动回推；审批也能在 IM 里点。", "Bring WeCom, Feishu, WeChat ClawBot, DingTalk, Telegram and QQ messages into DSH sessions, with replies pushed back and approvals in the chat.")
+            },
             Icons.Default.Sms,
-            if (running) L.t("消息通道插件未运行", "Channels plugin not running") else L.t("需要安装消息通道插件", "Channels plugin required"))
-        SectionHeader(L.t("在 DSH 所在电脑上执行", "Run on the DSH computer"))
+            when {
+                running -> L.t("消息通道插件未运行", "Channels plugin not running")
+                loaded -> L.t("插件已运行，但没有登记到手机", "Plugin running but not registered")
+                failed -> L.t("消息通道插件加载失败", "Channels plugin failed to load")
+                else -> L.t("需要安装消息通道插件", "Channels plugin required")
+            })
+        if (running) {
+            SectionHeader(L.t("在 DSH 所在电脑上重启 DSH", "Restart DSH on the computer"))
+            Text(L.t("用你平时启动 DSH 的方式重启（例如 dsh web，或移动宿主的服务）。守护进程形态请检查 systemctl --user status dsh-mobile-channels。", "Restart DSH the way you normally start it (e.g. dsh web, or the mobile host service). For daemon mode check systemctl --user status dsh-mobile-channels."),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+        }
+        SectionHeader(L.t("在 DSH 所在电脑上执行（自动识别 profile）", "Run on the DSH computer (detects the profile)"))
         McCmdBox(MobileChannels.INSTALL_COMMAND)
-        Text(L.t("装好后重启 DSH（dsh web），再回到这里点「重新检测」。不需要 root，也不改移动端插件。", "Then restart DSH (dsh web) and tap \"Check again\". No root needed; the mobile plugin is unchanged."),
+        Text(L.t("以运行 DSH 的普通用户执行（不要 sudo）。脚本会找出装了移动端插件的 profile 和正在运行的 profile 并装进去。装好后用你平时的方式重启 DSH，再回到这里点「重新检测」。",
+            "Run as the user that runs DSH (no sudo). The script finds the profile(s) holding the mobile plugin and the running profile and installs there. Then restart DSH the usual way and tap \"Check again\"."),
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
-        if (running) CompanionCmdBox(ctx, "dsh web")
-        InfoBanner(L.t("插件必须装在 web profile（dsh web 用的那个），并且这台手机要有写权限才能改配置、审批。", "Install into the web profile (the one dsh web uses); this phone needs write permission to change settings or approve."), "info")
+        SectionHeader(if (profile != null) L.t("或手动装进这台 DSH 的 profile：$profile", "Or install manually into this DSH's profile: $profile") else L.t("或手动装进移动端插件所在的 profile", "Or install manually into the mobile plugin's profile"))
+        if (profile == null) {
+            Text(L.t("先查移动端插件装在哪个 profile（输出里 profiles/ 后面那一段就是名字）：", "First find which profile holds the mobile plugin (the segment after profiles/ is its name):"),
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+            McCmdBox(MobileChannels.FIND_PROFILE_COMMAND)
+        }
+        McCmdBox(MobileChannels.manualCommand(profile))
+        InfoBanner(L.t("消息通道插件要和移动端插件装在同一个 DSH profile（不一定是 web：无头移动宿主用 mobile，桌面版用 desktop）。这台手机还要有写权限才能改配置、审批。",
+            "The channels plugin must be in the same DSH profile as the mobile plugin (not necessarily web: the headless mobile host uses mobile, the desktop app uses desktop). This phone also needs write permission to change settings or approve."), "info")
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onRetry) { Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(L.t("重新检测", "Check again")) }
-            OutlinedButton(onClick = { mcOpen(ctx, MobileChannels.REPO_URL) }) { Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(L.t("插件说明", "Plugin docs")) }
+            OutlinedButton(onClick = { mcOpen(ctx, MobileChannels.REPO_URL + "#排错") }) { Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(L.t("排错说明", "Troubleshooting")) }
         }
-        if (detail.isNotBlank()) Text(L.t("探测结果：", "Probe: ") + detail.trim(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+        if (detail.isNotBlank()) Text(L.t("探测结果：", "Probe: ") + detail.trim() + when (presence) {
+            PluginPresence.Loaded -> L.t("；运行中插件清单里有 dsh-mobile-channels", "; dsh-mobile-channels is in the running plugin list")
+            PluginPresence.Absent -> L.t("；运行中插件清单里没有 dsh-mobile-channels", "; dsh-mobile-channels is not in the running plugin list")
+            PluginPresence.Failed -> L.t("；dsh-mobile-channels 加载失败", "; dsh-mobile-channels failed to load")
+            PluginPresence.Unknown -> ""
+        }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
     }
 }
 
@@ -297,6 +330,7 @@ internal fun McChannelList(list: List<ChannelSummary>, info: ChannelsInfo, busy:
         if (readOnly) InfoBanner(L.t("宿主插件的管理接口比 App 新（v${info.apiVersion}），只读显示；请升级 App。", "The plugin's admin API (v${info.apiVersion}) is newer than this app — read-only; please update the app."), "warn")
         if (list.isEmpty()) {
             EmptyBox(L.t("点右下角「添加通道」，选择企业微信、飞书、微信 ClawBot 等。", "Tap \"Add channel\" to connect WeCom, Feishu, WeChat ClawBot and more."), Icons.Default.Sms, L.t("还没有通道", "No channels yet"))
+            McQqRow(info)
             SectionHeader(L.t("宿主支持的类型", "Types this host supports"))
             DshCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp), padding = PaddingValues(vertical = 4.dp)) {
                 info.kinds.forEachIndexed { i, k ->
@@ -311,6 +345,28 @@ internal fun McChannelList(list: List<ChannelSummary>, info: ChannelsInfo, busy:
             return@Column
         }
         list.forEach { c -> McChannelCard(c, info.kind(c.kind), busy.contains(c.id), readOnly, { onOpen(c) }) { onToggle(c, it) } }
+        McQqRow(info)
+    }
+}
+
+/** QQ 走腾讯官方插件：装了（或宿主声明了 qq 类型）就在列表里放一张卡，点进 QQ 配置页（扫码 / AppID）。 */
+@Composable
+internal fun McQqRow(info: ChannelsInfo) {
+    val q = info.raw.o("integrations").o("qqbot")
+    if (q == null && info.kind("qq") == null) return
+    val st = q.str("state")
+    DshCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), onClick = { Nav.push(Route.QqBot) }, padding = PaddingValues(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            McKindBadge("qq", 44); Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(L.t("QQ 机器人", "QQ bot"), style = MaterialTheme.typography.titleMedium)
+                Text(L.t("腾讯官方插件", "Tencent official plugin") + (q.str("version").ifBlank { null }?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            StatusChip(when (st) {
+                "active" -> L.t("运行中", "Running"); "needs-config" -> L.t("去绑定", "Set up"); "not-installed" -> L.t("未安装", "Not installed")
+                "installed-not-loaded" -> L.t("未加载", "Not loaded"); "failed" -> L.t("加载失败", "Failed"); "disabled" -> L.t("已禁用", "Disabled"); else -> st.ifBlank { L.t("查看", "Open") }
+            }, if (st == "active") true else if (st == "failed") false else null)
+        }
     }
 }
 
