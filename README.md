@@ -3,14 +3,14 @@
 # DSH 移动端（Android）
 
 [DeepSeek Harness（DSH）](https://github.com/WNLUO/dsh-mobile-plugin) 的 Android 原生客户端：Kotlin + Jetpack Compose + Material 3。
-在手机上与电脑上的 DSH 加密配对，聊天、审批、管理插件 / 模型渠道 / 宿主设置 / 定时任务 / 工作区与 Git，全部在 App 里完成。
+在手机上与电脑上的 DSH 加密配对，聊天、审批、管理插件 / 模型渠道 / 消息通道 / 宿主设置 / 定时任务 / 工作区与 Git，全部在 App 里完成。
 
 > 功能蓝本与协议实现移植自本作者的鸿蒙客户端 [qdmz/dsh-harmony-app](https://github.com/qdmz/dsh-harmony-app)（E2EE 与配对已在真宿主上验证），
 > 后端契约来自 [WNLUO/dsh-mobile-plugin](https://github.com/WNLUO/dsh-mobile-plugin)（MIT）的 `docs/mobile-api-contract.md` 与 `lib/mobile/*`。
 
 ## 截图
 
-> v1.0.9 新界面，浅色 / 深色各一张。图片由仓库里的 Compose 截图测试（Robolectric + Roborazzi）用示例数据渲染生成，不连真实宿主；早期真机截图见 [docs/screenshots/device-v1.0.1](docs/screenshots/device-v1.0.1)。
+> v1.0.9 新界面，浅色 / 深色各一张；v1.0.10 新增消息通道页。图片由仓库里的 Compose 截图测试（Robolectric + Roborazzi）用示例数据渲染生成，不连真实宿主；早期真机截图见 [docs/screenshots/device-v1.0.1](docs/screenshots/device-v1.0.1)。
 
 | 概览 | 会话 | 对话 | 侧边导航 |
 | :---: | :---: | :---: | :---: |
@@ -18,6 +18,13 @@
 | <img src="docs/screenshots/v1.0.9/03-home-dark.png" width="200" alt="概览（深色）"> | <img src="docs/screenshots/v1.0.9/04-sessions-dark.png" width="200" alt="会话（深色）"> | <img src="docs/screenshots/v1.0.9/05-chat-dark.png" width="200" alt="对话（深色）"> | <img src="docs/screenshots/v1.0.9/02-drawer-dark.png" width="200" alt="侧边导航（深色）"> |
 | **App 设置（外观 / 关于）** | **凭据** | **扩展包安装引导** | **配对** |
 | <img src="docs/screenshots/v1.0.9/06-settings-light.png" width="200" alt="设置"> | <img src="docs/screenshots/v1.0.9/08-credentials-light.png" width="200" alt="凭据"> | <img src="docs/screenshots/v1.0.9/07-credentials-install-dark.png" width="200" alt="扩展包安装引导"> | <img src="docs/screenshots/v1.0.9/01-pair-dark.png" width="200" alt="配对"> |
+
+消息通道（v1.0.10）：
+
+| 通道列表 | 待审批 | 微信扫码绑定 + PIN | 未安装插件时 |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/v1.0.10/13-msgchannels-light.png" width="200" alt="消息通道"> | <img src="docs/screenshots/v1.0.10/14-msgchannels-approvals-light.png" width="200" alt="待审批"> | <img src="docs/screenshots/v1.0.10/15-msgchannel-wechat-light.png" width="200" alt="微信扫码绑定"> | <img src="docs/screenshots/v1.0.10/12-msgchannels-install-light.png" width="200" alt="安装引导"> |
+| <img src="docs/screenshots/v1.0.10/13-msgchannels-dark.png" width="200" alt="消息通道（深色）"> | <img src="docs/screenshots/v1.0.10/14-msgchannels-approvals-dark.png" width="200" alt="待审批（深色）"> | <img src="docs/screenshots/v1.0.10/16-msgchannel-wecom-dark.png" width="200" alt="企业微信配置（深色）"> | <img src="docs/screenshots/v1.0.10/12-msgchannels-install-dark.png" width="200" alt="安装引导（深色）"> |
 
 平板 / 横屏双栏：
 
@@ -72,6 +79,7 @@ dsh web --no-open --port 3080 \
 
 **版本要点**
 
+- **v1.0.10**：**消息通道**页——管理 DSH 插件 [dsh-mobile-channels](https://github.com/qdmz/dsh-mobile-channels)：能力探测（没装插件显示安装命令）、通道列表与启停、微信 ClawBot / 飞书 / 企微扫码绑定（本地渲染二维码 + PIN）、各通道配置表单（凭据只写）、配对码与准入、IM 待审批「同意 / 拒绝」、日志、测试推送；通道类型来自插件，新类型自动出现。
 - **v1.0.9**：界面重设计——统一的 Material 3 设计系统（靛蓝主色、冷调中性面、亮 / 暗完整色调、语义色、8dp 栅格、16dp 圆角卡片），**深色模式**（「App 设置 → 外观」浅色 / 深色 / 跟随系统，Android 12+ 可选跟随壁纸取色，默认关），聊天气泡 / 代码块 / 工具调用卡片 / 胶囊输入栏，分组侧栏、概览主卡与指标卡、会话状态头像、统一的提示条 / 空状态 / 小标题；「关于」加项目地址与 Star 入口、扩展包说明、渠道插件链接。功能不变。
 - **v1.0.8**：热修复「凭据」页「验证后查看」报 USE_BIOMETRIC 权限错误（补权限；生物识别不可用时自动改用锁屏密码确认；Android 9 及以下直接用锁屏确认；未设锁屏时给出明确提示）。
 - **v1.0.7**：服务器扩展包 **DSH Mobile Companion**（一条命令按模块装）+ **凭据安全卡** + **连接器**（GitHub / Gmail / Google Drive / 阿里云盘）+ **终端**（经 DSH 加密通道的 PTY）；纯 DSH 环境自动探测并显示安装引导。
@@ -101,6 +109,7 @@ dsh web --no-open --port 3080 \
 | 终端 | （需扩展包 `--terminal`）经 DSH 加密通道的服务器 shell（xterm.js）：多标签、常用键栏、复制粘贴、字号、横屏、断线重连并回放输出，不用开 SSH 端口 |
 | 外观 | 浅色 / 深色 / 跟随系统三段切换、Android 12+ 跟随壁纸取色（默认关）、简体中文 / English、屏幕方向、手机单栏 / 平板双栏 |
 | 关于 | 版本信息、项目地址（GitHub，欢迎点 Star ⭐）、服务器扩展包说明、渠道插件 [dsh-mobile-channels](https://github.com/qdmz/dsh-mobile-channels) |
+| 消息通道 | （需 DSH 插件 dsh-mobile-channels）企业微信 / 飞书 / 微信 ClawBot / 钉钉 / Telegram / QQ 等：通道列表（状态、启用开关、收发计数、待审批角标、微信 24 小时窗口提醒）、添加通道（类型来自插件 /info，新类型自动出现；QQ 跳官方插件安装引导）、扫码绑定（二维码本地渲染、过期自动换码、微信 PIN）、配置表单（凭据只写：只显示「已设置」、留空不改）、准入模式与一次性配对码、IM 待审批同意 / 拒绝（3 秒刷新）+ 最近记录、日志、测试推送、会话（点开进聊天）、删除；没装插件时显示安装命令不报错 |
 | MCP 服务器 | 列表、添加 / 编辑（stdio 命令 + 参数 + 环境变量，或 Streamable HTTP 地址 + 请求头）、启停、删除；写宿主 `mcp-manager.servers`，即时生效 |
 | 技能 | 列表、渲染查看 SKILL.md、**安装**（网址 / GitHub 目录、zip、粘贴）、编辑、停用（移入回收站）/ 恢复 |
 | 模型与渠道 | 渠道列表（自建 / 外部；设置服务缺失时回落只读提供方清单）、**新建 / 编辑 / 删除自建渠道**（协议、Base URL、API Key 输入、宿主代问或手机直取模型清单、勾选模型）、官方内置渠道一键导入、**模型能力配置**（上下文 / 最大输出 / 读图 / 推理档位，可从公开参数库搜索填充）、默认模型等模型相关设置、提供方清单、DeepSeek 账号（只读） |
@@ -138,9 +147,27 @@ curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/comp
 
 没装扩展包时，这几页显示「需要安装扩展包」和可复制的安装命令，不报错。纯 Node 的模块也有不需要 root 的 DSH 插件形态。详见 [host-tools/companion/README.md](host-tools/companion/README.md)（含 GitHub / Google OAuth 客户端 / 阿里云盘开放平台的接入步骤、百度网盘可行性）。
 
-## 消息渠道插件（dsh-mobile-channels）
+## 消息通道插件（dsh-mobile-channels，1.0.10+ App 内管理）
 
-想让飞书 / 企业微信等聊天软件里的消息进 DSH 会话、回复回推，用配套的渠道插件 [qdmz/dsh-mobile-channels](https://github.com/qdmz/dsh-mobile-channels)（DSH 插件形态，纯 Node，不需要 root），安装与配置见该仓库 README。App「App 设置 → 关于」里也有入口。
+想让企业微信 / 飞书 / 微信 ClawBot / 钉钉 / Telegram / QQ 等聊天软件里的消息进 DSH 会话、回复自动回推，用配套的 DSH 插件 [qdmz/dsh-mobile-channels](https://github.com/qdmz/dsh-mobile-channels)（纯 Node，不需要 root，不改移动端插件）。
+
+**部署**（在 DSH 所在电脑 / 服务器上，装进 `dsh web` 用的 web profile）：
+
+```bash
+dsh plugin --profile web add https://github.com/qdmz/dsh-mobile-channels/releases/download/v0.2.0/dsh-mobile-channels-0.2.0.tgz --config.strict-dep-builds=false
+# 然后重启 DSH
+dsh web
+```
+
+`--config.strict-dep-builds=false` 是为较新 pnpm 装飞书 SDK 依赖时不报 `ERR_PNPM_IGNORED_BUILDS`。其它安装方式（install.sh、守护进程形态）见插件仓库 README。
+
+**App 里**：侧栏「宿主管理 → 消息通道」或概览「消息通道」快捷入口。App 经移动端插件现成的加密转发接口（`POST /api/mobile/v1/extension/data`，服务名 `dsh-mobile-channels`）访问插件管理 API `/api/dsh-channels/v1/*`：
+
+- 没装插件（外层 `service-unknown`）→ 显示「需要安装消息通道插件」和可复制的安装命令；插件登记了但接口 404 → 提示重启 DSH。都不报错。
+- 通道类型全部来自插件的 `/info`，插件新增的类型自动出现在「添加通道」里；已知类型（企业微信、飞书、微信 ClawBot、QQ、钉钉、Telegram、元宝）有专属图标与表单，其它类型用通用键值编辑。
+- 凭据字段只写：宿主只回「哪些字段已设置」，App 不保存、不回显。
+- 插件 0.2.0 起支持钉钉（AppKey / AppSecret / 可选 robotCode）和 Telegram（Bot Token；国内服务器在通道配置里填代理 http / https / socks5 / socks5h，带密码时插件打码为 ***@主机:端口）。
+- 改配置、启停、审批等写操作需要这台手机在 DSH 设备管理里有写权限（`files.write`）。
 
 ## 服务器浏览器（1.0.6+）
 

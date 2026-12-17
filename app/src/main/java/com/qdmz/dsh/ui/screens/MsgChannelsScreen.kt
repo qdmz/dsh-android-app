@@ -790,19 +790,19 @@ internal fun McConfigForm(c: ChannelSummary, fields: List<ChannelField>, config:
             if (f.secret) {
                 val set = f.key in hasSecrets
                 OutlinedTextField(secrets[f.key] ?: "", { secrets[f.key] = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    label = { Text(f.label) }, visualTransformation = PasswordVisualTransformation(),
+                    label = { Text(L.t(f.labelZh, f.labelEn)) }, visualTransformation = PasswordVisualTransformation(),
                     placeholder = { Text(if (set) L.t("留空不修改", "Leave blank to keep") else L.t("未设置", "Not set")) },
                     leadingIcon = { Icon(if (set) Icons.Default.Lock else Icons.Default.LockOpen, null, Modifier.size(18.dp)) },
-                    supportingText = { Text(listOfNotNull(if (set) L.t("✓ 已设置 · 留空不修改", "✓ Set · leave blank to keep") else L.t("未设置", "Not set"), f.hint.ifBlank { null }).joinToString(" · ")) })
+                    supportingText = { Text(listOfNotNull(if (set) L.t("✓ 已设置 · 留空不修改", "✓ Set · leave blank to keep") else L.t("未设置", "Not set"), L.t(f.hintZh, f.hintEn).ifBlank { null }).joinToString(" · ")) })
             } else if (f.options.isNotEmpty()) {
-                Text(f.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(L.t(f.labelZh, f.labelEn), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     f.options.forEach { o -> FilterChip(selected = (values[f.key] ?: "").ifBlank { f.options.first() } == o, onClick = { values[f.key] = o }, label = { Text(o) }) }
                 }
-                if (f.hint.isNotBlank()) Text(f.hint, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (f.hintZh.isNotBlank()) Text(L.t(f.hintZh, f.hintEn), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 OutlinedTextField(values[f.key] ?: "", { values[f.key] = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    label = { Text(f.label) }, supportingText = f.hint.ifBlank { null }?.let { h -> { Text(h) } })
+                    label = { Text(L.t(f.labelZh, f.labelEn)) }, supportingText = L.t(f.hintZh, f.hintEn).ifBlank { null }?.let { h -> { Text(h) } })
             }
         }
         if (fields.isEmpty()) {

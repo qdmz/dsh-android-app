@@ -3,11 +3,11 @@ English | [简体中文](README.md)
 # DSH Mobile (Android)
 
 A native Android client for [DeepSeek Harness (DSH)](https://github.com/WNLUO/dsh-mobile-plugin), built with Kotlin, Jetpack Compose and Material 3.
-Pair your phone with DSH running on your computer or server over an end-to-end encrypted channel, then chat, approve tool calls, and manage plugins, model channels, MCP servers, skills, host settings, schedules, workspaces and Git — all from the app.
+Pair your phone with DSH running on your computer or server over an end-to-end encrypted channel, then chat, approve tool calls, and manage plugins, model channels, messaging channels, MCP servers, skills, host settings, schedules, workspaces and Git — all from the app.
 
 ## Screenshots
 
-> The v1.0.9 UI in light and dark. Images are rendered by the repo's Compose screenshot tests (Robolectric + Roborazzi) with sample data, not a live host. Early real-device photos (Chinese UI) are in [docs/screenshots/device-v1.0.1](docs/screenshots/device-v1.0.1).
+> The v1.0.9 UI in light and dark, plus the v1.0.10 message-channel screens. Images are rendered by the repo's Compose screenshot tests (Robolectric + Roborazzi) with sample data, not a live host. Early real-device photos (Chinese UI) are in [docs/screenshots/device-v1.0.1](docs/screenshots/device-v1.0.1).
 
 | Overview | Sessions | Chat | Navigation drawer |
 | :---: | :---: | :---: | :---: |
@@ -15,6 +15,12 @@ Pair your phone with DSH running on your computer or server over an end-to-end e
 | <img src="docs/screenshots/v1.0.9/03-home-en-dark.png" width="200" alt="Overview (dark)"> | <img src="docs/screenshots/v1.0.9/04-sessions-en-dark.png" width="200" alt="Sessions (dark)"> | <img src="docs/screenshots/v1.0.9/05-chat-en-dark.png" width="200" alt="Chat (dark)"> | <img src="docs/screenshots/v1.0.9/02-drawer-en-dark.png" width="200" alt="Drawer (dark)"> |
 | **App settings (appearance / about)** | **Settings (dark)** | **Companion install guide** | **Tablet two-pane (Chinese UI)** |
 | <img src="docs/screenshots/v1.0.9/06-settings-en-light.png" width="200" alt="Settings"> | <img src="docs/screenshots/v1.0.9/06-settings-en-dark.png" width="200" alt="Settings dark"> | <img src="docs/screenshots/v1.0.9/07-credentials-install-en-dark.png" width="200" alt="Companion install guide"> | <img src="docs/screenshots/v1.0.9/11-tablet-dark.png" width="200" alt="Tablet"> |
+
+Message channels (v1.0.10):
+
+| Channel list | Channel list (dark) | Plugin missing | Telegram with proxy (Chinese UI) |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/v1.0.10/13-msgchannels-en-light.png" width="200" alt="Message channels"> | <img src="docs/screenshots/v1.0.10/13-msgchannels-en-dark.png" width="200" alt="Message channels (dark)"> | <img src="docs/screenshots/v1.0.10/12-msgchannels-install-en-dark.png" width="200" alt="Install guide"> | <img src="docs/screenshots/v1.0.10/17-msgchannel-telegram-dark.png" width="200" alt="Telegram"> |
 
 ## Download
 
@@ -54,6 +60,7 @@ Connection order: LAN/direct addresses first, provider HTTP routes next, relay a
 
 **Release highlights**
 
+- **v1.0.10:** **Message channels** screen for the DSH plugin [dsh-mobile-channels](https://github.com/qdmz/dsh-mobile-channels): capability probe (install command when the plugin is missing), channel list with enable switches, QR binding for WeChat ClawBot / Feishu / WeCom (QR rendered locally + PIN), per-channel config forms (write-only credentials), pair codes and access mode, IM approvals with Approve / Reject, logs and test send; channel types come from the plugin, so new ones appear automatically.
 - **v1.0.9:** UI redesign — one Material 3 design system (calm indigo primary, cool neutral surfaces, full light/dark tonal schemes, semantic colors, 8dp grid, 16dp cards), **dark mode** (*App settings → Appearance*: Light / Dark / System; optional wallpaper colors on Android 12+, off by default), new chat bubbles / code blocks / tool-call cards / pill input bar, grouped drawer, overview hero and stat cards, session status avatars, consistent banners / empty states / section headers; *About* links to the project (please star it ⭐), the companion guide and the channels plugin. No functional changes.
 - **v1.0.8:** hotfix for the USE_BIOMETRIC permission error on Credentials (permission added; falls back to screen-lock confirmation when biometrics are unavailable; Android 9 and below use screen-lock confirmation directly; clear message when no screen lock is set).
 - **v1.0.7:** the **DSH Mobile Companion** server package (one command, pick modules) + **credential vault** + **connectors** (GitHub / Gmail / Google Drive / Aliyun Drive) + **terminal** (PTY over the DSH encrypted channel); plain-DSH hosts are detected and get an install guide.
@@ -79,6 +86,7 @@ Connection order: LAN/direct addresses first, provider HTTP routes next, relay a
 | Connectors | (companion `--connectors`) GitHub, Gmail, Google Drive, Aliyun Drive: connect, test, disconnect, add to DSH in one tap; tokens live only in the server vault |
 | Terminal | (companion `--terminal`) Server shell over the DSH encrypted channel (xterm.js): tabs, key bar, copy/paste, font size, landscape, auto-reconnect with output replay — no SSH port needed |
 | Appearance | Light / Dark / System switch, wallpaper colors on Android 12+ (off by default), Simplified Chinese / English, orientation, single-pane / two-pane layout |
+| Message channels | (Needs the DSH plugin dsh-mobile-channels) WeCom / Feishu / WeChat ClawBot / DingTalk / Telegram / QQ…: channel list (status, enable switch, in/out counters, pending-approval badge, WeChat 24h window warning), add channel (types from the plugin's /info, new types appear automatically; QQ opens the official-plugin install guide), QR binding (rendered locally, auto-refreshed, WeChat PIN), config forms (write-only credentials: shown as "set", blank keeps them), access mode and one-time pair codes, IM approvals with Approve / Reject (3 s refresh) plus recent decisions, logs, test send, sessions (open in chat), delete; shows the install command instead of an error when the plugin is missing |
 | About | Version, project link (GitHub — stars welcome ⭐), server companion guide, the channels plugin [dsh-mobile-channels](https://github.com/qdmz/dsh-mobile-channels) |
 | Plugins | Installed bundles (enable / disable, docs, versions & updates, uninstall, npm registry), running modules (read-only fallback with clear reasons when the plugin manager is down), community market search & install, install by package / git spec, mobile plugin self-update card |
 | Models & channels | Channels (custom / external; read-only provider list when the settings service is missing), create / edit / delete custom channels with API key field and host- or phone-side model discovery, import the official channel, model capabilities, **global default-model picker** (locates the single confirmed storage spot in host settings at runtime, writes, reads back to verify and restores on mismatch; read-only with an explanation when it can't be confirmed), advanced model settings, providers, DeepSeek account (profile + balance, read-only) |
@@ -120,9 +128,27 @@ Manage it with `dsh-companion status | restart | logs | reset-pairing | register
 
 Without the package those pages show "needs the companion package" with copy-ready install commands instead of errors. The pure-Node modules also come as a no-root DSH plugin. See [host-tools/companion/README.en.md](host-tools/companion/README.en.md) (GitHub / Google OAuth client / Aliyun Open Platform setup, Baidu Netdisk feasibility).
 
-## Messaging channels plugin (dsh-mobile-channels)
+## Messaging channels plugin (dsh-mobile-channels, managed in-app since 1.0.10)
 
-To bring messages from chat apps such as Feishu / WeCom into DSH sessions and push the replies back, use the companion plugin [qdmz/dsh-mobile-channels](https://github.com/qdmz/dsh-mobile-channels) (a DSH plugin, pure Node, no root). Installation and setup are in that repo's README. The app links to it under *App settings → About*.
+To bring messages from WeCom / Feishu / WeChat ClawBot / DingTalk / Telegram / QQ into DSH sessions and push the replies back, use the companion DSH plugin [qdmz/dsh-mobile-channels](https://github.com/qdmz/dsh-mobile-channels) (pure Node, no root, no change to the mobile plugin).
+
+**Deploy** (on the DSH computer / server, into the web profile used by `dsh web`):
+
+```bash
+dsh plugin --profile web add https://github.com/qdmz/dsh-mobile-channels/releases/download/v0.2.0/dsh-mobile-channels-0.2.0.tgz --config.strict-dep-builds=false
+# then restart DSH
+dsh web
+```
+
+`--config.strict-dep-builds=false` keeps newer pnpm versions from failing with `ERR_PNPM_IGNORED_BUILDS` on the Feishu SDK's dependencies. Other install options (install.sh, daemon mode) are in the plugin's README.
+
+**In the app**: drawer *Host → Message channels*, or the *IM channels* shortcut on the overview. The app reaches the plugin's admin API `/api/dsh-channels/v1/*` through the mobile plugin's existing encrypted relay (`POST /api/mobile/v1/extension/data`, service `dsh-mobile-channels`):
+
+- Plugin missing (outer `service-unknown`) → "Channels plugin required" with a copyable install command; plugin registered but its API returns 404 → a hint to restart DSH. Neither shows as an error.
+- Channel types all come from the plugin's `/info`, so new types show up in *Add channel* automatically; known types (WeCom, Feishu, WeChat ClawBot, QQ, DingTalk, Telegram, Yuanbao) get their own icon and form, others a key/value editor.
+- Credentials are write-only: the host only reports which fields are set; the app neither stores nor shows them.
+- Since plugin 0.2.0: DingTalk (AppKey / AppSecret / optional robotCode) and Telegram (bot token; on mainland-China servers set a proxy in the channel config — http / https / socks5 / socks5h, credentials are masked as ***@host:port).
+- Writes (config, enable/disable, approvals) need write permission (`files.write`) for this phone in DSH's device manager.
 
 ## Server browser (1.0.6+)
 
