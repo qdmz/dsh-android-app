@@ -309,7 +309,7 @@ fun InfoBanner(text: String, tone: String = "info", modifier: Modifier = Modifie
     }
     Surface(color = bg, shape = RoundedCornerShape(12.dp), modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp)) {
         Row(Modifier.padding(start = 12.dp, end = if (action != null) 4.dp else 14.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = accent, modifier = Modifier.size(20.dp).align(Alignment.Top))
+            Icon(icon, null, tint = accent, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
             Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = fg)
             action?.invoke()

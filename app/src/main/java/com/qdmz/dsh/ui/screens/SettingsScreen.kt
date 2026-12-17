@@ -199,7 +199,7 @@ private fun ThemeModeRow(mode: String, onPick: (String) -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Palette, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.width(16.dp))
-            Text(L.t("外观", "Appearance"), style = MaterialTheme.typography.bodyLarge)
+            Text(L.t("深浅模式", "Theme"), style = MaterialTheme.typography.bodyLarge)
         }
         Spacer(Modifier.height(10.dp))
         val opts = listOf("light" to (L.t("浅色", "Light") to Icons.Default.LightMode), "dark" to (L.t("深色", "Dark") to Icons.Default.DarkMode), "system" to (L.t("跟随系统", "System") to Icons.Default.BrightnessAuto))
