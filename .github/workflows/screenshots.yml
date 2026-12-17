@@ -20,6 +20,20 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: app/build/robolectric-jars
+          key: robolectric-android-all-15-12650502-i7
+      - name: Fetch Robolectric android-all (GCS mirror of Maven Central; avoids 429)
+        run: |
+          J=android-all-instrumented-15-robolectric-12650502-i7.jar
+          mkdir -p app/build/robolectric-jars
+          if [ ! -s app/build/robolectric-jars/$J ]; then
+            for u in https://maven-central.storage-download.googleapis.com/maven2 https://repo1.maven.org/maven2; do
+              curl -fsSL --retry 3 -o app/build/robolectric-jars/$J $u/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/$J && break
+            done
+          fi
+          ls -la app/build/robolectric-jars
       - name: Render Compose screenshots (Robolectric + Roborazzi)
         run: ./gradlew --no-daemon :app:testDebugUnitTest -PdshScreenshots=true --tests '*ScreenshotTest*'
       - uses: actions/upload-artifact@v4

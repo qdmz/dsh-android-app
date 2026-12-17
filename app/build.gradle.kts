@@ -75,7 +75,9 @@ android {
                 it.systemProperty("dsh.shotsDir", layout.buildDirectory.dir("screenshots").get().asFile.absolutePath)
                 it.systemProperty("robolectric.graphicsMode", "NATIVE")
                 if (project.findProperty("dshScreenshots") == "true") {
-                    it.dependsOn(copyRobolectricJars)
+                    // CI 会先从 Google 的 Maven Central 镜像下载到这里；本地没有时再经 Gradle 取
+                    val jar = robolectricJarsDir.get().file("android-all-instrumented-15-robolectric-12650502-i7.jar").asFile
+                    if (!jar.exists()) it.dependsOn(copyRobolectricJars)
                     it.systemProperty("roborazzi.test.record", "true")
                     it.systemProperty("robolectric.offline", "true")
                     it.systemProperty("robolectric.dependency.dir", robolectricJarsDir.get().asFile.absolutePath)
