@@ -51,6 +51,8 @@ Connection order: LAN/direct addresses first, provider HTTP routes next, relay a
 
 ## Features
 
+> **v1.0.8:** hotfix for the USE_BIOMETRIC permission error on Credentials (permission added; falls back to screen-lock confirmation when biometrics are unavailable; clear message when no screen lock is set).
+>
 > **v1.0.4:** fixes the blank built-in browser (the loopback proxy dropped unwritten response bytes when the host closed the pipe; the web UI now requires the local port to equal the computer's web port), shows a diagnostic page on failure (HTTP code · host error code · endpoint · copy diagnostics) plus a loading indicator, and completes the English UI across all screens, including error explanations and diagnostics.
 >
 > **New in v1.0.3:** offline cache per host (sessions and messages readable offline, reading position remembered), edit / withdraw / steer queued messages, steer/queue marks on rows, end-of-run summary card, dedicated default-model picker with read-back verification, host speech recognition with phone fallback, home-screen widget, side question / team mode / schedule details / Git overview / move session, and write confirmation plus live JSON validation in the API console.

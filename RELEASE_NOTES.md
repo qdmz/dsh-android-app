@@ -1,3 +1,11 @@
+## DSH 移动端 v1.0.8（versionCode: 13）
+
+热修复：「凭据」页点「验证后查看」报 “Must have USE_BIOMETRIC permission…”。
+- 清单补上 `android.permission.USE_BIOMETRIC`（1.0.7 漏加，系统 BiometricPrompt 直接抛 SecurityException）。
+- 验证更稳：生物识别调不起来（任何异常、硬件不可用、没录指纹/人脸、被锁定、厂商 ROM 不支持）时自动改用系统锁屏密码确认；Android 9 及以下直接用锁屏密码确认；手机没设锁屏时提示「请先在系统设置里设置锁屏密码/指纹」，不再显示原始异常文本。
+- 影响范围：凭据页进入/查看/编辑、凭据审批弹窗（「批准」）。连接器与终端不需要生物识别，不受影响。
+- 同一密钥签名，可直接覆盖安装 1.0.x。
+
 ## DSH 移动端 v1.0.7（versionCode: 12）
 
 **服务器扩展包 DSH Mobile Companion（host-tools/companion）**
@@ -28,6 +36,14 @@
 用同一签名证书，可直接覆盖安装 1.0.x（App 内「检查更新」即可升级）。AI 生成的内容均带「AI 生成」标识。
 
 ---
+
+## DSH Mobile v1.0.8 (versionCode: 13)
+
+Hotfix: tapping "Verify to open" on Credentials showed "Must have USE_BIOMETRIC permission…".
+- Adds the missing `android.permission.USE_BIOMETRIC` to the manifest.
+- More robust verification: if the biometric prompt can't run (any exception, no hardware, nothing enrolled, locked out, vendor ROM quirks) it falls back to the system screen-lock confirmation; Android 9 and below use the screen-lock confirmation directly; with no screen lock set, a clear "set a screen lock in Settings" message is shown instead of raw exception text.
+- Affects: opening/viewing/editing Credentials and the credential approval pop-up. Connectors and Terminal don't use biometrics.
+- Same signing key; installs over any 1.0.x.
 
 ## DSH Mobile v1.0.7 (versionCode: 12)
 
