@@ -7,7 +7,7 @@ Pair your phone with DSH running on your computer or server over an end-to-end e
 
 ## Screenshots
 
-> The v1.0.9 UI in light and dark, plus the v1.0.10 message-channel screens. Images are rendered by the repo's Compose screenshot tests (Robolectric + Roborazzi) with sample data, not a live host. Early real-device photos (Chinese UI) are in [docs/screenshots/device-v1.0.1](docs/screenshots/device-v1.0.1).
+> The v1.0.9 UI in light and dark, plus the v1.0.10 message-channel screens and the v1.0.11 QQ bot page / "running but not registered" notice. Images are rendered by the repo's Compose screenshot tests (Robolectric + Roborazzi) with sample data, not a live host. Early real-device photos (Chinese UI) are in [docs/screenshots/device-v1.0.1](docs/screenshots/device-v1.0.1).
 
 | Overview | Sessions | Chat | Navigation drawer |
 | :---: | :---: | :---: | :---: |
@@ -20,7 +20,13 @@ Message channels (v1.0.10):
 
 | Channel list | Channel list (dark) | Plugin missing | Telegram with proxy (Chinese UI) |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/v1.0.10/13-msgchannels-en-light.png" width="200" alt="Message channels"> | <img src="docs/screenshots/v1.0.10/13-msgchannels-en-dark.png" width="200" alt="Message channels (dark)"> | <img src="docs/screenshots/v1.0.10/12-msgchannels-install-en-dark.png" width="200" alt="Install guide"> | <img src="docs/screenshots/v1.0.10/17-msgchannel-telegram-dark.png" width="200" alt="Telegram"> |
+| <img src="docs/screenshots/v1.0.10/13-msgchannels-en-light.png" width="200" alt="Message channels"> | <img src="docs/screenshots/v1.0.10/13-msgchannels-en-dark.png" width="200" alt="Message channels (dark)"> | <img src="docs/screenshots/v1.0.11/12-msgchannels-install-en-dark.png" width="200" alt="Install guide"> | <img src="docs/screenshots/v1.0.10/17-msgchannel-telegram-dark.png" width="200" alt="Telegram"> |
+
+QQ bot and probe notices (v1.0.11, Chinese UI):
+
+| QQ QR / manual binding | QQ bound · settings (dark) | Running but not registered | Running but not registered (dark) |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/v1.0.11/18-qqbot-bind-light.png" width="200" alt="QQ QR binding"> | <img src="docs/screenshots/v1.0.11/19-qqbot-bound-dark.png" width="200" alt="QQ bound (dark)"> | <img src="docs/screenshots/v1.0.11/12b-msgchannels-not-registered-light.png" width="200" alt="Running but not registered"> | <img src="docs/screenshots/v1.0.11/12b-msgchannels-not-registered-dark.png" width="200" alt="Running but not registered (dark)"> |
 
 ## Download
 
@@ -191,7 +197,8 @@ Then tap **Add Playwright MCP to DSH** on the Server browser page (or run `sudo 
 
 ```bash
 ./gradlew :core:test            # protocol core (pure JVM): crypto vectors, pairing/envelope tests
-DSH_PAIR_TEXT='dshpair://v1?data=...' ./gradlew :core:test --tests '*LiveHostTest*'   # optional live host test
+DSH_LIVE=1 DSH_PAIR_TEXT='dshpair://v1?data=...' ./gradlew :core:test --tests '*LiveHostTest*'   # optional live host test
+# other end-to-end tests (*LanTest, PreviewRouteTest, DshCompanionTest.liveHub) need their flag file in core/build/ and a reachable test host; otherwise they skip
 ./gradlew :app:assembleRelease  # needs the Android SDK
 ./gradlew :app:testDebugUnitTest -PdshScreenshots=true --tests '*ScreenshotTest*'   # UI screenshots (light/dark, sample data) → app/build/screenshots/*.png
 ```

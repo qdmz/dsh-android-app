@@ -10,7 +10,7 @@
 
 ## 截图
 
-> v1.0.9 新界面，浅色 / 深色各一张；v1.0.10 新增消息通道页。图片由仓库里的 Compose 截图测试（Robolectric + Roborazzi）用示例数据渲染生成，不连真实宿主；早期真机截图见 [docs/screenshots/device-v1.0.1](docs/screenshots/device-v1.0.1)。
+> v1.0.9 新界面，浅色 / 深色各一张；v1.0.10 新增消息通道页；v1.0.11 新增 QQ 机器人配置页与「已运行但未登记」提示。图片由仓库里的 Compose 截图测试（Robolectric + Roborazzi）用示例数据渲染生成，不连真实宿主；早期真机截图见 [docs/screenshots/device-v1.0.1](docs/screenshots/device-v1.0.1)。
 
 | 概览 | 会话 | 对话 | 侧边导航 |
 | :---: | :---: | :---: | :---: |
@@ -23,8 +23,14 @@
 
 | 通道列表 | 待审批 | 微信扫码绑定 + PIN | 未安装插件时 |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/v1.0.10/13-msgchannels-light.png" width="200" alt="消息通道"> | <img src="docs/screenshots/v1.0.10/14-msgchannels-approvals-light.png" width="200" alt="待审批"> | <img src="docs/screenshots/v1.0.10/15-msgchannel-wechat-light.png" width="200" alt="微信扫码绑定"> | <img src="docs/screenshots/v1.0.10/12-msgchannels-install-light.png" width="200" alt="安装引导"> |
-| <img src="docs/screenshots/v1.0.10/13-msgchannels-dark.png" width="200" alt="消息通道（深色）"> | <img src="docs/screenshots/v1.0.10/14-msgchannels-approvals-dark.png" width="200" alt="待审批（深色）"> | <img src="docs/screenshots/v1.0.10/16-msgchannel-wecom-dark.png" width="200" alt="企业微信配置（深色）"> | <img src="docs/screenshots/v1.0.10/12-msgchannels-install-dark.png" width="200" alt="安装引导（深色）"> |
+| <img src="docs/screenshots/v1.0.10/13-msgchannels-light.png" width="200" alt="消息通道"> | <img src="docs/screenshots/v1.0.10/14-msgchannels-approvals-light.png" width="200" alt="待审批"> | <img src="docs/screenshots/v1.0.10/15-msgchannel-wechat-light.png" width="200" alt="微信扫码绑定"> | <img src="docs/screenshots/v1.0.11/12-msgchannels-install-light.png" width="200" alt="安装引导"> |
+| <img src="docs/screenshots/v1.0.10/13-msgchannels-dark.png" width="200" alt="消息通道（深色）"> | <img src="docs/screenshots/v1.0.10/14-msgchannels-approvals-dark.png" width="200" alt="待审批（深色）"> | <img src="docs/screenshots/v1.0.10/16-msgchannel-wecom-dark.png" width="200" alt="企业微信配置（深色）"> | <img src="docs/screenshots/v1.0.11/12-msgchannels-install-dark.png" width="200" alt="安装引导（深色）"> |
+
+QQ 机器人与探测提示（v1.0.11）：
+
+| QQ 扫码绑定 / 手动填 | QQ 已绑定 · 设置（深色） | 已运行但没登记到手机 | 未安装插件（深色） |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/v1.0.11/18-qqbot-bind-light.png" width="200" alt="QQ 扫码绑定"> | <img src="docs/screenshots/v1.0.11/19-qqbot-bound-dark.png" width="200" alt="QQ 已绑定（深色）"> | <img src="docs/screenshots/v1.0.11/12b-msgchannels-not-registered-light.png" width="200" alt="已运行但未登记"> | <img src="docs/screenshots/v1.0.11/12b-msgchannels-not-registered-dark.png" width="200" alt="已运行但未登记（深色）"> |
 
 平板 / 横屏双栏：
 
@@ -215,7 +221,8 @@ curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/serv
 ./gradlew :core:test
 
 # 真宿主联调（可选）：用一张新二维码的邀请文本
-DSH_PAIR_TEXT='dshpair://v1?data=...' ./gradlew :core:test --tests '*LiveHostTest*'
+DSH_LIVE=1 DSH_PAIR_TEXT='dshpair://v1?data=...' ./gradlew :core:test --tests '*LiveHostTest*'
+# 其它端到端测试（*LanTest、PreviewRouteTest、DshCompanionTest.liveHub）需在 core/build/ 放对应 flag 文件且测试宿主在线，否则自动跳过
 
 # Android APK（需要 Android SDK）
 ./gradlew :app:assembleRelease
