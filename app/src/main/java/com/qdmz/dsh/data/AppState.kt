@@ -26,6 +26,8 @@ object AppState {
     val hosts: StateFlow<List<HostSession>> = _hosts
 
     val theme = MutableStateFlow("system")
+    /** Android 12+ 壁纸取色开关（默认关）。 */
+    val dynamicColor = MutableStateFlow(false)
     /** 屏幕方向：auto / portrait / landscape。 */
     val orientation = MutableStateFlow("auto")
     /** 布局：auto / single（手机单栏）/ dual（平板双栏，手机横屏也双栏）。 */
@@ -46,6 +48,7 @@ object AppState {
         store = Store(context)
         OfflineCache.init(context)
         theme.value = store.theme
+        dynamicColor.value = store.dynamicColor
         orientation.value = store.prefs.getString("orientation", "auto") ?: "auto"
         layoutMode.value = store.prefs.getString("layoutMode", "auto") ?: "auto"
         val list = store.hosts()
@@ -58,6 +61,7 @@ object AppState {
     internal fun initPrefsOnly(context: Context) {
         store = Store(context)
         theme.value = store.theme
+        dynamicColor.value = store.dynamicColor
     }
 
     private fun activate(s: HostSession?) {
@@ -139,6 +143,7 @@ object AppState {
     }
 
     fun setTheme(v: String) { store.theme = v; theme.value = v }
+    fun setDynamicColor(v: Boolean) { store.dynamicColor = v; dynamicColor.value = v }
     fun setOrientation(v: String) { store.prefs.edit().putString("orientation", v).apply(); orientation.value = v }
     fun setLayoutMode(v: String) { store.prefs.edit().putString("layoutMode", v).apply(); layoutMode.value = v }
 }

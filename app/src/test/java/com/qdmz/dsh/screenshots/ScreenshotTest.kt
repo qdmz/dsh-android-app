@@ -35,7 +35,7 @@ import org.robolectric.annotation.Config
  * 输出 app/build/screenshots/<名字>-<light|dark>.png。页面数据是写死的示例，不连宿主。
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [35], qualifiers = "w400dp-h860dp-xhdpi")
+@Config(sdk = [35], qualifiers = "w400dp-h860dp-xhdpi", application = android.app.Application::class)
 class ScreenshotTest {
     private val ctx: Context get() = ApplicationProvider.getApplicationContext()
     private val dir get() = System.getProperty("dsh.shotsDir") ?: "build/screenshots"
@@ -58,7 +58,7 @@ class ScreenshotTest {
 
     @Test fun pair() = shot("01-pair") { PairScreen(null) }
 
-    @Test fun drawer() = shot("02-drawer") { ModalDrawerSheet { DrawerContent {} } }
+    @Test fun drawer() = shot("02-drawer") { ModalDrawerSheet(drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow) { DrawerContent {} } }
 
     @Test fun home() = shot("03-home") {
         val d = HomeData(
@@ -177,10 +177,10 @@ class ScreenshotTest {
         }
     }
 
-    @Test @Config(sdk = [35], qualifiers = "w1280dp-h800dp-xhdpi")
+    @Test @Config(sdk = [35], qualifiers = "w1280dp-h800dp-xhdpi", application = android.app.Application::class)
     fun tablet() = shot("11-tablet") {
         Row(Modifier.fillMaxSize()) {
-            PermanentDrawerSheet(Modifier.width(264.dp).fillMaxHeight()) { DrawerContent {} }
+            PermanentDrawerSheet(drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.width(264.dp).fillMaxHeight()) { DrawerContent {} }
             Box(Modifier.weight(0.4f)) { SessionsPane() }
             VerticalDivider()
             Box(Modifier.weight(0.6f)) { ChatPane() }

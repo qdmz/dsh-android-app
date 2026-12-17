@@ -59,9 +59,18 @@ class Store(context: Context) {
         get() = prefs.getString("active", null)
         set(v) { prefs.edit().putString("active", v).apply() }
 
+    /** 深浅模式：system | light | dark（1.0.8 及以前存过 "dynamic"，读出时迁移为 system + dynamicColor）。 */
     var theme: String
-        get() = prefs.getString("theme", "system") ?: "system"
+        get() = when (val t = prefs.getString("theme", "system") ?: "system") {
+            "dynamic" -> { prefs.edit().putString("theme", "system").putBoolean("dynamicColor", true).apply(); "system" }
+            else -> t
+        }
         set(v) { prefs.edit().putString("theme", v).apply() }
+
+    /** Android 12+ 跟随壁纸取色（默认关）。 */
+    var dynamicColor: Boolean
+        get() = prefs.getBoolean("dynamicColor", false)
+        set(v) { prefs.edit().putBoolean("dynamicColor", v).apply() }
 
     var notifyEnabled: Boolean
         get() = prefs.getBoolean("notify", true)
@@ -148,3 +157,6 @@ class Store(context: Context) {
         get() = prefs.getString("voiceMode", "auto") ?: "auto"
         set(v) { prefs.edit().putString("voiceMode", v).apply() }
 }
+
+/** 主题模式规范化：system | light | dark。 */
+fun themeModeOf(stored: String): String = when (stored) { "light", "dark" -> stored; else -> "system" }

@@ -46,6 +46,7 @@ fun widthClass(): WidthClass {
 @Composable
 fun DshRoot() {
     val theme by AppState.theme.collectAsState()
+    val dynamicColor by AppState.dynamicColor.collectAsState()
     val host by AppState.host.collectAsState()
     val ctx = LocalContext.current
     // 屏幕方向（auto / portrait / landscape），持久化在偏好里
@@ -58,7 +59,7 @@ fun DshRoot() {
         }
     }
     LaunchedEffect(Unit) { UpdateState.silentCheck() }
-    DshTheme(theme) {
+    DshTheme(theme, dynamicColor) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             val pendingPair by AppState.pendingPairText.collectAsState()
             if (host == null || pendingPair != null || Nav.top == Route.Pair) {
@@ -104,29 +105,42 @@ private val drawerItems = listOf(
 internal fun DrawerContent(onPick: (Route) -> Unit) {
     val host by AppState.host.collectAsState()
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-        Row(Modifier.padding(start = 24.dp, top = 24.dp, end = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            com.qdmz.dsh.ui.components.IconBadge(Icons.Default.Hub, MaterialTheme.colorScheme.primary, 40)
+        // 头部：品牌块 + 当前电脑
+        Row(Modifier.padding(start = 20.dp, top = 24.dp, end = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(color = MaterialTheme.colorScheme.primary, shape = MaterialTheme.shapes.small, modifier = Modifier.size(44.dp)) {
+                Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Hub, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(24.dp)) }
+            }
             Spacer(Modifier.width(12.dp))
-            Column {
-                Text(L.t("DSH 移动端", "DSH Mobile"), style = MaterialTheme.typography.titleLarge)
-                Text(host?.hostName?.ifBlank { null } ?: host?.instanceId?.take(12) ?: "", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.weight(1f)) {
+                Text(L.t("DSH 移动端", "DSH Mobile"), style = MaterialTheme.typography.titleMedium)
+                val hn = host?.hostName?.ifBlank { null } ?: host?.instanceId?.take(12)
+                if (hn != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Computer, null, Modifier.size(13.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.width(4.dp))
+                    Text(hn, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
         var lastGroup = -1
         drawerItems.forEach { item ->
             if (item.group != lastGroup) {
-                if (lastGroup >= 0) HorizontalDivider(Modifier.padding(horizontal = 28.dp, vertical = 6.dp))
                 Text(when (item.group) { 0 -> L.t("工作", "Work"); 1 -> L.t("宿主管理", "Host"); else -> L.t("其它", "More") },
-                    Modifier.padding(start = 28.dp, top = 8.dp, bottom = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Modifier.padding(start = 28.dp, top = if (lastGroup < 0) 4.dp else 16.dp, bottom = 6.dp),
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 lastGroup = item.group
             }
+            val sel = Nav.stack.firstOrNull() == item.route
             NavigationDrawerItem(
-                label = { Text(L.t(item.zh, item.en), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                icon = { Icon(item.icon, null) },
-                selected = Nav.stack.firstOrNull() == item.route,
+                label = { Text(L.t(item.zh, item.en), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (sel) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium)) },
+                icon = { Icon(item.icon, null, Modifier.size(22.dp)) },
+                selected = sel,
                 onClick = { onPick(item.route) },
-                modifier = Modifier.padding(horizontal = 12.dp),
+                modifier = Modifier.padding(horizontal = 12.dp).height(48.dp),
+                colors = NavigationDrawerItemDefaults.colors(
+                    unselectedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurface,
+                ),
             )
         }
     }
@@ -147,11 +161,11 @@ private fun MainWithDrawer() {
     if (twoPane) {
         Row(Modifier.fillMaxSize()) {
             if (wc == WidthClass.Expanded) {
-                PermanentDrawerSheet(Modifier.width(264.dp).fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))) {
+                PermanentDrawerSheet(drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.width(264.dp).fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))) {
                     DrawerContent { Nav.root(it) }
                 }
             } else {
-                NavigationRail(Modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))) {
+                NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))) {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
                         drawerItems.forEach { item ->
                             NavigationRailItem(selected = Nav.stack.firstOrNull() == item.route, onClick = { Nav.root(item.route) },
@@ -169,7 +183,7 @@ private fun MainWithDrawer() {
         ModalNavigationDrawer(
             drawerState = drawerState,
             gesturesEnabled = !Nav.canPop,
-            drawerContent = { ModalDrawerSheet { DrawerContent { scope.launch { drawerState.close() }; Nav.root(it) } } },
+            drawerContent = { ModalDrawerSheet(drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow) { DrawerContent { scope.launch { drawerState.close() }; Nav.root(it) } } },
         ) {
             CompositionLocalProvider(LocalDrawer provides { scope.launch { drawerState.open() } }) { RouteContent(Nav.top) }
         }
@@ -184,12 +198,11 @@ private fun TwoPaneContent() {
     if ((base == Route.Sessions || base == Route.Archived) && (top is Route.Chat || top == base)) {
         Row(Modifier.fillMaxSize()) {
             Box(Modifier.weight(0.4f)) { RouteContent(base) }
-            VerticalDivider()
+            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Box(Modifier.weight(0.6f)) {
                 if (top is Route.Chat) RouteContent(top)
                 else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Default.Forum, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.outline)
-                    Text(L.t("选择左侧的会话", "Pick a session on the left"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    com.qdmz.dsh.ui.components.EmptyBox(L.t("选择左侧的会话，或新建一个", "Pick a session on the left, or start a new one"), Icons.Default.Forum, L.t("还没打开会话", "No session open"))
                 }
             }
         }
