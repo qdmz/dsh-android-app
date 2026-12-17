@@ -74,7 +74,7 @@ class ScreenshotTest {
     }
 
     private fun sessions(): List<JsonObject> = listOf(
-        j("""{"sessionId":"s1","title":"重构登录模块并补单元测试","updatedAt":${now - 60_000},"cwd":"/Users/me/work/dsh-web","pinned":true,"running":true,"lastMessage":{"role":"assistant","text":"已经把 AuthService 拆成三个类，正在跑测试…"}}"""),
+        j("""{"sessionId":"s1","title":"重构登录模块并补单元测试","updatedAt":${now - 60_000},"cwd":"/Users/me/work/dsh-web","pinned":true,"lastMessage":{"role":"assistant","text":"已经把 AuthService 拆成三个类，正在跑测试…"}}"""),
         j("""{"sessionId":"s2","title":"部署脚本：nginx 反代 WebSocket","updatedAt":${now - 3_600_000},"cwd":"/srv/relay","pendingInteraction":"approval","lastMessage":{"role":"assistant","text":"需要执行 sudo systemctl reload nginx，请审批。"}}"""),
         j("""{"sessionId":"s3","title":"周报汇总","updatedAt":${now - 86_400_000},"cwd":"/Users/me/notes","completed":true,"scheduled":true,"lastMessage":{"role":"user","text":"把本周的提交按项目汇总成表格"}}"""),
         j("""{"sessionId":"s4","title":"修复 Android 构建失败","updatedAt":${now - 2 * 86_400_000},"cwd":"/Users/me/work/dsh-android-app","lastTurnError":{"message":"x"},"lastMessage":{"role":"assistant","text":"Gradle 报 R8 缺少规则，见下方日志。"}}"""),
