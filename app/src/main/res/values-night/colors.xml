@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#141218</color>
+    <color name="bg">#111218</color>
     <color name="widget_bg">#1E1F26</color>
     <color name="widget_row">#2A2B33</color>
     <color name="widget_text">#E4E1E9</color>
     <color name="widget_sub">#A9A8B3</color>
-    <color name="widget_accent">#B6C4FF</color>
+    <color name="widget_accent">#BCC2FF</color>
 </resources>

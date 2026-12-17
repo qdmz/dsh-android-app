@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- 启动窗口与 Compose 页面同色（亮 #F6F7FB / 暗 #111218），避免冷启动闪白；Android 12+ 启动画面用同一背景 + 应用图标 -->
     <style name="Theme.Dsh" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
