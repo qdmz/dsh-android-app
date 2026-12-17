@@ -35,7 +35,7 @@ import org.robolectric.annotation.Config
  * 输出 app/build/screenshots/<名字>-<light|dark>.png。页面数据是写死的示例，不连宿主。
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], qualifiers = "w400dp-h860dp-xhdpi")
+@Config(sdk = [35], qualifiers = "w400dp-h860dp-xhdpi")
 class ScreenshotTest {
     private val ctx: Context get() = ApplicationProvider.getApplicationContext()
     private val dir get() = System.getProperty("dsh.shotsDir") ?: "build/screenshots"
@@ -177,7 +177,7 @@ class ScreenshotTest {
         }
     }
 
-    @Test @Config(sdk = [34], qualifiers = "w1280dp-h800dp-xhdpi")
+    @Test @Config(sdk = [35], qualifiers = "w1280dp-h800dp-xhdpi")
     fun tablet() = shot("11-tablet") {
         Row(Modifier.fillMaxSize()) {
             PermanentDrawerSheet(Modifier.width(264.dp).fillMaxHeight()) { DrawerContent {} }

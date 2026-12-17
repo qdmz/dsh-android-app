@@ -7,7 +7,7 @@ plugins {
 
 // Robolectric 运行时 android-all（截图测试用）：经 Gradle 下载并缓存，避免 Robolectric 自己直连 Maven Central 被限流（HTTP 429）
 val robolectricRuntime: Configuration by configurations.creating
-dependencies { robolectricRuntime("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7") }
+dependencies { robolectricRuntime("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7") }
 val robolectricJarsDir = layout.buildDirectory.dir("robolectric-jars")
 val copyRobolectricJars by tasks.registering(Copy::class) {
     from(robolectricRuntime)
