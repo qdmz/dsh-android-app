@@ -27,7 +27,20 @@ object MobileChannels {
     const val API_VERSION = 1
     const val REPO_URL = "https://github.com/qdmz/dsh-mobile-channels"
     const val RELEASES_URL = "https://github.com/qdmz/dsh-mobile-channels/releases"
-    const val PLUGIN_VERSION = "0.2.2"
+    const val PLUGIN_VERSION = "0.2.3"
+    /** QQ 官方插件配置接口（/v1/integrations/qqbot/{status,qr,credentials,…}）从这个版本起才有。 */
+    const val QQ_MIN_VERSION = "0.2.2"
+    /** 升级命令（与一键安装相同：脚本幂等，会保留已有通道与配置，装完提示重启 DSH）。 */
+    val UPGRADE_COMMAND: String get() = INSTALL_COMMAND
+
+    /** 比较 x.y.z（忽略 -rc 等后缀；解析不了当作 0）。 */
+    fun versionAtLeast(v: String?, min: String): Boolean {
+        fun parts(x: String) = x.trim().removePrefix("v").substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
+        if (v.isNullOrBlank()) return false
+        val a = parts(v); val b = parts(min)
+        for (i in 0 until maxOf(a.size, b.size)) { val d = a.getOrElse(i) { 0 } - b.getOrElse(i) { 0 }; if (d != 0) return d > 0 }
+        return true
+    }
     const val TGZ_URL = "https://github.com/qdmz/dsh-mobile-channels/releases/download/v$PLUGIN_VERSION/dsh-mobile-channels-$PLUGIN_VERSION.tgz"
     /** 始终取最新 Release 的脚本（当前 = v$PLUGIN_VERSION）；脚本默认装它自己对应的版本。 */
     const val INSTALL_SCRIPT_URL = "https://github.com/qdmz/dsh-mobile-channels/releases/latest/download/install.sh"
@@ -104,6 +117,8 @@ data class ChannelsInfo(
     val standbyHolderPid: String get() = (raw["instance"] as? JsonObject)?.o("holder")?.let { (it["pid"] as? JsonPrimitive)?.content }.orEmpty()
     val standbyHolderProfile: String get() = (raw["instance"] as? JsonObject)?.o("holder")?.str("profile").orEmpty()
     fun kind(k: String): ChannelKind? = kinds.firstOrNull { it.kind == k }
+    /** 宿主插件有 QQ 官方插件配置接口（0.2.3 起 features 里明确带 qqbot-config；0.2.2 只能按版本号判断）。 */
+    val qqApi: Boolean get() = "qqbot-config" in features || MobileChannels.versionAtLeast(version, MobileChannels.QQ_MIN_VERSION)
 }
 
 data class ChannelSummary(
@@ -331,6 +346,27 @@ class MobileChannelsApi(private val api: DshApi, private val service: String = M
 
     /* ── QQ 官方插件 @tencent-connect/dsh-qqbot（插件 0.2.2+：经官方插件自己的配置 RPC） ── */
     suspend fun qqStatus(): QqStatus = QqStatus.parse(call("GET", "/integrations/qqbot/status"))
+
+    /**
+     * QQ 页用：先读 /info 拿宿主插件版本，再读状态。宿主插件早于 0.2.2 时没有 QQ 配置接口——
+     * 旧版对 /integrations/qqbot/status 会落到通用的 /integrations/:id（回 {integration} 而没有 configurable），
+     * 更旧的回 404；两种都归为 [QqView.PluginTooOld]，界面显示升级命令，而不是只剩一句提示。
+     */
+    suspend fun qqView(): QqView {
+        val info = try { parseInfo(call("GET", "/info")) } catch (e: ApiError) { if (e.code == "service-unknown") throw e; null }
+        val ver = info?.version.orEmpty()
+        if (info != null && !info.qqApi) {
+            val integ = try { call("GET", "/integrations/qqbot").o("integration") } catch (_: ApiError) { null }
+            return QqView.PluginTooOld(ver, integ?.let { QqStatus.parse(jsonOf("integration" to it)) })
+        }
+        return try {
+            val j = call("GET", "/integrations/qqbot/status")
+            if (!j.containsKey("configurable")) QqView.PluginTooOld(ver, QqStatus.parse(j))
+            else QqView.Ready(QqStatus.parse(j), ver)
+        } catch (e: ApiError) {
+            if (e.httpStatus == 404 || e.code == "not-found") QqView.PluginTooOld(ver, null) else throw e
+        }
+    }
     /** 凭据只写：保存后官方插件自动热重载。 */
     suspend fun qqCredentials(appId: String, appSecret: String) = call("POST", "/integrations/qqbot/credentials", jsonOf("appId" to appId.trim(), "appSecret" to appSecret.trim()))
     suspend fun qqRefreshQr() = call("POST", "/integrations/qqbot/qr")
@@ -342,6 +378,14 @@ class MobileChannelsApi(private val api: DshApi, private val service: String = M
     suspend fun qqPairRevoke(purpose: String, openid: String) = call("POST", "/integrations/qqbot/pair", jsonOf("action" to "revoke", "purpose" to purpose, "openid" to openid))
 
     private fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+}
+
+/** QQ 页的数据。 */
+sealed interface QqView {
+    /** 宿主插件版本够新，[status] 是 /integrations/qqbot/status 的结果。 */
+    data class Ready(val status: QqStatus, val pluginVersion: String) : QqView
+    /** 宿主消息通道插件早于 [MobileChannels.QQ_MIN_VERSION]（或 DSH 还在跑升级前的旧代码）：需要升级 + 重启。[status] 只有探测信息。 */
+    data class PluginTooOld(val pluginVersion: String, val status: QqStatus?) : QqView
 }
 
 /** QQ 官方插件状态（GET /integrations/qqbot/status）。凭据从不回传。 */

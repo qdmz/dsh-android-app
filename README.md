@@ -85,6 +85,7 @@ dsh web --no-open --port 3080 \
 
 **版本要点**
 
+- **v1.0.12**：修复 QQ 机器人页在服务器消息通道插件较旧（0.2.0 / 0.2.1）时只剩一句「已加载，但还没配置」、没有二维码和填写框的问题：App 读插件版本与能力位，旧插件直接显示「服务器插件需升级到 0.2.2+」和可复制的升级命令；官方插件已加载时 AppID / AppSecret 表单始终显示；扫码区改为「生成二维码」按钮，失败显示原因与重试；状态词本地化（待配置 / 运行中…）。配套插件 0.2.3 的安装脚本支持 `/opt/dsh-mobile` + `DSH_MOBILE_PROFILE_NODE_MODULES` 布局。
 - **v1.0.11**：修复消息通道页在 DSH 跑非 `web` profile（如无头移动宿主的 `mobile`）时报 `service-unknown`、却让人装进 web 的问题：安装命令改为插件 0.2.2 的一键脚本（自动识别 profile），并给出手动命令；探测区分「没加载 / 已加载但没登记 / 加载失败」，认得出 profile 时直接填进命令；插件 standby 时提示是哪个 DSH 进程在跑；文案不再写死 web profile。新增 **QQ 机器人配置页**（官方插件 @tencent-connect/dsh-qqbot，需消息通道插件 0.2.2）：扫码绑定（手机本地画二维码、自动轮询）或手动填 AppID / AppSecret（只写），绑定后可改群聊需 @、流式、访问模式、配对码、解绑，保存后热重载无需重启。
 - **v1.0.10**：**消息通道**页——管理 DSH 插件 [dsh-mobile-channels](https://github.com/qdmz/dsh-mobile-channels)：能力探测（没装插件显示安装命令）、通道列表与启停、微信 ClawBot / 飞书 / 企微扫码绑定（本地渲染二维码 + PIN）、各通道配置表单（凭据只写）、配对码与准入、IM 待审批「同意 / 拒绝」、日志、测试推送；通道类型来自插件，新类型自动出现。
 - **v1.0.9**：界面重设计——统一的 Material 3 设计系统（靛蓝主色、冷调中性面、亮 / 暗完整色调、语义色、8dp 栅格、16dp 圆角卡片），**深色模式**（「App 设置 → 外观」浅色 / 深色 / 跟随系统，Android 12+ 可选跟随壁纸取色，默认关），聊天气泡 / 代码块 / 工具调用卡片 / 胶囊输入栏，分组侧栏、概览主卡与指标卡、会话状态头像、统一的提示条 / 空状态 / 小标题；「关于」加项目地址与 Star 入口、扩展包说明、渠道插件链接。功能不变。
@@ -165,12 +166,12 @@ curl -fsSL https://github.com/qdmz/dsh-mobile-channels/releases/latest/download/
 # 然后用你平时启动 DSH 的方式重启它（dsh web / dsh mobile / 移动宿主服务 …）
 ```
 
-手动安装：先 `ls -d ~/.dsh/profiles/*/node_modules/dsh-mobile-plugin` 查移动端插件在哪个 profile，再 `dsh plugin --profile <名字> add https://github.com/qdmz/dsh-mobile-channels/releases/download/v0.2.2/dsh-mobile-channels-0.2.2.tgz --config.strict-dep-builds=false`。`--config.strict-dep-builds=false` 是为较新 pnpm 装飞书 SDK 依赖时不报 `ERR_PNPM_IGNORED_BUILDS`。守护进程形态、卸载、排错见插件仓库 README。
+手动安装：先 `ls -d ~/.dsh/profiles/*/node_modules/dsh-mobile-plugin` 查移动端插件在哪个 profile，再 `dsh plugin --profile <名字> add https://github.com/qdmz/dsh-mobile-channels/releases/download/v0.2.3/dsh-mobile-channels-0.2.3.tgz --config.strict-dep-builds=false`。`--config.strict-dep-builds=false` 是为较新 pnpm 装飞书 SDK 依赖时不报 `ERR_PNPM_IGNORED_BUILDS`。守护进程形态、卸载、排错见插件仓库 README。
 
 **App 里**：侧栏「宿主管理 → 消息通道」或概览「消息通道」快捷入口。App 经移动端插件现成的加密转发接口（`POST /api/mobile/v1/extension/data`，服务名 `dsh-mobile-channels`）访问插件管理 API `/api/dsh-channels/v1/*`：
 
 - 外层 `service-unknown`（移动端插件在它所在 profile 里没找到本插件）→ App 再查运行中插件清单：没加载 → 「需要安装消息通道插件」；已加载但没登记（装在别的 profile / 经 --patch 挂载 / 插件 0.2.0）→ 「插件已运行，但没有登记到手机」；加载失败 → 提示看日志。都给出一键脚本命令和手动命令（认得出 profile 时直接填好）。插件登记了但接口 404 → 提示重启 DSH。都不报错。
-- QQ 走腾讯官方插件：列表里的「QQ 机器人」卡片进入配置页，扫码或填 AppID / AppSecret 绑定（插件 0.2.2 经官方插件自己的配置接口写入，热重载，不用重启）；只有官方插件没被当前 DSH 加载时才显示安装命令。
+- QQ 走腾讯官方插件：列表里的「QQ 机器人」卡片进入配置页，扫码或填 AppID / AppSecret 绑定（插件 0.2.2+ 经官方插件自己的配置接口写入，热重载，不用重启）；只有官方插件没被当前 DSH 加载时才显示安装命令；服务器插件早于 0.2.2 时显示升级命令。移动端插件放在 profile 外（如 `/opt/dsh-mobile`，服务 `dsh-host`）时，需要服务带 `DSH_MOBILE_PROFILE_NODE_MODULES=<DSH_HOME>/profiles/<profile>/node_modules`，插件 0.2.3 的安装脚本会检测并给出修复命令。
 - 插件 0.2.1 起同机多个 DSH 进程只有一个跑通道，其余 standby：App 显示是哪个进程（pid / profile）在跑。
 - 通道类型全部来自插件的 `/info`，插件新增的类型自动出现在「添加通道」里；已知类型（企业微信、飞书、微信 ClawBot、QQ、钉钉、Telegram、元宝）有专属图标与表单，其它类型用通用键值编辑。
 - 凭据字段只写：宿主只回「哪些字段已设置」，App 不保存、不回显。

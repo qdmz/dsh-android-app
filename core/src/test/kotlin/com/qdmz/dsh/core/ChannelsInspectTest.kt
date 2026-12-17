@@ -23,7 +23,7 @@ class ChannelsInspectTest {
 
     @Test fun failedAndCommands() {
         assertEquals(PluginPresence.Failed, MobileChannels.inspectPlugins(items("""{"entryId":"dsh-mobile-channels","moduleName":"dsh-mobile-channels","enabled":true,"fiberPhase":"failed"}""")).first)
-        assertTrue(MobileChannels.manualCommand("mobile").startsWith("dsh plugin --profile mobile add https://github.com/qdmz/dsh-mobile-channels/releases/download/v0.2.2/"))
+        assertTrue(MobileChannels.manualCommand("mobile").startsWith("dsh plugin --profile mobile add https://github.com/qdmz/dsh-mobile-channels/releases/download/v0.2.3/"))
         assertTrue(MobileChannels.manualCommand("a b;rm").contains("--profile <profile>"))
         assertEquals("curl -fsSL https://github.com/qdmz/dsh-mobile-channels/releases/latest/download/install.sh | bash", MobileChannels.INSTALL_COMMAND)
     }

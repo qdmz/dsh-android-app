@@ -73,11 +73,31 @@ class MobileChannelsTest {
     @Test fun installCommand() {
         // v1.0.11：一键脚本取最新 Release（自动识别 profile），手动命令钉在 PLUGIN_VERSION 的 tgz
         assertEquals("curl -fsSL https://github.com/qdmz/dsh-mobile-channels/releases/latest/download/install.sh | bash", MobileChannels.INSTALL_COMMAND)
-        assertEquals("0.2.2", MobileChannels.PLUGIN_VERSION)
+        assertEquals("0.2.3", MobileChannels.PLUGIN_VERSION)
         val manual = MobileChannels.manualCommand("mobile")
-        assertTrue(manual.startsWith("dsh plugin --profile mobile add https://github.com/qdmz/dsh-mobile-channels/releases/download/v0.2.2/dsh-mobile-channels-0.2.2.tgz"))
+        assertTrue(manual.startsWith("dsh plugin --profile mobile add https://github.com/qdmz/dsh-mobile-channels/releases/download/v0.2.3/dsh-mobile-channels-0.2.3.tgz"))
         assertTrue(manual.endsWith("--config.strict-dep-builds=false"))
         assertTrue(MobileChannels.manualCommand(null).contains("--profile <profile> add"))
         assertTrue(MobileChannels.manualCommand("bad name;rm").contains("--profile <profile> add"))
+    }
+
+    @Test fun qqApiDetection() {
+        // v1.0.12：QQ 配置接口从插件 0.2.2 起才有；0.2.3 起 features 明确带 qqbot-config
+        assertTrue(MobileChannels.versionAtLeast("0.2.2", "0.2.2"))
+        assertTrue(MobileChannels.versionAtLeast("0.10.0", "0.2.2"))
+        assertTrue(MobileChannels.versionAtLeast("v0.2.3-rc.1", "0.2.2"))
+        assertFalse(MobileChannels.versionAtLeast("0.2.1", "0.2.2"))
+        assertFalse(MobileChannels.versionAtLeast("0.2.0", "0.2.2"))
+        assertFalse(MobileChannels.versionAtLeast("", "0.2.2"))
+        fun info(json: String) = MobileChannelsApi.parseInfo(DshJson.parseToJsonElement(json).jsonObject)
+        assertFalse(info("""{"ok":true,"version":"0.2.0","features":["integrations"]}""").qqApi)
+        assertTrue(info("""{"ok":true,"version":"0.2.2","features":["integrations"]}""").qqApi)
+        assertTrue(info("""{"ok":true,"version":"9.0.0-dev","features":["qqbot-config"]}""").qqApi)
+        assertTrue(info("""{"ok":true,"version":"","features":["qqbot-config"]}""").qqApi)
+        // 旧插件对 /integrations/qqbot/status 回通用集成详情：没有 configurable，界面不能把它当成「可配置」
+        val old = QqStatus.parse(DshJson.parseToJsonElement("""{"ok":true,"integration":{"state":"needs-config","installed":true,"loaded":true,"version":"0.5.6","hint":"已加载，但还没配置 AppID / AppSecret"}}""").jsonObject)
+        assertFalse(old.configurable)
+        assertTrue(old.loaded)
+        assertEquals("", old.bindPhase)
     }
 }

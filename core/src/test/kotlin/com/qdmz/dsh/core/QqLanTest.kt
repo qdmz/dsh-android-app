@@ -40,4 +40,29 @@ class QqLanTest {
         }
         File(dir, "qq-lan.out").writeText(out.toString())
     }
+
+    /**
+     * v1.0.12：QQ 页的数据源 qqView()（默认跳过；build/qq-view-lan.flag）。宿主插件 0.2.0 / 0.2.1 应得到 PluginTooOld（并且 qr 接口 404），
+     * 0.2.2+ 得到 Ready 且能申请二维码。只读 + 申请二维码，不写凭据。结果写 build/qq-view-lan.out。
+     */
+    @Test fun qqViewLan() {
+        val dir = LiveGate.buildDir
+        LiveGate.lanHost("qq-view-lan.flag")
+        val identity = DshJson.decodeFromString(DeviceIdentity.serializer(), File(dir, "lan-identity.json").readText())
+        val sf = File(dir, "lan-session.json")
+        val session = DshJson.decodeFromString(HostSession.serializer(), sf.readText())
+        val mc = MobileChannelsApi(DshApi(ApiClient(session, identity, onSessionChanged = { sf.writeText(DshJson.encodeToString(HostSession.serializer(), it)) })))
+        val out = StringBuilder()
+        fun log(s: String) { println(s); out.appendLine(s) }
+        runBlocking {
+            val p = mc.probe()
+            log("probe=" + (if (p is ChannelsProbe.Ready) "ready version=${p.info.version} qqApi=${p.info.qqApi}" else p.toString()).take(300))
+            log("raw status=" + mc.call("GET", "/integrations/qqbot/status").toString().take(600))
+            log("view=" + mc.qqView().toString().take(600))
+            try { log("qr=" + mc.call("POST", "/integrations/qqbot/qr").toString().take(300)) } catch (e: ApiError) { log("qr -> ${e.httpStatus} ${e.code} ${e.hostMessage}") }
+            delay(3000)
+            log("after qr view=" + mc.qqView().toString().take(600))
+        }
+        File(dir, "qq-view-lan.out").writeText(out.toString())
+    }
 }

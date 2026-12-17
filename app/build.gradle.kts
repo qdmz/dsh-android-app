@@ -24,8 +24,8 @@ android {
         applicationId = "com.qdmz.dsh"
         minSdk = 26
         targetSdk = 35
-        versionCode = (System.getenv("DSH_VERSION_CODE") ?: "16").toInt()
-        versionName = System.getenv("DSH_VERSION_NAME") ?: "1.0.11"
+        versionCode = (System.getenv("DSH_VERSION_CODE") ?: "17").toInt()
+        versionName = System.getenv("DSH_VERSION_NAME") ?: "1.0.12"
         resourceConfigurations += listOf("zh-rCN", "en")
     }
 

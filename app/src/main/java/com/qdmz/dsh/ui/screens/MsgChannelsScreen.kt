@@ -362,10 +362,11 @@ internal fun McQqRow(info: ChannelsInfo) {
                 Text(L.t("QQ 机器人", "QQ bot"), style = MaterialTheme.typography.titleMedium)
                 Text(L.t("腾讯官方插件", "Tencent official plugin") + (q.str("version").ifBlank { null }?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            StatusChip(when (st) {
-                "active" -> L.t("运行中", "Running"); "needs-config" -> L.t("去绑定", "Set up"); "not-installed" -> L.t("未安装", "Not installed")
-                "installed-not-loaded" -> L.t("未加载", "Not loaded"); "failed" -> L.t("加载失败", "Failed"); "disabled" -> L.t("已禁用", "Disabled"); else -> st.ifBlank { L.t("查看", "Open") }
-            }, if (st == "active") true else if (st == "failed") false else null)
+            // 宿主插件早于 0.2.2：QQ 页只能提示升级，这里先标出来
+            if (!info.qqApi && q != null && st != "not-installed") StatusChip(L.t("需升级插件", "Upgrade plugin"), false)
+            else if (st == "needs-config") StatusChip(L.t("去绑定", "Set up"), null)
+            else if (st.isBlank()) StatusChip(L.t("查看", "Open"), null)
+            else qqStateLabel(st).let { (t, ok) -> StatusChip(t, ok) }
         }
     }
 }

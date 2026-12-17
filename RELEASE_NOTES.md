@@ -1,3 +1,27 @@
+## DSH 移动端 v1.0.12（versionCode: 17）· QQ 机器人页修复：旧服务器插件给出升级提示，二维码 / 填写框始终可见 / QQ bot page fix
+
+**中文**
+
+修复真机反馈：QQ 机器人页只显示「已加载，但还没配置 AppID / AppSecret」和帮助链接，没有二维码也没有 AppID / AppSecret 填写框，状态写着原始的 `needs-config`。同一密钥签名，可直接覆盖安装 1.0.x。
+- **根因**：服务器上的消息通道插件还是 0.2.0（QQ 配置接口从 0.2.2 才有）。旧插件把 `/integrations/qqbot/status` 当成通用的集成详情回答（没有 `configurable` 字段），1.0.11 把它当成「不可配置」，于是只剩一句提示，二维码和表单都被藏起来了，也没说要升级。
+- **升级提示**：App 先读插件 `/info` 的版本号和能力位（插件 0.2.3 起带 `qqbot-config`），旧插件（或升级后没重启 DSH）直接显示「服务器插件需升级到 0.2.2+」、当前版本和可一键复制的升级命令 `curl -fsSL https://github.com/qdmz/dsh-mobile-channels/releases/latest/download/install.sh | bash`，并提示重启（如 `sudo systemctl restart dsh-host`）；消息通道列表里的 QQ 卡片也标「需升级插件」。
+- **表单始终可见**：官方 QQ 插件已加载时，AppID / AppSecret 填写框一直显示（旧插件时显示但禁用，注明升级后可用）。
+- **扫码区**：没有二维码时显示「生成二维码」按钮，而不是无限转圈；生成失败就地显示错误原文和「重试」；官方插件配置接口没响应时显示具体原因和「重试」，不再静默隐藏。
+- **状态本地化**：`needs-config` → 待配置，`active` → 运行中，另有待扫码 / 保存中 / 绑定失败 / 加载中等，不再显示原始英文状态词。
+- 配套服务器插件 [dsh-mobile-channels 0.2.3](https://github.com/qdmz/dsh-mobile-channels/releases/tag/v0.2.3)：安装脚本支持移动端插件放在 profile 外（如 `/opt/dsh-mobile`、服务 `dsh-host`）的布局——读取服务的 `DSH_MOBILE_PROFILE_NODE_MODULES` / `DSH_HOME` 装进对应 profile，没设该变量时打印 systemd 修复命令，可重复执行。
+- 截图测试新增「需升级」「生成二维码」「接口出错」三种状态（浅色 / 深色）。
+
+**English**
+
+Fixes a device report: the QQ bot page showed only "loaded, but AppID / AppSecret not configured" and help links — no QR code, no AppID / AppSecret form — with the raw status `needs-config`. Signed with the same key; installs over any 1.0.x.
+- **Root cause**: the server still ran channels plugin 0.2.0 (the QQ config API arrived in 0.2.2). The old plugin answered `/integrations/qqbot/status` with the generic integration detail (no `configurable`), which 1.0.11 read as "not configurable", hiding the QR code and form without saying an upgrade was needed.
+- **Upgrade prompt**: the app reads the plugin's `/info` version and feature flags (`qqbot-config` from 0.2.3); for an old plugin (or DSH not restarted after upgrading) it shows "server plugin needs 0.2.2+", the current version and a copyable upgrade command, plus the restart hint (e.g. `sudo systemctl restart dsh-host`); the QQ card in the channel list says "Upgrade plugin".
+- **Form always visible** once the official QQ plugin is loaded (disabled with a note while the server plugin is too old).
+- **QR section**: a "Generate QR code" button instead of an endless spinner; failures show the actual error with Retry; if the official plugin's config API doesn't answer, the reason and Retry are shown instead of hiding everything.
+- **Localized states**: needs setup / running / waiting for scan / saving / binding failed / loading instead of raw status words.
+- Companion server plugin [dsh-mobile-channels 0.2.3](https://github.com/qdmz/dsh-mobile-channels/releases/tag/v0.2.3): the installer handles a mobile plugin living outside a profile (e.g. `/opt/dsh-mobile`, unit `dsh-host`) — it reads the service's `DSH_MOBILE_PROFILE_NODE_MODULES` / `DSH_HOME`, installs into that profile, prints a systemd fix when the variable is missing, and is idempotent.
+- Screenshot tests add the "upgrade needed", "generate QR" and "API error" states (light / dark).
+
 ## DSH 移动端 v1.0.11（versionCode: 16）· 消息通道探测修复 + QQ 机器人配置 / Message-channel probe fix + QQ bot setup
 
 **中文**

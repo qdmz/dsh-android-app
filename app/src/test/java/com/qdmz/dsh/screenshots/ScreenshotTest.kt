@@ -253,12 +253,28 @@ class ScreenshotTest {
 
     @Test fun qqBotBind() = shot("18-qqbot-bind") {
         val s = QqStatus.parse(j("""{"ok":true,"configurable":true,"integration":{"state":"needs-config","installed":true,"loaded":true,"version":"0.5.6","profile":"mobile","runningProfile":"mobile"},"bind":{"phase":"waiting","url":"https://q.qq.com/qqbot/openclaw/connect.html?task_id=demo","issuedAt":1}}"""))
-        ScreenScaffold(L.t("QQ 机器人", "QQ bot"), subtitle = L.t("腾讯官方插件", "Tencent official plugin") + " · 0.5.6") { pad -> Box(Modifier.padding(pad)) { QqBotContent(s, null, false, {}, { _, _ -> }, {}, {}, {}, {}) } }
+        ScreenScaffold(L.t("QQ 机器人", "QQ bot"), subtitle = L.t("腾讯官方插件", "Tencent official plugin") + " · 0.5.6") { pad -> Box(Modifier.padding(pad)) { QqBotContent(QqView.Ready(s, "0.2.3"), null, false, null, {}, { _, _ -> }, {}, {}, {}, {}, {}) } }
+    }
+
+    @Test fun qqBotUpgrade() = shot("20-qqbot-upgrade") {
+        // 用户真机的情况：服务器上消息通道插件 0.2.0（没有 /integrations/qqbot/* 接口），官方 QQ 插件 0.5.6 已在 mobile profile 加载
+        val s = QqStatus.parse(j("""{"ok":true,"integration":{"state":"needs-config","installed":true,"loaded":true,"version":"0.5.6","profile":"mobile","hint":"已加载，但还没配置 AppID / AppSecret"}}"""))
+        ScreenScaffold(L.t("QQ 机器人", "QQ bot"), subtitle = L.t("腾讯官方插件", "Tencent official plugin") + " · 0.5.6") { pad -> Box(Modifier.padding(pad)) { QqBotContent(QqView.PluginTooOld("0.2.0", s), null, false, null, {}, { _, _ -> }, {}, {}, {}, {}, {}) } }
+    }
+
+    @Test fun qqBotIdle() = shot("21-qqbot-generate") {
+        val s = QqStatus.parse(j("""{"ok":true,"configurable":true,"integration":{"state":"needs-config","installed":true,"loaded":true,"version":"0.5.6","profile":"mobile"},"bind":{"phase":"idle"}}"""))
+        ScreenScaffold(L.t("QQ 机器人", "QQ bot"), subtitle = L.t("腾讯官方插件", "Tencent official plugin") + " · 0.5.6") { pad -> Box(Modifier.padding(pad)) { QqBotContent(QqView.Ready(s, "0.2.3"), null, false, null, {}, { _, _ -> }, {}, {}, {}, {}, {}) } }
+    }
+
+    @Test fun qqBotError() = shot("22-qqbot-error") {
+        val s = QqStatus.parse(j("""{"ok":true,"configurable":false,"integration":{"state":"needs-config","installed":true,"loaded":true,"version":"0.5.6","profile":"mobile"},"bind":null,"bindError":{"code":"qqbot/unauthorized","message":"DSH 拒绝了配置请求（HTTP 401）"}}"""))
+        ScreenScaffold(L.t("QQ 机器人", "QQ bot"), subtitle = L.t("腾讯官方插件", "Tencent official plugin") + " · 0.5.6") { pad -> Box(Modifier.padding(pad)) { QqBotContent(QqView.Ready(s, "0.2.3"), null, false, "HTTP 502 · qqbot/unreachable · connect ECONNREFUSED 127.0.0.1:3080", {}, { _, _ -> }, {}, {}, {}, {}, {}) } }
     }
 
     @Test fun qqBotBound() = shot("19-qqbot-bound") {
         val s = QqStatus.parse(j("""{"ok":true,"configurable":true,"integration":{"state":"active","installed":true,"loaded":true,"version":"0.5.6","profile":"mobile"},"bind":{"phase":"bound","appId":"102000000","connection":{"state":"online","since":1,"ping":42}},"config":{"appId":"102000000","requireMention":true,"streaming":true,"messageHandlingMode":"queue","access":{"c2cMode":"allowlist","groupMode":"open","commandMode":"open"}}}"""))
-        ScreenScaffold(L.t("QQ 机器人", "QQ bot"), subtitle = L.t("腾讯官方插件", "Tencent official plugin") + " · 0.5.6") { pad -> Box(Modifier.padding(pad)) { QqBotContent(s, null, false, {}, { _, _ -> }, {}, {}, {}, {}) } }
+        ScreenScaffold(L.t("QQ 机器人", "QQ bot"), subtitle = L.t("腾讯官方插件", "Tencent official plugin") + " · 0.5.6") { pad -> Box(Modifier.padding(pad)) { QqBotContent(QqView.Ready(s, "0.2.3"), null, false, null, {}, { _, _ -> }, {}, {}, {}, {}, {}) } }
     }
 
     @Test fun msgChannelsList() = shot("13-msgchannels") {
