@@ -60,7 +60,9 @@ class ScreenshotTest {
 
     @Test fun drawer() = shot("02-drawer") { ModalDrawerSheet(drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow) { DrawerContent {} } }
 
-    @Test fun home() = shot("03-home") {
+    @Test fun home() = home2("03-home")
+
+    private fun home2(name: String) = shot(name) {
         val d = HomeData(
             status = j("""{"name":"MacBook-Pro","os":"darwin","arch":"arm64","appVersion":"0.5.188"}"""), statusErr = null,
             missing = emptyList(), headless = false,
@@ -74,10 +76,10 @@ class ScreenshotTest {
     }
 
     private fun sessions(): List<JsonObject> = listOf(
-        j("""{"sessionId":"s1","title":"重构登录模块并补单元测试","updatedAt":${now - 60_000},"cwd":"/Users/me/work/dsh-web","pinned":true,"lastMessage":{"role":"assistant","text":"已经把 AuthService 拆成三个类，正在跑测试…"}}"""),
-        j("""{"sessionId":"s2","title":"部署脚本：nginx 反代 WebSocket","updatedAt":${now - 3_600_000},"cwd":"/srv/relay","pendingInteraction":"approval","lastMessage":{"role":"assistant","text":"需要执行 sudo systemctl reload nginx，请审批。"}}"""),
-        j("""{"sessionId":"s3","title":"周报汇总","updatedAt":${now - 86_400_000},"cwd":"/Users/me/notes","completed":true,"scheduled":true,"lastMessage":{"role":"user","text":"把本周的提交按项目汇总成表格"}}"""),
-        j("""{"sessionId":"s4","title":"修复 Android 构建失败","updatedAt":${now - 2 * 86_400_000},"cwd":"/Users/me/work/dsh-android-app","lastTurnError":{"message":"x"},"lastMessage":{"role":"assistant","text":"Gradle 报 R8 缺少规则，见下方日志。"}}"""),
+        j("""{"sessionId":"s1","title":"${L.t("重构登录模块并补单元测试", "Refactor the login module and add unit tests")}","updatedAt":${now - 60_000},"cwd":"/Users/me/work/dsh-web","pinned":true,"lastMessage":{"role":"assistant","text":"${L.t("已经把 AuthService 拆成三个类，正在跑测试…", "Split AuthService into three classes, running tests…")}"}}"""),
+        j("""{"sessionId":"s2","title":"${L.t("部署脚本：nginx 反代 WebSocket", "Deploy script: nginx WebSocket proxy")}","updatedAt":${now - 3_600_000},"cwd":"/srv/relay","pendingInteraction":"approval","lastMessage":{"role":"assistant","text":"${L.t("需要执行 sudo systemctl reload nginx，请审批。", "Needs to run sudo systemctl reload nginx — please approve.")}"}}"""),
+        j("""{"sessionId":"s3","title":"${L.t("周报汇总", "Weekly report")}","updatedAt":${now - 86_400_000},"cwd":"/Users/me/notes","completed":true,"scheduled":true,"lastMessage":{"role":"user","text":"${L.t("把本周的提交按项目汇总成表格", "Summarize this week's commits per project as a table")}"}}"""),
+        j("""{"sessionId":"s4","title":"${L.t("修复 Android 构建失败", "Fix the Android build failure")}","updatedAt":${now - 2 * 86_400_000},"cwd":"/Users/me/work/dsh-android-app","lastTurnError":{"message":"x"},"lastMessage":{"role":"assistant","text":"${L.t("Gradle 报 R8 缺少规则，见下方日志。", "Gradle reports missing R8 rules, see the log below.")}"}}"""),
         j("""{"sessionId":"s5","title":"","updatedAt":${now - 5 * 86_400_000},"lastMessage":{"role":"user","text":"hello"}}"""),
     )
 
@@ -94,15 +96,15 @@ class ScreenshotTest {
     @Test fun sessionsList() = shot("04-sessions") { SessionsPane() }
 
     private fun messages(): List<JsonObject> = listOf(
-        j("""{"id":"m1","role":"user","text":"帮我看看为什么 Release 构建在 R8 阶段失败，给出修复。","time":${now - 600_000}}"""),
-        j("""{"id":"m2","role":"assistant","time":${now - 560_000},"turnProcess":{"count":4,"steps":[{"kind":"tool","name":"bash","summary":"./gradlew assembleRelease","state":"done"},{"kind":"think","summary":"分析缺失类"},{"kind":"tool","name":"read_file","summary":"proguard-rules.pro","state":"done"},{"kind":"tool","name":"edit_file","summary":"proguard-rules.pro","state":"done"}]},"blocks":[{"type":"tool-call","name":"edit_file","state":"done"}],"text":"原因是 **kotlinx.serialization** 的序列化器被 R8 移除了。在 `proguard-rules.pro` 里加上：\n\n```proguard\n-keep class com.qdmz.dsh.core.** { *; }\n-keepclassmembers class **${'$'}${'$'}serializer { *; }\n```\n\n然后重新构建即可：\n\n1. 清理缓存\n2. 运行 `./gradlew :app:assembleRelease`"}"""),
-        j("""{"id":"m3","kind":"compaction","text":"保留最近 20 条"}"""),
-        j("""{"id":"m4","role":"user","text":"好的，顺便把版本号改成 1.0.9","time":${now - 120_000}}"""),
-        j("""{"id":"m5","kind":"turn-error","message":"模型请求超时（504），已自动重试 1 次"}"""),
+        j("""{"id":"m1","role":"user","text":"${L.t("帮我看看为什么 Release 构建在 R8 阶段失败，给出修复。", "Why does the release build fail at the R8 step? Please fix it.")}","time":${now - 600_000}}"""),
+        j("""{"id":"m2","role":"assistant","time":${now - 560_000},"turnProcess":{"count":4,"steps":[{"kind":"tool","name":"bash","summary":"./gradlew assembleRelease","state":"done"},{"kind":"think","summary":"${L.t("分析缺失类", "Analyse missing classes")}"},{"kind":"tool","name":"read_file","summary":"proguard-rules.pro","state":"done"},{"kind":"tool","name":"edit_file","summary":"proguard-rules.pro","state":"done"}]},"blocks":[{"type":"tool-call","name":"edit_file","state":"done"}],"text":"${L.t("原因是 **kotlinx.serialization** 的序列化器被 R8 移除了。在 `proguard-rules.pro` 里加上：", "The **kotlinx.serialization** serializers were stripped by R8. Add this to `proguard-rules.pro`:")}\n\n```proguard\n-keep class com.qdmz.dsh.core.** { *; }\n-keepclassmembers class **${'$'}${'$'}serializer { *; }\n```\n\n${L.t("然后重新构建即可：", "Then rebuild:")}\n\n${L.t("1. 清理缓存", "1. Clean the cache")}\n${L.t("2. 运行 ", "2. Run ")}`./gradlew :app:assembleRelease`"}"""),
+        j("""{"id":"m3","kind":"compaction","text":"${L.t("保留最近 20 条", "kept the last 20")}"}"""),
+        j("""{"id":"m4","role":"user","text":"${L.t("好的，顺便把版本号改成 1.0.9", "OK, and bump the version to 1.0.9")}","time":${now - 120_000}}"""),
+        j("""{"id":"m5","kind":"turn-error","message":"${L.t("模型请求超时（504），已自动重试 1 次", "Model request timed out (504), retried once")}"}"""),
     )
 
     @Composable private fun ChatPane(running: Boolean = true) {
-        ScreenScaffold("修复 Android 构建失败", subtitle = listOf(L.t("运行中", "Running"), "deepseek-v3.2 · high").joinToString(" · "),
+        ScreenScaffold("${L.t("修复 Android 构建失败", "Fix the Android build failure")}", subtitle = listOf(L.t("运行中", "Running"), "deepseek-v3.2 · high").joinToString(" · "),
             actions = { IconButton(onClick = {}) { Icon(Icons.Default.SmartToy, null) }; IconButton(onClick = {}) { Icon(Icons.Default.MoreVert, null) } }) { pad ->
             Column(Modifier.padding(pad).fillMaxSize()) {
                 LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 8.dp)) {
@@ -118,7 +120,28 @@ class ScreenshotTest {
 
     @Test fun chatEnglish() {
         L.set(ctx, "en")
-        shot("05-chat-en", listOf("light")) { ChatPane(running = false) }
+        shot("05-chat-en") { ChatPane(running = false) }
+        L.set(ctx, "zh")
+    }
+
+    /** README.en 用的英文版（浅色 + 深色）。 */
+    @Test fun englishSet() {
+        L.set(ctx, "en")
+        shot("02-drawer-en") { ModalDrawerSheet(drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow) { DrawerContent {} } }
+        shot("04-sessions-en") { SessionsPane() }
+        shot("06-settings-en") { SettingsScreen() }
+        shot("07-credentials-install-en", listOf("dark")) {
+            val h = CompanionHandle().apply { phase = CompPhase.NotInstalled }
+            ScreenScaffold("Credentials", subtitle = "Passwords never reach the AI · biometric-protected", navigationIcon = { IconButton(onClick = {}) { Icon(Icons.Default.Menu, null) } }) { pad ->
+                Box(Modifier.padding(pad)) { CompanionGate(h, "Credentials (server side)", listOf("credentials", "browser")) {} }
+            }
+        }
+        L.set(ctx, "zh")
+    }
+
+    @Test fun homeEnglish() {
+        L.set(ctx, "en")
+        home2("03-home-en")
         L.set(ctx, "zh")
     }
 

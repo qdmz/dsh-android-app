@@ -10,13 +10,18 @@
 
 ## 截图
 
-> 以下为真机（Android 手机）实拍，来自早期版本 v1.0.0 / v1.0.1，界面细节与当前版本可能略有不同；电脑名、地址等已打码。
+> v1.0.9 新界面，浅色 / 深色各一张。图片由仓库里的 Compose 截图测试（Robolectric + Roborazzi）用示例数据渲染生成，不连真实宿主；早期真机截图见 [docs/screenshots/device-v1.0.1](docs/screenshots/device-v1.0.1)。
 
-| 侧边导航 | 对话（Markdown） | 插件管理 · 运行模块 | 插件市场 |
+| 概览 | 会话 | 对话 | 侧边导航 |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/01-drawer.jpg" width="200" alt="侧边导航"> | <img src="docs/screenshots/02-chat.jpg" width="200" alt="对话"> | <img src="docs/screenshots/03-plugins-installed.jpg" width="200" alt="插件管理"> | <img src="docs/screenshots/04-plugin-market.jpg" width="200" alt="插件市场"> |
-| **移动端插件 · 自更新** | **DeepSeek 账号** | **新建自建渠道 · 获取模型** | **安装技能** |
-| <img src="docs/screenshots/05-mobile-plugin-update.jpg" width="200" alt="移动端插件"> | <img src="docs/screenshots/06-deepseek-account.jpg" width="200" alt="DeepSeek 账号"> | <img src="docs/screenshots/07-custom-channel.jpg" width="200" alt="自建渠道"> | <img src="docs/screenshots/08-install-skill.jpg" width="200" alt="安装技能"> |
+| <img src="docs/screenshots/v1.0.9/03-home-light.png" width="200" alt="概览"> | <img src="docs/screenshots/v1.0.9/04-sessions-light.png" width="200" alt="会话"> | <img src="docs/screenshots/v1.0.9/05-chat-light.png" width="200" alt="对话"> | <img src="docs/screenshots/v1.0.9/02-drawer-light.png" width="200" alt="侧边导航"> |
+| <img src="docs/screenshots/v1.0.9/03-home-dark.png" width="200" alt="概览（深色）"> | <img src="docs/screenshots/v1.0.9/04-sessions-dark.png" width="200" alt="会话（深色）"> | <img src="docs/screenshots/v1.0.9/05-chat-dark.png" width="200" alt="对话（深色）"> | <img src="docs/screenshots/v1.0.9/02-drawer-dark.png" width="200" alt="侧边导航（深色）"> |
+| **App 设置（外观 / 关于）** | **凭据** | **扩展包安装引导** | **配对** |
+| <img src="docs/screenshots/v1.0.9/06-settings-light.png" width="200" alt="设置"> | <img src="docs/screenshots/v1.0.9/08-credentials-light.png" width="200" alt="凭据"> | <img src="docs/screenshots/v1.0.9/07-credentials-install-dark.png" width="200" alt="扩展包安装引导"> | <img src="docs/screenshots/v1.0.9/01-pair-dark.png" width="200" alt="配对"> |
+
+平板 / 横屏双栏：
+
+<img src="docs/screenshots/v1.0.9/11-tablet-light.png" width="720" alt="平板双栏">
 
 ## 下载
 
@@ -65,11 +70,15 @@ dsh web --no-open --port 3080 \
 
 ## 功能
 
-> **v1.0.8**：热修复「凭据」页验证报 USE_BIOMETRIC 权限错误（补权限；生物识别不可用时自动改用锁屏密码确认；未设锁屏时给出明确提示）。
->
-> **v1.0.4**：修复内置浏览器白屏（回环代理在宿主关管道时丢掉未写完的响应；网页版本机端口必须与电脑 web 端口一致），失败时显示诊断页（HTTP 码 · 宿主错误码 · 端点 · 复制诊断）与加载进度；全部页面英文化（含错误说明与诊断）。
->
-> **v1.0.3 新增**：离线缓存（按电脑隔离，断网也能看会话和消息、记住阅读位置）、排队消息编辑 / 撤回 / 改为插话、插话 / 排队行标记、本轮结束摘要卡、专门的默认模型选择器（写后读回校验）、宿主语音识别（手机识别兜底）、桌面小组件、旁问 / 团队模式 / 定时任务详情 / Git 概览 / 移动会话、接口控制台写操作二次确认与 JSON 实时校验。
+**版本要点**
+
+- **v1.0.9**：界面重设计——统一的 Material 3 设计系统（靛蓝主色、冷调中性面、亮 / 暗完整色调、语义色、8dp 栅格、16dp 圆角卡片），**深色模式**（「App 设置 → 外观」浅色 / 深色 / 跟随系统，Android 12+ 可选跟随壁纸取色，默认关），聊天气泡 / 代码块 / 工具调用卡片 / 胶囊输入栏，分组侧栏、概览主卡与指标卡、会话状态头像、统一的提示条 / 空状态 / 小标题；「关于」加项目地址与 Star 入口、扩展包说明、渠道插件链接。功能不变。
+- **v1.0.8**：热修复「凭据」页「验证后查看」报 USE_BIOMETRIC 权限错误（补权限；生物识别不可用时自动改用锁屏密码确认；Android 9 及以下直接用锁屏确认；未设锁屏时给出明确提示）。
+- **v1.0.7**：服务器扩展包 **DSH Mobile Companion**（一条命令按模块装）+ **凭据安全卡** + **连接器**（GitHub / Gmail / Google Drive / 阿里云盘）+ **终端**（经 DSH 加密通道的 PTY）；纯 DSH 环境自动探测并显示安装引导。
+- **v1.0.6**：**服务器浏览器**——服务器上常驻有界面 Chromium，手机实时查看 / 点击 / 输入，agent 经 Playwright MCP 操作同一个浏览器。
+- **v1.0.5**：内置浏览器重写（分步状态与超时诊断、任意网址、公网「手机直连 / 经 DSH 宿主」两条线路、书签 / 历史 / 页内查找 / 电脑版 UA）。
+- **v1.0.4**：修复内置浏览器白屏，失败时显示诊断页；全部页面英文化。
+- **v1.0.3**：离线缓存、排队消息编辑 / 撤回 / 改插话、本轮摘要卡、默认模型选择器、宿主语音识别、桌面小组件、旁问 / 团队模式等。
 
 | 模块 | 功能 |
 | --- | --- |
@@ -85,7 +94,13 @@ dsh web --no-open --port 3080 \
 | Git | 状态（暂存 / 未暂存 / 未跟踪 / 冲突）、单文件 diff、暂存 / 取消暂存、提交、**AI 写提交信息**（可选模型）、推送、历史与提交详情、分支切换 / 新建、多仓库切换、**仓库概览**（git/overview）、**GitHub PR**：列表、检查、评论、标为可评审、合并（squash / merge） |
 | 插件管理 | 已安装插件（启用 / 停用、说明文档、版本列表与安全更新、卸载、npm 源选择）、运行中模块、**插件市场**搜索与安装（先 inspect 再装，进度轮询、可取消）、按包名 / git 地址安装、移动端插件自身（版本、检查 / 立即更新、自动更新开关、推迟） |
 | 概览 | 宿主在线状态、运行中 / 待处理会话、今日 Token 与对话数、宿主缺失模块提醒与修复步骤、快捷入口、多宿主快速切换 |
-| 内置浏览器 | 经加密 `/preview` 字节管道（App 内回环代理）打开电脑上的本地端口（如 dev server 5173）或 **DSH 网页版**（一次性登录令牌），地址栏、端口选择、前进 / 后退 / 刷新 |
+| 内置浏览器 | 经加密 `/preview` 字节管道（App 内回环代理）打开电脑上的本地端口（如 dev server 5173）或 **DSH 网页版**（一次性登录令牌）；任意网址（端口 / 私网经电脑，公网可选手机直连或经 DSH 宿主 HTTP 代理）、分步状态与超时诊断、空白检测、后退 / 前进 / 刷新 / 停止、书签、历史、页内查找、电脑版 UA、分享 |
+| 服务器浏览器 | （需扩展包 `--browser`）服务器上常驻有界面 Chromium：实时画面、点按 / 输入 / 滚动、地址栏、分辨率；一键把 Playwright MCP 加到 DSH，agent 与你共用同一个浏览器和 cookie |
+| 凭据 | （需扩展包 `--credentials`；「只存手机」不需要）凭据安全卡：站点 / 账号 / 密码 / TOTP / 备注，三种保存位置（只存手机 / 服务器自用 / 两者并存），Android Keystore 加密 + 生物识别或锁屏验证；agent 经 `fill_login` 在服务器浏览器里登录、看不到密码；「只存手机」的凭据由手机弹窗批准后一次性下发；审批与审计页 |
+| 连接器 | （需扩展包 `--connectors`）GitHub、Gmail、Google Drive、阿里云盘：连接、测试、断开、一键加到 DSH；token 只存服务器凭据库 |
+| 终端 | （需扩展包 `--terminal`）经 DSH 加密通道的服务器 shell（xterm.js）：多标签、常用键栏、复制粘贴、字号、横屏、断线重连并回放输出，不用开 SSH 端口 |
+| 外观 | 浅色 / 深色 / 跟随系统三段切换、Android 12+ 跟随壁纸取色（默认关）、简体中文 / English、屏幕方向、手机单栏 / 平板双栏 |
+| 关于 | 版本信息、项目地址（GitHub，欢迎点 Star ⭐）、服务器扩展包说明、渠道插件 [dsh-mobile-channels](https://github.com/qdmz/dsh-mobile-channels) |
 | MCP 服务器 | 列表、添加 / 编辑（stdio 命令 + 参数 + 环境变量，或 Streamable HTTP 地址 + 请求头）、启停、删除；写宿主 `mcp-manager.servers`，即时生效 |
 | 技能 | 列表、渲染查看 SKILL.md、**安装**（网址 / GitHub 目录、zip、粘贴）、编辑、停用（移入回收站）/ 恢复 |
 | 模型与渠道 | 渠道列表（自建 / 外部；设置服务缺失时回落只读提供方清单）、**新建 / 编辑 / 删除自建渠道**（协议、Base URL、API Key 输入、宿主代问或手机直取模型清单、勾选模型）、官方内置渠道一键导入、**模型能力配置**（上下文 / 最大输出 / 读图 / 推理档位，可从公开参数库搜索填充）、默认模型等模型相关设置、提供方清单、DeepSeek 账号（只读） |
@@ -93,7 +108,7 @@ dsh web --no-open --port 3080 \
 | 定时任务 | 列表、暂停 / 恢复、立即运行、删除、运行历史、**任务详情**（schedule/view）、新建 / 编辑（间隔、每天、每周、Cron、指定时刻、延时、RRULE；投递到指定会话 / 新会话），会话内快速创建 |
 | Agent 预设与技能 | 预设查看、复制、删除、设为默认；技能列表、查看 / 编辑（revision CAS）、新建、删除、回收站恢复 |
 | 设备与连接 | 当前电脑信息、连接线路管理、宿主状态、多台电脑切换、配对另一台、解除配对（吊销凭据）、已配对设备吊销、**中转与局域网配置**（开关、地址、端口、策略、重连、诊断、探测、检查端口、重启边车）、收件箱清理与自动清理、过程播报开关 |
-| 其它 | 分享到 App（发到新对话 / 上传到工作区）、平板与横屏双栏 + 侧栏导航、屏幕方向与布局设置、语言切换（简体中文 / English，逐步覆盖）、通知分类开关（审批 / 完成 / 子代理）、App 内更新、用量统计、**接口控制台**（对任意契约端点发加密请求；POST 写操作二次确认、请求体 JSON 实时校验与格式化、可直接粘贴完整路径并自动拆出查询参数）、浅色 / 深色 / 动态取色主题、本地通知（审批 / 提问 / 完成 / 出错）、后台保持连接（前台服务） |
+| 其它 | 分享到 App（发到新对话 / 上传到工作区）、平板与横屏双栏 + 侧栏导航、屏幕方向与布局设置、语言切换（简体中文 / English，逐步覆盖）、通知分类开关（审批 / 完成 / 子代理）、App 内更新、用量统计、**接口控制台**（对任意契约端点发加密请求；POST 写操作二次确认、请求体 JSON 实时校验与格式化、可直接粘贴完整路径并自动拆出查询参数）、本地通知（审批 / 提问 / 完成 / 出错）、后台保持连接（前台服务） |
 
 ## 纯 DSH 与扩展包（1.0.7+）
 
@@ -109,10 +124,23 @@ dsh web --no-open --port 3080 \
 | `--browser`（需 root） | 「服务器浏览器」页 | `mcp__browser__*`（Playwright） |
 
 ```bash
+# 全部模块（凭据、连接器、终端、服务器浏览器）
 curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | sudo bash -s -- --all
+# 只装某几个模块（不带参数默认 --credentials --connectors）
+curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | sudo bash -s -- --credentials --terminal
+# jsDelivr 不通时改用 GitHub
+curl -fsSL https://raw.githubusercontent.com/qdmz/dsh-android-app/main/host-tools/companion/install.sh | sudo bash -s -- --all
+# 没有 root：纯 Node 模块以当前用户安装（systemd --user 或后台进程）
+curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | bash -s -- --credentials --connectors --terminal
 ```
 
+管理命令 `dsh-companion`（如 `sudo dsh-companion status`、`sudo dsh-companion reset-pairing`）。全部端口只绑 127.0.0.1（hub 8932、终端 8933），手机经加密预览管道访问；第一次打开相关页面时 App 自动与扩展包配对。插件形态（不需要 root，但凭据库与 agent 同一系统用户、隔离较弱）：DSH 网页版「插件」页按 spec 安装 `github:qdmz/dsh-android-app#path:/host-tools/companion/plugin`。
+
 没装扩展包时，这几页显示「需要安装扩展包」和可复制的安装命令，不报错。纯 Node 的模块也有不需要 root 的 DSH 插件形态。详见 [host-tools/companion/README.md](host-tools/companion/README.md)（含 GitHub / Google OAuth 客户端 / 阿里云盘开放平台的接入步骤、百度网盘可行性）。
+
+## 消息渠道插件（dsh-mobile-channels）
+
+想让飞书 / 企业微信等聊天软件里的消息进 DSH 会话、回复回推，用配套的渠道插件 [qdmz/dsh-mobile-channels](https://github.com/qdmz/dsh-mobile-channels)（DSH 插件形态，纯 Node，不需要 root），安装与配置见该仓库 README。App「App 设置 → 关于」里也有入口。
 
 ## 服务器浏览器（1.0.6+）
 
@@ -175,8 +203,18 @@ CI（`.github/workflows/android.yml`）：每次推送跑单元测试并构建 r
 
 ```
 core/   协议核心（Kotlin/JVM）：Bytes、E2ee、Pairing、ApiClient（信封/签名/SSE/分块下载/v3 上传）、Endpoints、Frames、SelfTest
-app/    Android 应用：Compose 界面、EncryptedSharedPreferences 存储、事件流守望与本地通知、前台服务
+app/    Android 应用：Compose 界面（ui/theme 设计系统、ui/components 共享组件）、EncryptedSharedPreferences 存储、事件流守望与本地通知、前台服务
+host-tools/companion       服务器扩展包（凭据 / 连接器 / 终端 / 服务器浏览器），install.sh 一条命令安装
+host-tools/server-browser  服务器浏览器（也可单独安装）
 ```
+
+界面截图（亮 / 暗，示例数据，不连宿主）：
+
+```bash
+./gradlew :app:testDebugUnitTest -PdshScreenshots=true --tests '*ScreenshotTest*'   # 输出 app/build/screenshots/*.png
+```
+
+CI 的 `Screenshots` 工作流（推送 `ui-*` 分支或手动触发）会跑同一组测试并把 PNG 作为 Artifact 上传。
 
 ## 致谢
 
