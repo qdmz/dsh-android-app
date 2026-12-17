@@ -10,7 +10,7 @@
 
 ## 截图
 
-> v1.0.9 新界面，浅色 / 深色各一张；v1.0.10 新增消息通道页；v1.0.11 新增 QQ 机器人配置页与「已运行但未登记」提示。图片由仓库里的 Compose 截图测试（Robolectric + Roborazzi）用示例数据渲染生成，不连真实宿主；早期真机截图见 [docs/screenshots/device-v1.0.1](docs/screenshots/device-v1.0.1)。
+> v1.0.9 新界面，浅色 / 深色各一张；v1.0.10 新增消息通道页；v1.0.11 新增 QQ 机器人配置页与「已运行但未登记」提示；v1.0.12 新增 QQ 页「需升级服务器插件」「生成二维码」「接口出错」状态。图片由仓库里的 Compose 截图测试（Robolectric + Roborazzi）用示例数据渲染生成，不连真实宿主；早期真机截图见 [docs/screenshots/device-v1.0.1](docs/screenshots/device-v1.0.1)。
 
 | 概览 | 会话 | 对话 | 侧边导航 |
 | :---: | :---: | :---: | :---: |
@@ -25,6 +25,12 @@
 | :---: | :---: | :---: | :---: |
 | <img src="docs/screenshots/v1.0.10/13-msgchannels-light.png" width="200" alt="消息通道"> | <img src="docs/screenshots/v1.0.10/14-msgchannels-approvals-light.png" width="200" alt="待审批"> | <img src="docs/screenshots/v1.0.10/15-msgchannel-wechat-light.png" width="200" alt="微信扫码绑定"> | <img src="docs/screenshots/v1.0.11/12-msgchannels-install-light.png" width="200" alt="安装引导"> |
 | <img src="docs/screenshots/v1.0.10/13-msgchannels-dark.png" width="200" alt="消息通道（深色）"> | <img src="docs/screenshots/v1.0.10/14-msgchannels-approvals-dark.png" width="200" alt="待审批（深色）"> | <img src="docs/screenshots/v1.0.10/16-msgchannel-wecom-dark.png" width="200" alt="企业微信配置（深色）"> | <img src="docs/screenshots/v1.0.11/12-msgchannels-install-dark.png" width="200" alt="安装引导（深色）"> |
+
+QQ 机器人页（v1.0.12：服务器插件需升级 / 生成二维码 / 接口出错）：
+
+| 需升级服务器插件 | 生成二维码 | 接口出错（深色） | 扫码绑定 |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/v1.0.12/20-qqbot-upgrade-light.png" width="200" alt="需升级服务器插件"> | <img src="docs/screenshots/v1.0.12/21-qqbot-generate-light.png" width="200" alt="生成二维码"> | <img src="docs/screenshots/v1.0.12/22-qqbot-error-dark.png" width="200" alt="接口出错（深色）"> | <img src="docs/screenshots/v1.0.12/18-qqbot-bind-light.png" width="200" alt="扫码绑定"> |
 
 QQ 机器人与探测提示（v1.0.11）：
 

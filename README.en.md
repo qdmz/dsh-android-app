@@ -7,7 +7,7 @@ Pair your phone with DSH running on your computer or server over an end-to-end e
 
 ## Screenshots
 
-> The v1.0.9 UI in light and dark, plus the v1.0.10 message-channel screens and the v1.0.11 QQ bot page / "running but not registered" notice. Images are rendered by the repo's Compose screenshot tests (Robolectric + Roborazzi) with sample data, not a live host. Early real-device photos (Chinese UI) are in [docs/screenshots/device-v1.0.1](docs/screenshots/device-v1.0.1).
+> The v1.0.9 UI in light and dark, plus the v1.0.10 message-channel screens, the v1.0.11 QQ bot page / "running but not registered" notice and the v1.0.12 QQ page states. Images are rendered by the repo's Compose screenshot tests (Robolectric + Roborazzi) with sample data, not a live host. Early real-device photos (Chinese UI) are in [docs/screenshots/device-v1.0.1](docs/screenshots/device-v1.0.1).
 
 | Overview | Sessions | Chat | Navigation drawer |
 | :---: | :---: | :---: | :---: |
@@ -21,6 +21,12 @@ Message channels (v1.0.10):
 | Channel list | Channel list (dark) | Plugin missing | Telegram with proxy (Chinese UI) |
 | :---: | :---: | :---: | :---: |
 | <img src="docs/screenshots/v1.0.10/13-msgchannels-en-light.png" width="200" alt="Message channels"> | <img src="docs/screenshots/v1.0.10/13-msgchannels-en-dark.png" width="200" alt="Message channels (dark)"> | <img src="docs/screenshots/v1.0.11/12-msgchannels-install-en-dark.png" width="200" alt="Install guide"> | <img src="docs/screenshots/v1.0.10/17-msgchannel-telegram-dark.png" width="200" alt="Telegram"> |
+
+QQ bot page states (v1.0.12, Chinese UI: server plugin upgrade needed / generate QR / API error):
+
+| Upgrade needed | Generate QR | API error (dark) | QR binding |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/v1.0.12/20-qqbot-upgrade-light.png" width="200" alt="Server plugin upgrade needed"> | <img src="docs/screenshots/v1.0.12/21-qqbot-generate-light.png" width="200" alt="Generate QR code"> | <img src="docs/screenshots/v1.0.12/22-qqbot-error-dark.png" width="200" alt="API error (dark)"> | <img src="docs/screenshots/v1.0.12/18-qqbot-bind-light.png" width="200" alt="QR binding"> |
 
 QQ bot and probe notices (v1.0.11, Chinese UI):
 
