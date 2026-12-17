@@ -143,7 +143,7 @@ private fun ConsoleResult(label: String, result: JsonObject?, error: String?, ca
     val api = cause as? ApiError
     val shown: kotlinx.serialization.json.JsonElement? = result ?: api?.details
     val text = remember(shown) { shown?.let { prettyJson(it) } ?: "" }
-    OutlinedCard(Modifier.fillMaxWidth()) {
+    DshCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (result != null) StatusChip(if (result.boolOrNull("ok") == false) "200 · ok:false" else "200 OK", ok = result.boolOrNull("ok") != false)

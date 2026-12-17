@@ -3,6 +3,8 @@ package com.qdmz.dsh.ui.screens
 import com.qdmz.dsh.ui.L
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -87,14 +89,17 @@ internal fun HomeContent(modifier: Modifier, d: HomeData?, loading: Boolean, hos
                 InfoBanner(L.t("App 有新版本 ${r.tag}", "New app version ${r.tag}"), "ok") { TextButton(onClick = { UpdateState.showDialog.value = true }) { Text(L.t("查看", "View")) } }
             }
             // 宿主卡
-            Card(Modifier.fillMaxWidth().padding(12.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(Icons.Default.Computer, MaterialTheme.colorScheme.primary, 52)
+            val heroBrush = androidx.compose.ui.graphics.Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)))
+            Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent)) {
+                Row(Modifier.fillMaxWidth().background(heroBrush).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(color = MaterialTheme.colorScheme.primary, shape = MaterialTheme.shapes.small, modifier = Modifier.size(52.dp)) {
+                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Computer, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(28.dp)) }
+                    }
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(d?.status?.strOrNull("name") ?: hostName ?: L.t("电脑", "Computer"), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val sub = d?.status?.let { s -> listOfNotNull(s.strOrNull("os")?.let { osLabel(it) }, s.strOrNull("arch"), s.strOrNull("appVersion")?.let { L.t("插件 v$it", "Plugin v$it") }).joinToString(" · ") }
-                        Text(sub ?: (if (loading) L.t("连接中…", "Connecting…") else ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text(sub ?: (if (loading) L.t("连接中…", "Connecting…") else ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     when {
                         d?.status != null -> StatusChip(L.t("在线", "Online"), ok = true)
@@ -105,8 +110,8 @@ internal fun HomeContent(modifier: Modifier, d: HomeData?, loading: Boolean, hos
             }
             d?.statusErr?.let { ErrorCard(it.userText(), it) { onRetry() } }
             if (d != null && d.missing.isNotEmpty()) {
-                Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), colors = CardDefaults.cardColors(containerColor = DshColors.warnBg)) {
-                    Column(Modifier.padding(14.dp)) {
+                Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), shape = MaterialTheme.shapes.medium, colors = CardDefaults.cardColors(containerColor = DshColors.warnBg)) {
+                    Column(Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.WarningAmber, null, tint = DshColors.warn); Spacer(Modifier.width(8.dp))
                             Text(L.t("宿主缺少：", "Host is missing: ") + d.missing.joinToString(L.t("、", ", ")), style = MaterialTheme.typography.titleSmall)
@@ -127,8 +132,10 @@ internal fun HomeContent(modifier: Modifier, d: HomeData?, loading: Boolean, hos
                 Triple(L.t("今日 Token", "Tokens today"), tokens?.let { formatCompact(it) } ?: "—", Icons.Default.DataUsage),
                 Triple(L.t("今日对话", "Chats today"), kpi?.long("turns")?.toString() ?: "—", Icons.Default.Forum),
             )
-            cards.chunked(cols).forEach { row ->
-                Row(Modifier.padding(horizontal = 8.dp)) { row.forEach { (t, v, ic) -> StatCard(t, v, Modifier.weight(1f).padding(4.dp), icon = ic) } }
+            SectionHeader(L.t("今天", "Today"))
+            val accents = listOf(MaterialTheme.colorScheme.primary, DshColors.warn, MaterialTheme.colorScheme.tertiary, DshColors.info)
+            cards.chunked(cols).forEachIndexed { ri, row ->
+                Row(Modifier.padding(horizontal = 12.dp)) { row.forEachIndexed { ci, (t, v, ic) -> StatCard(t, v, Modifier.weight(1f).padding(4.dp), icon = ic, accent = accents[(ri * cols + ci) % accents.size]) } }
             }
             SectionHeader(L.t("快捷入口", "Shortcuts"))
             val links: List<Triple<String, ImageVector, Route>> = listOf(
@@ -143,19 +150,21 @@ internal fun HomeContent(modifier: Modifier, d: HomeData?, loading: Boolean, hos
                 Triple(L.t("设置", "Settings"), Icons.Default.Settings, Route.Settings),
             )
             val per = if (wide) 6 else 4
-            links.chunked(per).forEach { row ->
-                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-                    row.forEach { (t, ic, r) ->
-                        Column(Modifier.weight(1f).clickable { Nav.root(r) }.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            IconBadge(ic, MaterialTheme.colorScheme.primary, 46)
-                            Spacer(Modifier.height(6.dp))
-                            Text(t, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            DshCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp), padding = PaddingValues(vertical = 6.dp)) {
+                links.chunked(per).forEach { row ->
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                        row.forEach { (t, ic, r) ->
+                            Column(Modifier.weight(1f).clip(MaterialTheme.shapes.small).clickable { Nav.root(r) }.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                IconBadge(ic, MaterialTheme.colorScheme.primary, 44)
+                                Spacer(Modifier.height(6.dp))
+                                Text(t, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
+                            }
                         }
+                        repeat(per - row.size) { Spacer(Modifier.weight(1f)) }
                     }
-                    repeat(per - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
-            Text(L.t("AI 生成的内容都会标注「AI 生成」，请自行甄别。", "AI-generated content is labeled \"AI generated\"; please judge it yourself."), Modifier.padding(16.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(L.t("AI 生成的内容都会标注「AI 生成」，请自行甄别。", "AI-generated content is labeled \"AI generated\"; please judge it yourself."), Modifier.padding(horizontal = 20.dp, vertical = 16.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 }
 

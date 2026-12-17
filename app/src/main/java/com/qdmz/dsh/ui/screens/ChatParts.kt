@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.qdmz.dsh.ui.screens
 
 import com.qdmz.dsh.ui.L
@@ -54,20 +56,25 @@ fun MessageItem(m: JsonObject, api: DshApi, sessionId: String, onStep: (JsonObje
 
 @Composable
 private fun SystemLine(text: String) {
-    Text(text, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.outline)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+        Text(text, Modifier.padding(horizontal = 10.dp).widthIn(max = 260.dp), style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+    }
 }
 
 @Composable
 private fun SystemCard(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, text: String, error: Boolean = false) {
-    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-        colors = CardDefaults.cardColors(containerColor = if (error) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant)) {
+    val sem = DshColors.semantic
+    Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), shape = MaterialTheme.shapes.small,
+        color = if (error) sem.dangerContainer else MaterialTheme.colorScheme.surfaceContainerHigh) {
         Row(Modifier.padding(12.dp)) {
-            Icon(icon, null, tint = if (error) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.width(8.dp))
+            Icon(icon, null, Modifier.size(20.dp), tint = if (error) sem.danger else MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(10.dp))
             Column {
-                Text(title, fontWeight = FontWeight.SemiBold)
-                if (text.isNotBlank()) SelectionContainer { Text(text, style = MaterialTheme.typography.bodySmall) }
+                Text(title, style = MaterialTheme.typography.titleSmall, color = if (error) sem.onDangerContainer else MaterialTheme.colorScheme.onSurface)
+                if (text.isNotBlank()) SelectionContainer { Text(text, style = MaterialTheme.typography.bodySmall, color = if (error) sem.onDangerContainer else MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
     }
@@ -76,12 +83,13 @@ private fun SystemCard(icon: androidx.compose.ui.graphics.vector.ImageVector, ti
 @Composable
 private fun UserBubble(m: JsonObject, api: DshApi, sessionId: String, onRetry: (JsonObject) -> Unit, mark: String? = null) {
     val local = m.str("localState")
-    Column(Modifier.fillMaxWidth().padding(start = 48.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), horizontalAlignment = Alignment.End) {
+    Column(Modifier.fillMaxWidth().padding(start = 56.dp, end = 16.dp, top = 6.dp, bottom = 6.dp), horizontalAlignment = Alignment.End) {
         val imgs = m.objs("images") + m.objs("localBlocks").filter { it.str("type") == "image" }
         imgs.forEach { MessageImage(it, api, sessionId) }
-        if (m.str("text").isNotBlank()) Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(16.dp, 4.dp, 16.dp, 16.dp)) {
-            SelectionContainer { Text(m.str("text"), Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.onPrimaryContainer) }
+        if (m.str("text").isNotBlank()) Surface(color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(20.dp, 6.dp, 20.dp, 20.dp)) {
+            SelectionContainer { Text(m.str("text"), Modifier.padding(horizontal = 14.dp, vertical = 10.dp), color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.bodyMedium) }
         }
+        Spacer(Modifier.height(2.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (mark != null && !local.startsWith("failed")) { MarkChip(mark); Spacer(Modifier.width(6.dp)) }
             when {
@@ -100,9 +108,11 @@ private fun UserBubble(m: JsonObject, api: DshApi, sessionId: String, onRetry: (
 private fun AssistantBlock(m: JsonObject, api: DshApi, sessionId: String, onStep: (JsonObject) -> Unit) {
     val clip = LocalClipboardManager.current
     val ctx = LocalContext.current
-    Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 24.dp, top = 6.dp, bottom = 6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("DSH", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            DshAvatar()
+            Spacer(Modifier.width(8.dp))
+            Text("DSH", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.width(6.dp))
             AiLabel()
             Spacer(Modifier.width(6.dp))
@@ -113,7 +123,8 @@ private fun AssistantBlock(m: JsonObject, api: DshApi, sessionId: String, onStep
             }
         }
         m.o("turnProcess")?.let { tp -> if (tp.objs("steps").isNotEmpty()) StepsView(tp.objs("steps"), tp.int("count"), onStep) }
-        m.objs("blocks").filter { it.str("type") == "tool-call" }.forEach { b -> ToolCallChip(b) }
+        val tools = m.objs("blocks").filter { it.str("type") == "tool-call" }
+        if (tools.isNotEmpty()) FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { tools.forEach { b -> ToolCallChip(b) } }
         m.objs("images").forEach { MessageImage(it, api, sessionId) }
         if (m.str("text").isNotBlank()) MarkdownText(m.str("text"), Modifier.padding(top = 4.dp))
         val files = m.objs("presentedFiles")
@@ -129,26 +140,51 @@ private fun AssistantBlock(m: JsonObject, api: DshApi, sessionId: String, onStep
     }
 }
 
+/** 助手头像：主色圆底 + 星芒图标。 */
+@Composable
+fun DshAvatar(size: Int = 24) {
+    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = androidx.compose.foundation.shape.CircleShape, modifier = Modifier.size(size.dp)) {
+        Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.AutoAwesome, null, Modifier.size((size * 0.58).dp), tint = MaterialTheme.colorScheme.primary) }
+    }
+}
+
+/** 工具调用卡片：图标 + 名称 + 状态（运行中 / 出错 / 已停止 / 完成）。 */
 @Composable
 private fun ToolCallChip(b: JsonObject) {
     val phase = b.o("phase")
+    val state = b.str("state")
+    val sem = DshColors.semantic
+    val (tint, stateText) = when (state) {
+        "running" -> MaterialTheme.colorScheme.primary to L.t("运行中", "running")
+        "error" -> sem.danger to L.t("出错", "error")
+        "stopped" -> MaterialTheme.colorScheme.outline to L.t("已停止", "stopped")
+        else -> sem.ok to null
+    }
     val label = buildString {
         append(b.str("name").ifBlank { L.t("工具", "Tool") })
         if (phase != null) append(" · ${phase.int("index")}/${phase.int("total")} ${phase.str("label")}")
-        when (b.str("state")) { "running" -> append(L.t(" · 运行中", " · running")); "error" -> append(L.t(" · 出错", " · error")); "stopped" -> append(L.t(" · 已停止", " · stopped")) }
     }
-    Text("⚙ $label", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 2.dp))
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(10.dp)) {
+        Row(Modifier.padding(start = 8.dp, end = 10.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (state == "running") CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp)
+            else Icon(when (state) { "error" -> Icons.Default.ErrorOutline; "stopped" -> Icons.Default.StopCircle; else -> Icons.Default.Build }, null, Modifier.size(14.dp), tint = tint)
+            Spacer(Modifier.width(6.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (stateText != null) { Spacer(Modifier.width(6.dp)); Text(stateText, style = MaterialTheme.typography.labelSmall, color = tint) }
+        }
+    }
 }
 
 /** 过程清单（工具调用 / 思考），点开取详情。 */
 @Composable
 fun StepsView(steps: List<JsonObject>, count: Int, onStep: (JsonObject) -> Unit, live: Boolean = false) {
     var open by remember { mutableStateOf(live) }
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Column(Modifier.padding(8.dp)) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Row(Modifier.fillMaxWidth().clickable { open = !open }, verticalAlignment = Alignment.CenterVertically) {
-                if (live) CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp) else Icon(Icons.Default.Build, null, Modifier.size(14.dp))
-                Spacer(Modifier.width(6.dp))
+                if (live) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 1.5.dp) else Icon(Icons.Default.Checklist, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(8.dp))
                 val running = steps.lastOrNull()?.str("summary")?.takeIf { live } ?: ""
                 Text(if (live) L.t("进行中 · ${steps.size} 步 ${running.take(30)}", "In progress · ${steps.size} steps ${running.take(30)}") else L.t("过程 · ${maxOf(count, steps.size)} 步", "Process · ${maxOf(count, steps.size)} steps"), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, Modifier.size(16.dp))
@@ -157,8 +193,8 @@ fun StepsView(steps: List<JsonObject>, count: Int, onStep: (JsonObject) -> Unit,
                 val state = s.str("state")
                 Row(Modifier.fillMaxWidth().clickable { onStep(s) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     val icon = when { s.str("kind") == "think" -> Icons.Default.Psychology; state == "error" -> Icons.Default.Error; state == "running" -> Icons.Default.HourglassTop; else -> Icons.Default.CheckCircleOutline }
-                    Icon(icon, null, Modifier.size(14.dp), tint = if (state == "error") DshColors.del else MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.width(6.dp))
+                    Icon(icon, null, Modifier.size(14.dp), tint = when { state == "error" -> DshColors.del; s.str("kind") == "think" -> MaterialTheme.colorScheme.tertiary; state == "running" -> MaterialTheme.colorScheme.primary; else -> DshColors.add })
+                    Spacer(Modifier.width(8.dp))
                     Text((if (s.str("kind") == "think") L.t("思考", "Thinking") else s.str("name").ifBlank { L.t("工具", "Tool") }) + "  " + s.str("summary"),
                         style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -242,7 +278,7 @@ fun MessageImage(img: JsonObject, api: DshApi, sessionId: String) {
 private fun QuestionReplyView(m: JsonObject) {
     val qr = m.o("questionReply") ?: return
     val answers = qr.objs("answers").associateBy { it.str("id") }
-    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+    DshCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         Column(Modifier.padding(12.dp)) {
             Text(L.t("问答记录", "Q&A"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             qr.objs("questions").forEach { q ->

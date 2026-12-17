@@ -106,13 +106,13 @@ fun CompanionGate(h: CompanionHandle, feature: String, modules: List<String>, mo
                 "\"$feature\" needs the DSH Mobile Companion server package on the DSH host. With only DSH + the mobile plugin, the core features (sessions, files, plugins, models, MCP, schedules, built-in browser) work as usual."), "info")
             CompanionInstallGuide(ctx, modules)
             if (h.error.isNotBlank()) Text(L.t("探测结果：", "Probe: ") + h.error, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(14.dp))
-            Button(onClick = onRetry, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) { Text(L.t("装好了，重新检测", "Installed — check again")) }
+            Button(onClick = onRetry, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) { Text(L.t("装好了，重新检测", "Installed — check again")) }
         }
         CompPhase.NeedsPairing -> Column(modifier.fillMaxSize().verticalScrollCompat()) {
             InfoBanner(L.t("这台服务器的扩展包已经和另一台手机（或这台手机重装前）配对。为安全起见，需要在服务器上清除配对后再连接：",
                 "The companion on this server is already paired with another phone (or this phone before a reinstall). For safety, clear the pairing on the server, then reconnect:"), "warn")
             CompanionCmdBox(ctx, "sudo dsh-companion reset-pairing")
-            Text(L.t("插件形态 / 非 root 安装：dsh-companion reset-pairing（不加 sudo）", "Plugin form / non-root install: dsh-companion reset-pairing (no sudo)"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 14.dp))
+            Text(L.t("插件形态 / 非 root 安装：dsh-companion reset-pairing（不加 sudo）", "Plugin form / non-root install: dsh-companion reset-pairing (no sudo)"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Button(onClick = onRetry, modifier = Modifier.padding(12.dp)) { Text(L.t("已清除，重新连接", "Cleared — reconnect")) }
         }
         CompPhase.Failed -> Column(modifier.fillMaxSize().verticalScrollCompat()) {
@@ -134,8 +134,9 @@ private fun Modifier.verticalScrollCompat(): Modifier = this.verticalScroll(andr
 
 @Composable
 fun CompanionCmdBox(ctx: Context, cmd: String) {
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 10.dp)) {
+    Surface(color = com.qdmz.dsh.ui.theme.DshColors.semantic.codeBg, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp)) {
             SelectionContainer(Modifier.weight(1f).padding(vertical = 8.dp)) { Text(cmd, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) }
             IconButton(onClick = { copyText(ctx, "command", cmd); toast(ctx, L.t("已复制命令", "Command copied")) }) { Icon(Icons.Default.ContentCopy, L.t("复制", "Copy"), Modifier.size(18.dp)) }
         }
@@ -146,11 +147,11 @@ fun CompanionCmdBox(ctx: Context, cmd: String) {
 fun CompanionInstallGuide(ctx: Context, modules: List<String>) {
     SectionHeader(L.t("在 DSH 所在服务器上执行", "Run on the DSH server"))
     CompanionCmdBox(ctx, DshCompanion.installCommand(modules))
-    Text(L.t("jsDelivr 不通时改用 GitHub：", "If jsDelivr is unreachable, use GitHub:"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 14.dp))
+    Text(L.t("jsDelivr 不通时改用 GitHub：", "If jsDelivr is unreachable, use GitHub:"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
     CompanionCmdBox(ctx, DshCompanion.installCommand(modules, github = true))
-    Text(L.t("没有 root（只装纯 Node 模块，以当前用户运行）：", "Without root (pure-Node modules only, runs as your user):"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 14.dp))
+    Text(L.t("没有 root（只装纯 Node 模块，以当前用户运行）：", "Without root (pure-Node modules only, runs as your user):"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
     CompanionCmdBox(ctx, DshCompanion.installCommand(modules.filter { it != "browser" }, sudo = false))
-    Text(L.t("全部模块（凭据、连接器、终端、服务器浏览器）：", "All modules (credentials, connectors, terminal, server browser):"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 14.dp))
+    Text(L.t("全部模块（凭据、连接器、终端、服务器浏览器）：", "All modules (credentials, connectors, terminal, server browser):"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
     CompanionCmdBox(ctx, DshCompanion.installCommand(listOf("all")))
     InfoBanner(L.t("也可以在 DSH 网页版「插件」页按 spec 安装插件形态（不需要 root，但凭据库与 agent 同一系统用户，隔离较弱）：${DshCompanion.PLUGIN_SPEC}",
         "Or install the plugin form from DSH web's Plugins page by spec (no root; the vault shares the agent's OS user, weaker isolation): ${DshCompanion.PLUGIN_SPEC}"), "info")

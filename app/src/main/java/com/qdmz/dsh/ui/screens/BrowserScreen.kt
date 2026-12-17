@@ -573,7 +573,7 @@ fun BrowserScreen() {
                 IconButton(onClick = { findOpen = false; findQuery = ""; findResult = ""; webView?.clearMatches() }) { Icon(Icons.Default.Close, L.t("关闭查找", "Close find")) }
             }
             openError?.let { e ->
-                Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f))) {
+                Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f))) {
                     Column(Modifier.padding(14.dp).heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.ErrorOutline, null, tint = MaterialTheme.colorScheme.error)
@@ -601,7 +601,7 @@ fun BrowserScreen() {
                 (blank || (pageKind == "pc" && seriousErrors.isNotEmpty()))
             if (showWarn) {
                 val first = seriousErrors.firstOrNull() ?: subErrors.firstOrNull() ?: consoleErrors.firstOrNull()
-                Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f))) {
+                Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f))) {
                     Column(Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.WarningAmber, null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(20.dp))

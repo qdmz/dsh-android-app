@@ -106,7 +106,7 @@ fun RunSummaryCard(c: ChatController, sessionId: String) {
     if (s.loaded && !hasStop && fileRows.isEmpty() && s.artifacts.isEmpty()) return
     // 没加载前：只有这一轮改过文件或非正常结束时才摆出折叠卡，免得每条会话都多一行
     if (!s.loaded && !c.summaryLoading && s.fileCounts.isEmpty() && (outcome == null || outcome == "completed" || outcome == "running")) return
-    OutlinedCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
+    DshCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
         Column(Modifier.padding(12.dp)) {
             Row(Modifier.fillMaxWidth().clickable {
                 expanded = !expanded

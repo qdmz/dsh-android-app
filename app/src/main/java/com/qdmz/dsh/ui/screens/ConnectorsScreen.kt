@@ -76,7 +76,7 @@ fun ConnectorsScreen() {
                 val id = r.str("id")
                 val connected = r.bool("connected")
                 val added = DshCompanion.mcpAdded(settings, r.str("mcpName").ifBlank { id })
-                Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)) {
+                DshCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp)) {
                     Column(Modifier.padding(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(when (id) { "github" -> Icons.Default.Code; "gmail" -> Icons.Default.Email; "gdrive" -> Icons.Default.Cloud; else -> Icons.Default.CloudQueue }, null)

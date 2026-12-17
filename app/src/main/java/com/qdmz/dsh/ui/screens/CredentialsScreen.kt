@@ -106,7 +106,7 @@ fun CredentialsScreen() {
         fab = { if (unlocked && tab == CredTab.List) ExtendedFloatingActionButton(onClick = { creating = true }, icon = { Icon(Icons.Default.Add, null) }, text = { Text(L.t("添加凭据", "Add credential")) }) }) { pad ->
         if (!unlocked) {
             Column(Modifier.padding(pad).fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Default.Lock, null, Modifier.size(48.dp)); Spacer(Modifier.height(12.dp))
+                EmptyBox(L.t("凭据受系统锁屏 / 生物识别保护，验证后才能查看。", "Credentials are protected by your screen lock / biometrics."), Icons.Default.Lock, L.t("凭据已锁定", "Vault locked"))
                 Button(onClick = { auth.require(L.t("打开凭据安全卡", "Open the credential vault")) { unlocked = true } }) { Text(L.t("验证后查看", "Verify to open")) }
             }
             return@ScreenScaffold
@@ -178,14 +178,15 @@ fun CredentialsScreen() {
 
 @Composable
 internal fun CredRow(site: String, user: String, mode: String, totp: Boolean, note: String, onClick: () -> Unit) {
-    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clickable(onClick = onClick)) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Key, null); Spacer(Modifier.width(12.dp))
+    DshCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), onClick = onClick) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(when (mode) { "phone" -> Icons.Default.PhoneAndroid; "server" -> Icons.Default.Dns; else -> Icons.Default.Key }, MaterialTheme.colorScheme.primary, 40)
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(site, style = MaterialTheme.typography.titleSmall)
-                Text(user.ifBlank { "—" } + if (note.isNotBlank()) " · $note" else "", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(site, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(user.ifBlank { "—" } + if (note.isNotBlank()) " · $note" else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (totp) { Tag("2FA"); Spacer(Modifier.width(4.dp)) }
+            if (totp) { Tag("2FA", MaterialTheme.colorScheme.tertiaryContainer); Spacer(Modifier.width(4.dp)) }
             Tag(modeLabel(mode))
         }
     }
@@ -268,7 +269,7 @@ fun ApprovalCard(h: CompanionHandle, r: JsonObject, onDone: () -> Unit) {
     val auth = rememberDeviceAuth()
     val host by AppState.host.collectAsState()
     val cred = LocalVault.findFor(r.str("site"), r.str("username"))
-    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
+    DshCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
         Column(Modifier.padding(14.dp)) {
             Text(L.t("agent 请求登录 ", "Agent wants to sign in to ") + r.str("site"), style = MaterialTheme.typography.titleSmall)
             if (r.str("username").isNotBlank()) Text(L.t("账号：", "Account: ") + r.str("username"), style = MaterialTheme.typography.bodySmall)

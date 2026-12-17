@@ -307,14 +307,7 @@ private fun StatusCard(s: ServerBrowser.Status) {
 }
 
 @Composable
-private fun CmdBox(ctx: Context, cmd: String) {
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 10.dp)) {
-            SelectionContainer(Modifier.weight(1f).padding(vertical = 8.dp)) { Text(cmd, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) }
-            IconButton(onClick = { copyText(ctx, "command", cmd); toast(ctx, L.t("已复制命令", "Command copied")) }) { Icon(Icons.Default.ContentCopy, L.t("复制", "Copy"), Modifier.size(18.dp)) }
-        }
-    }
-}
+private fun CmdBox(ctx: Context, cmd: String) = CompanionCmdBox(ctx, cmd)
 
 @Composable
 private fun InstallGuide(ctx: Context) {

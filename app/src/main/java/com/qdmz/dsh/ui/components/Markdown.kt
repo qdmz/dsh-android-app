@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -167,7 +168,7 @@ object MarkdownParser {
 @Composable
 fun MarkdownText(text: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurface) {
     val blocks = remember(text) { MarkdownParser.parse(text) }
-    val codeBg = MaterialTheme.colorScheme.surfaceVariant
+    val codeBg = com.qdmz.dsh.ui.theme.DshColors.semantic.codeHeader
     val link = MaterialTheme.colorScheme.primary
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         blocks.forEach { b ->
@@ -216,17 +217,21 @@ fun CodeBlock(code: String, lang: String = "", maxLines: Int = Int.MAX_VALUE) {
     val ctx = LocalContext.current
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val highlighted = remember(code, lang, dark) { Highlighter.highlight(code, lang, dark) }
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+    val sem = com.qdmz.dsh.ui.theme.DshColors.semantic
+    Surface(color = sem.codeBg, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))) {
         Column {
-            Row(Modifier.fillMaxWidth().padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(lang.ifBlank { "code" }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                IconButton(onClick = { clip.setText(AnnotatedString(code)); toast(ctx, L.t("已复制", "Copied")) }, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.ContentCopy, L.t("复制", "Copy"), Modifier.size(16.dp))
+            Row(Modifier.fillMaxWidth().background(sem.codeHeader).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Code, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(6.dp))
+                Text(lang.ifBlank { "code" }, style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                TextButton(onClick = { clip.setText(AnnotatedString(code)); toast(ctx, L.t("已复制", "Copied")) }, contentPadding = PaddingValues(horizontal = 10.dp), modifier = Modifier.height(34.dp)) {
+                    Icon(Icons.Default.ContentCopy, null, Modifier.size(14.dp)); Spacer(Modifier.width(4.dp)); Text(L.t("复制", "Copy"), style = MaterialTheme.typography.labelMedium)
                 }
             }
             SelectionContainer {
-                Text(highlighted, fontFamily = FontFamily.Monospace, fontSize = 12.5.sp, lineHeight = 17.sp, maxLines = maxLines,
-                    modifier = Modifier.horizontalScroll(rememberScrollState()).padding(start = 10.dp, end = 10.dp, bottom = 10.dp))
+                Text(highlighted, fontFamily = FontFamily.Monospace, fontSize = 12.5.sp, lineHeight = 18.sp, maxLines = maxLines, color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp))
             }
         }
     }

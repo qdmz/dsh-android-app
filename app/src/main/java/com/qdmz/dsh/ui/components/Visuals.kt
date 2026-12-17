@@ -75,18 +75,18 @@ fun IconStat(icon: ImageVector, text: String) {
 /** 指标卡：图标 + 大号数值 + 标题 + 可选副标题。 */
 @Composable
 fun StatCard(title: String, value: String, modifier: Modifier = Modifier, icon: ImageVector? = null, sub: String? = null, accent: Color = MaterialTheme.colorScheme.primary) {
-    ElevatedCard(modifier) {
+    DshCard(modifier) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (icon != null) {
-                    Box(Modifier.size(28.dp).background(accent.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(icon, null, Modifier.size(16.dp), tint = accent)
+                    Box(Modifier.size(30.dp).background(accent.copy(alpha = 0.14f), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+                        Icon(icon, null, Modifier.size(17.dp), tint = accent)
                     }
                     Spacer(Modifier.width(8.dp))
                 }
                 Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
             if (sub != null) Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

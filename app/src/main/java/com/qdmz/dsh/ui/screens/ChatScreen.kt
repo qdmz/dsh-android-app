@@ -15,6 +15,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -227,7 +228,7 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
             }
             c.interactionError?.let { Text(it, Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             // 后台任务条（session/jobs）：运行中的可取消
-            if (c.jobs.isNotEmpty()) Card(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            if (c.jobs.isNotEmpty()) Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), shape = MaterialTheme.shapes.small,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f))) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                     Text(L.t("后台任务（${c.jobs.size}）", "Background jobs (${c.jobs.size})"), style = MaterialTheme.typography.labelLarge)
@@ -308,43 +309,58 @@ private fun jobStatusLabel(s: String) = when (s) {
     "running" -> L.t("运行中", "Running"); "stopping" -> L.t("停止中", "Stopping"); "completed" -> L.t("已完成", "Completed"); "killed" -> L.t("已取消", "Cancelled"); "failed" -> L.t("失败", "Failed"); else -> s
 }
 
-/** 聊天输入栏（无状态，便于截图测试）。 */
+/** 聊天输入栏（无状态，便于截图测试）：圆角胶囊输入框，附件 / 语音在框内，右侧圆形发送 / 停止按钮。 */
 @Composable
 fun ChatInputBar(
     input: String, onInput: (String) -> Unit, running: Boolean, isSub: Boolean, steer: Boolean, onSteer: (Boolean) -> Unit,
     listening: Boolean, partial: String, onVoice: () -> Unit, showStop: Boolean, stopping: Boolean, canSend: Boolean,
     onPickImage: () -> Unit, onPickFile: () -> Unit, onStop: () -> Unit, onSend: () -> Unit,
 ) {
-    Surface(tonalElevation = 2.dp) {
-        Column(Modifier.navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp)) {
-            if (running && !isSub) Row(verticalAlignment = Alignment.CenterVertically) {
-                FilterChip(selected = !steer, onClick = { onSteer(false) }, label = { Text(L.t("排队", "Queue")) })
-                Spacer(Modifier.width(6.dp))
-                FilterChip(selected = steer, onClick = { onSteer(true) }, label = { Text(L.t("插话（打断当前步）", "Steer (interrupt current step)")) })
+    Surface(color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 10.dp)) {
+            if (running && !isSub) Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                FilterChip(selected = !steer, onClick = { onSteer(false) }, label = { Text(L.t("排队", "Queue")) },
+                    leadingIcon = if (!steer) ({ Icon(Icons.Default.Check, null, Modifier.size(16.dp)) }) else null)
+                Spacer(Modifier.width(8.dp))
+                FilterChip(selected = steer, onClick = { onSteer(true) }, label = { Text(L.t("插话（打断当前步）", "Steer (interrupt current step)"), maxLines = 1) },
+                    leadingIcon = if (steer) ({ Icon(Icons.Default.Check, null, Modifier.size(16.dp)) }) else null)
             }
             Row(verticalAlignment = Alignment.Bottom) {
-                var attachMenu by remember { mutableStateOf(false) }
-                Box {
-                    IconButton(onClick = { attachMenu = true }) { Icon(Icons.Default.AddCircleOutline, L.t("附件", "Attach")) }
-                    DropdownMenu(attachMenu, { attachMenu = false }) {
-                        DropdownMenuItem(text = { Text(L.t("图片", "Image")) }, leadingIcon = { Icon(Icons.Default.Image, null) }, onClick = {
-                            attachMenu = false; onPickImage()
-                        })
-                        if (!isSub) DropdownMenuItem(text = { Text(L.t("文件（传到电脑收件箱）", "File (to host inbox)")) }, leadingIcon = { Icon(Icons.Default.AttachFile, null) }, onClick = {
-                            attachMenu = false; onPickFile()
-                        })
+                Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(26.dp), modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.heightIn(min = 52.dp)) {
+                        var attachMenu by remember { mutableStateOf(false) }
+                        Box {
+                            IconButton(onClick = { attachMenu = true }) { Icon(Icons.Default.Add, L.t("附件", "Attach"), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            DropdownMenu(attachMenu, { attachMenu = false }) {
+                                DropdownMenuItem(text = { Text(L.t("图片", "Image")) }, leadingIcon = { Icon(Icons.Default.Image, null) }, onClick = {
+                                    attachMenu = false; onPickImage()
+                                })
+                                if (!isSub) DropdownMenuItem(text = { Text(L.t("文件（传到电脑收件箱）", "File (to host inbox)")) }, leadingIcon = { Icon(Icons.Default.AttachFile, null) }, onClick = {
+                                    attachMenu = false; onPickFile()
+                                })
+                            }
+                        }
+                        TextField(input, onInput, Modifier.weight(1f),
+                            placeholder = { Text(if (listening) (partial.ifBlank { L.t("正在听…", "Listening…") }) else if (running) L.t("补充说明…", "Add more…") else L.t("发消息给 DSH", "Message DSH"), maxLines = 1) },
+                            maxLines = 6, textStyle = MaterialTheme.typography.bodyLarge,
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                                disabledContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                                focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                            ))
+                        IconButton(onClick = onVoice) {
+                            Icon(if (listening) Icons.Default.GraphicEq else Icons.Default.Mic, L.t("语音输入", "Voice input"), tint = if (listening) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
-                OutlinedTextField(input, onInput, Modifier.weight(1f),
-                    placeholder = { Text(if (listening) (partial.ifBlank { L.t("正在听…", "Listening…") }) else if (running) L.t("补充说明…", "Add more…") else L.t("发消息给 DSH", "Message DSH")) }, maxLines = 6,
-                    shape = MaterialTheme.shapes.large)
-                IconButton(onClick = onVoice) {
-                    Icon(if (listening) Icons.Default.GraphicEq else Icons.Default.Mic, L.t("语音输入", "Voice input"), tint = if (listening) MaterialTheme.colorScheme.error else LocalContentColor.current)
-                }
+                Spacer(Modifier.width(8.dp))
                 if (showStop) {
-                    IconButton(onClick = onStop, enabled = !stopping) { Icon(Icons.Default.StopCircle, L.t("停止", "Stop"), tint = MaterialTheme.colorScheme.error) }
+                    FilledIconButton(onClick = onStop, enabled = !stopping, modifier = Modifier.size(52.dp),
+                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer)) {
+                        Icon(Icons.Default.Stop, L.t("停止", "Stop"))
+                    }
                 } else {
-                    IconButton(onClick = onSend, enabled = canSend) { Icon(Icons.AutoMirrored.Filled.Send, L.t("发送", "Send")) }
+                    FilledIconButton(onClick = onSend, enabled = canSend, modifier = Modifier.size(52.dp)) { Icon(Icons.AutoMirrored.Filled.Send, L.t("发送", "Send")) }
                 }
             }
         }

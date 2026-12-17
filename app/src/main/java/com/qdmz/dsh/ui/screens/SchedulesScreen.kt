@@ -68,7 +68,7 @@ fun SchedulesScreen() {
                 if (list.isEmpty()) item { EmptyBox(L.t("还没有定时任务", "No schedules yet")) }
                 items(list, key = { it.str("id") }) { r ->
                     val paused = r.str("status") == "paused" || r.str("state") == "inactive"
-                    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clickable { Nav.push(Route.ScheduleEdit(r)) }) {
+                    DshCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), onClick = { Nav.push(Route.ScheduleEdit(r)) }) {
                         Column(Modifier.padding(12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(r.str("title").ifBlank { L.t("未命名任务", "Untitled task") }, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)

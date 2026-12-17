@@ -1,5 +1,7 @@
 package com.qdmz.dsh.ui.screens
 
+import androidx.compose.foundation.background
+
 import com.qdmz.dsh.ui.L
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -118,12 +120,12 @@ fun SessionListScreen(archived: Boolean) {
             PullToRefreshBox(isRefreshing = loading, onRefresh = { load() }, modifier = Modifier.fillMaxSize()) {
                 if (error != null && items.isEmpty()) ErrorBox(error!!) { load() }
                 else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
-                    if (shown.isEmpty() && !loading) item { EmptyBox(if (query.isNotEmpty()) L.t("没有匹配的会话", "No matching sessions") else L.t("还没有会话，点右下角新建", "No sessions yet; tap + to create one")) }
+                    if (shown.isEmpty() && !loading) item { EmptyBox(if (query.isNotEmpty()) L.t("换个关键词试试", "Try a different keyword") else L.t("点右下角「新会话」开始和 DSH 对话", "Tap \"New session\" to start chatting with DSH"), if (query.isNotEmpty()) Icons.Default.SearchOff else Icons.Default.Forum, if (query.isNotEmpty()) L.t("没有匹配的会话", "No matching sessions") else L.t("还没有会话", "No sessions yet")) }
                     items(shown, key = { it.str("sessionId") }) { s ->
                         SessionRow(s, snippets[s.str("sessionId")], onClick = {
                             Nav.push(Route.Chat(s.str("sessionId"), s.str("title")))
                         }, onLong = { menuFor = s })
-                        HorizontalDivider(Modifier.padding(start = 16.dp))
+                        HorizontalDivider(Modifier.padding(start = 74.dp, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                     }
                 }
             }
@@ -200,31 +202,53 @@ internal fun SessionRow(s: JsonObject, snippet: String?, onClick: () -> Unit, on
     val pending = s.str("pendingInteraction")
     val err = s.o("lastTurnError")
     val last = s.o("lastMessage")
+    val sem = DshColors.semantic
+    // 左侧状态头像：运行中（主色转圈）/ 等你处理（警告）/ 出错（红）/ 普通（对话图标）
+    val (avatarBg, avatarFg, avatarIcon) = when {
+        pending.isNotEmpty() -> Triple(sem.warnContainer, sem.warn, Icons.Default.NotificationImportant)
+        err != null -> Triple(sem.dangerContainer, sem.danger, Icons.Default.ErrorOutline)
+        running -> Triple(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.primary, null)
+        else -> Triple(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurfaceVariant, Icons.Default.ChatBubbleOutline)
+    }
     ListItem(
         modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onLong),
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
+        leadingContent = {
+            Surface(color = avatarBg, shape = androidx.compose.foundation.shape.CircleShape, modifier = Modifier.size(42.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    if (avatarIcon == null) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = avatarFg)
+                    else Icon(avatarIcon, null, Modifier.size(20.dp), tint = avatarFg)
+                }
+            }
+        },
         headlineContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (s.bool("pinned")) Icon(Icons.Default.PushPin, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
-                Text(s.str("title").ifBlank { L.t("未命名会话", "Untitled session") }, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false))
-                if (s.bool("scheduled")) { Spacer(Modifier.width(4.dp)); Icon(Icons.Default.Schedule, null, Modifier.size(14.dp)) }
+                if (s.bool("pinned")) { Icon(Icons.Default.PushPin, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(4.dp)) }
+                Text(s.str("title").ifBlank { L.t("未命名会话", "Untitled session") }, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false),
+                    style = MaterialTheme.typography.titleSmall)
+                if (s.bool("scheduled")) { Spacer(Modifier.width(4.dp)); Icon(Icons.Default.Schedule, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         },
         supportingContent = {
             Column {
                 val preview = snippet ?: last?.let { m -> (if (m.str("role") == "user") L.t("我：", "Me: ") else "") + m.str("text").ifBlank { m.str("message") } } ?: ""
-                if (preview.isNotBlank()) Text(preview.replace("\n", " "), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
-                if (s.str("cwd").isNotEmpty()) Text(s.str("cwd"), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+                if (preview.isNotBlank()) Text(preview.replace("\n", " "), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (s.str("cwd").isNotEmpty()) Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.FolderOpen, null, Modifier.size(12.dp), tint = MaterialTheme.colorScheme.outline)
+                    Spacer(Modifier.width(4.dp))
+                    Text(s.str("cwd"), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+                }
             }
         },
         trailingContent = {
             Column(horizontalAlignment = Alignment.End) {
-                Text(formatTime(s.long("updatedAt")), style = MaterialTheme.typography.labelSmall)
-                Spacer(Modifier.height(4.dp))
+                Text(formatTime(s.long("updatedAt")), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(6.dp))
                 when {
-                    pending.isNotEmpty() -> Tag(when (pending) { "approval" -> L.t("待审批", "Needs approval"); "plan-review" -> L.t("待评审", "Needs review"); else -> L.t("待回答", "Needs answer") }, MaterialTheme.colorScheme.errorContainer)
-                    running -> CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                    err != null -> Icon(Icons.Default.ErrorOutline, L.t("出错", "Error"), Modifier.size(16.dp), tint = DshColors.del)
-                    s.bool("completed") -> Box(Modifier.size(8.dp).padding(0.dp)) { Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.primary, modifier = Modifier.fillMaxSize()) {} }
+                    pending.isNotEmpty() -> Tag(when (pending) { "approval" -> L.t("待审批", "Needs approval"); "plan-review" -> L.t("待评审", "Needs review"); else -> L.t("待回答", "Needs answer") }, sem.warnContainer)
+                    running -> Tag(L.t("运行中", "Running"), MaterialTheme.colorScheme.primaryContainer)
+                    err != null -> Tag(L.t("出错", "Error"), sem.dangerContainer)
+                    s.bool("completed") -> Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape))
                 }
             }
         },

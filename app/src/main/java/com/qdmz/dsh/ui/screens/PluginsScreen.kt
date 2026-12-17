@@ -137,7 +137,7 @@ private fun InstalledPlugins() {
             items(bundles, key = { "b:" + it.str("name") }) { b ->
                 val name = b.str("name")
                 var expanded by remember { mutableStateOf(false) }
-                Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clickable { expanded = !expanded }) {
+                DshCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), onClick = { expanded = !expanded }) {
                     Column(Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             PluginAvatar(localizedText(b["title"]).ifBlank { name })
@@ -325,7 +325,7 @@ private fun PluginMarket() {
 private fun CatalogCard(it2: JsonObject, categoryTitle: String?, onInstall: () -> Unit) {
     val title = localizedText(it2["title"]).ifBlank { it2.str("name") }
     val repo = it2.str("repo").removePrefix("https://").removePrefix("http://").removePrefix("github.com/")
-    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+    DshCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val icon = it2.str("icon")
@@ -419,7 +419,7 @@ private fun MobilePluginSelf() {
     val supported = (st ?: p)?.bool("supported") == true
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
         // 版本卡
-        Card(Modifier.fillMaxWidth().padding(12.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+        Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconBadge(Icons.Default.PhoneAndroid, MaterialTheme.colorScheme.primary, 48)
                 Spacer(Modifier.width(14.dp))
@@ -441,7 +441,7 @@ private fun MobilePluginSelf() {
                 if (supported) L.t("这台宿主支持就地自更新：检查到新版后可直接在手机上更新，DSH 会自动换代。", "This host supports in-place self-update: when a new version is found you can update from the phone and DSH swaps it in automatically.")
                 else L.t("当前宿主不支持自更新：插件不是装在 profile 里（例如无头 host.js 直接运行源码），装了新版也没法立即生效。请在电脑上更新插件后重启 DSH。", "This host doesn't support self-update: the plugin isn't installed in a profile (e.g. headless host.js running from source), so a new version can't take effect immediately. Update the plugin on the computer and restart DSH."),
                 if (supported) "ok" else "warn")
-            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+            Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                 Column(Modifier.padding(14.dp)) {
                     Text(L.t("更新状态", "Update status"), style = MaterialTheme.typography.titleSmall)
                     LabeledRow(L.t("就地自更新", "In-place self-update"), if (supported) L.t("支持", "Supported") else L.t("不支持", "Not supported"), ok = supported)
@@ -461,7 +461,7 @@ private fun MobilePluginSelf() {
                 }
             }
             // 自动更新
-            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+            Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(L.t("自动更新", "Auto update"), style = MaterialTheme.typography.titleSmall)
@@ -473,7 +473,7 @@ private fun MobilePluginSelf() {
             // 检查结果
             checkResult?.let { cr ->
                 val u = cr.o("update")
-                Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
+                DshCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
                     Column(Modifier.padding(14.dp)) {
                         when {
                             u == null -> Text(L.t("检查失败：", "Check failed: ") + cr.o("error").str("message"), color = MaterialTheme.colorScheme.error)

@@ -56,7 +56,7 @@ fun McpScreen() {
                 items(servers, key = { "mcp:" + it.first }) { (id, sv) ->
                     val http = sv.str("transport") == "streamable-http"
                     val enabled = sv.boolOrNull("enabled") != false
-                    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp).clickable { edit = id to sv }) {
+                    DshCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), onClick = { edit = id to sv }) {
                         Column(Modifier.padding(14.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconBadge(if (http) Icons.Default.Cloud else Icons.Default.Terminal, if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, 40)

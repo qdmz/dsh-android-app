@@ -66,7 +66,7 @@ fun ChannelsScreen() {
                         items(list, key = { "ch:" + it.str("source") + "/" + it.str("id") }) { ch ->
                             val custom = ch.str("source") == "custom"
                             var open by remember { mutableStateOf(false) }
-                            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clickable { open = !open }) {
+                            DshCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), onClick = { open = !open }) {
                                 Column(Modifier.padding(12.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Column(Modifier.weight(1f)) {
@@ -301,7 +301,7 @@ private fun DeepSeekAccountTab() {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
             val signedIn = d.str("status") == "credential-stored"
             val prof = d.o("profile")
-            Card(Modifier.fillMaxWidth().padding(12.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+            Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     val avatar = prof.strOrNull("avatarUrl")
                     if (avatar != null && avatar.startsWith("https://")) coil.compose.AsyncImage(avatar, null, Modifier.size(52.dp).clip(androidx.compose.foundation.shape.CircleShape))
@@ -349,7 +349,7 @@ private fun ChannelsFallback(err: String, cause: Throwable?, onRetry: () -> Unit
         if (models.state.loading && groups.isEmpty()) item { SkeletonList(3) }
         models.state.error?.let { e -> item { ErrorCard(e, models.state.cause) { models.reload() } } }
         items(groups, key = { "g:" + it.str("provider") }) { g ->
-            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+            DshCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                 Column(Modifier.padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         PluginAvatar(g.str("displayName").ifBlank { g.str("provider") }, 36)

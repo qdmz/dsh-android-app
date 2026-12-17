@@ -70,7 +70,7 @@ fun HostNamespaceCard(ns: JsonObject, writable: Boolean = true, onChanged: () ->
         }
     }
 
-    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+    DshCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         Column(Modifier.clickable { open = !open }.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)

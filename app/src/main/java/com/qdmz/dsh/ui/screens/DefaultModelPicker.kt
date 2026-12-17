@@ -87,7 +87,7 @@ fun DefaultModelCard() {
         else -> null
     }
 
-    ElevatedCard(Modifier.fillMaxWidth().padding(12.dp)) {
+    DshCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconBadge(Icons.Default.Star, MaterialTheme.colorScheme.primary, 36)
