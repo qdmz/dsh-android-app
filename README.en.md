@@ -7,13 +7,14 @@ Pair your phone with DSH running on your computer or server over an end-to-end e
 
 ## Screenshots
 
-> Taken on a real Android phone with early versions (v1.0.0 / v1.0.1); the current UI may differ slightly. Computer names and addresses are redacted. The early builds shown here were in Chinese — English UI is complete as of v1.0.4.
+> The v1.0.9 UI in light and dark. Images are rendered by the repo's Compose screenshot tests (Robolectric + Roborazzi) with sample data, not a live host. Early real-device photos (Chinese UI) are in [docs/screenshots/device-v1.0.1](docs/screenshots/device-v1.0.1).
 
-| Navigation drawer | Chat (Markdown) | Plugins · running modules | Plugin market |
+| Overview | Sessions | Chat | Navigation drawer |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/01-drawer.jpg" width="200" alt="Navigation drawer"> | <img src="docs/screenshots/02-chat.jpg" width="200" alt="Chat"> | <img src="docs/screenshots/03-plugins-installed.jpg" width="200" alt="Plugins"> | <img src="docs/screenshots/04-plugin-market.jpg" width="200" alt="Plugin market"> |
-| **Mobile plugin · self-update** | **DeepSeek account** | **New custom channel · fetch models** | **Install a skill** |
-| <img src="docs/screenshots/05-mobile-plugin-update.jpg" width="200" alt="Mobile plugin"> | <img src="docs/screenshots/06-deepseek-account.jpg" width="200" alt="DeepSeek account"> | <img src="docs/screenshots/07-custom-channel.jpg" width="200" alt="Custom channel"> | <img src="docs/screenshots/08-install-skill.jpg" width="200" alt="Install skill"> |
+| <img src="docs/screenshots/v1.0.9/03-home-en-light.png" width="200" alt="Overview"> | <img src="docs/screenshots/v1.0.9/04-sessions-en-light.png" width="200" alt="Sessions"> | <img src="docs/screenshots/v1.0.9/05-chat-en-light.png" width="200" alt="Chat"> | <img src="docs/screenshots/v1.0.9/02-drawer-en-light.png" width="200" alt="Drawer"> |
+| <img src="docs/screenshots/v1.0.9/03-home-en-dark.png" width="200" alt="Overview (dark)"> | <img src="docs/screenshots/v1.0.9/04-sessions-en-dark.png" width="200" alt="Sessions (dark)"> | <img src="docs/screenshots/v1.0.9/05-chat-en-dark.png" width="200" alt="Chat (dark)"> | <img src="docs/screenshots/v1.0.9/02-drawer-en-dark.png" width="200" alt="Drawer (dark)"> |
+| **App settings (appearance / about)** | **Settings (dark)** | **Companion install guide** | **Tablet two-pane (Chinese UI)** |
+| <img src="docs/screenshots/v1.0.9/06-settings-en-light.png" width="200" alt="Settings"> | <img src="docs/screenshots/v1.0.9/06-settings-en-dark.png" width="200" alt="Settings dark"> | <img src="docs/screenshots/v1.0.9/07-credentials-install-en-dark.png" width="200" alt="Companion install guide"> | <img src="docs/screenshots/v1.0.9/11-tablet-dark.png" width="200" alt="Tablet"> |
 
 ## Download
 
@@ -51,11 +52,15 @@ Connection order: LAN/direct addresses first, provider HTTP routes next, relay a
 
 ## Features
 
-> **v1.0.8:** hotfix for the USE_BIOMETRIC permission error on Credentials (permission added; falls back to screen-lock confirmation when biometrics are unavailable; clear message when no screen lock is set).
->
-> **v1.0.4:** fixes the blank built-in browser (the loopback proxy dropped unwritten response bytes when the host closed the pipe; the web UI now requires the local port to equal the computer's web port), shows a diagnostic page on failure (HTTP code · host error code · endpoint · copy diagnostics) plus a loading indicator, and completes the English UI across all screens, including error explanations and diagnostics.
->
-> **New in v1.0.3:** offline cache per host (sessions and messages readable offline, reading position remembered), edit / withdraw / steer queued messages, steer/queue marks on rows, end-of-run summary card, dedicated default-model picker with read-back verification, host speech recognition with phone fallback, home-screen widget, side question / team mode / schedule details / Git overview / move session, and write confirmation plus live JSON validation in the API console.
+**Release highlights**
+
+- **v1.0.9:** UI redesign — one Material 3 design system (calm indigo primary, cool neutral surfaces, full light/dark tonal schemes, semantic colors, 8dp grid, 16dp cards), **dark mode** (*App settings → Appearance*: Light / Dark / System; optional wallpaper colors on Android 12+, off by default), new chat bubbles / code blocks / tool-call cards / pill input bar, grouped drawer, overview hero and stat cards, session status avatars, consistent banners / empty states / section headers; *About* links to the project (please star it ⭐), the companion guide and the channels plugin. No functional changes.
+- **v1.0.8:** hotfix for the USE_BIOMETRIC permission error on Credentials (permission added; falls back to screen-lock confirmation when biometrics are unavailable; Android 9 and below use screen-lock confirmation directly; clear message when no screen lock is set).
+- **v1.0.7:** the **DSH Mobile Companion** server package (one command, pick modules) + **credential vault** + **connectors** (GitHub / Gmail / Google Drive / Aliyun Drive) + **terminal** (PTY over the DSH encrypted channel); plain-DSH hosts are detected and get an install guide.
+- **v1.0.6:** **server browser** — a headed Chromium on the server you watch and drive live from the phone, shared with the agent via Playwright MCP.
+- **v1.0.5:** built-in browser rewrite (step status and timeout diagnostics, any URL, public sites via the phone or via the DSH host, bookmarks / history / find in page / desktop UA).
+- **v1.0.4:** blank built-in browser fixed with a diagnostic page; complete English UI.
+- **v1.0.3:** offline cache, edit / withdraw / steer queued messages, run summary card, default-model picker, host speech recognition, home-screen widget, side question / team mode and more.
 
 | Area | What you can do |
 | --- | --- |
@@ -68,7 +73,13 @@ Connection order: LAN/direct addresses first, provider HTTP routes next, relay a
 | Subagents | List, view messages, follow-up prompts (text + images), interrupt |
 | Workspaces & files | Workspace CRUD, directory picker, file browser and preview, save to phone, upload, create / rename / delete, pause plugin writes, inbox |
 | Git | **Repository overview** (git/overview), status, diffs, stage / unstage, commit, **AI commit message**, push, history, branches, multiple repos, GitHub PRs (checks, comments, ready, merge) |
-| Built-in browser | Opens host-local ports (e.g. a dev server on 5173) or the **DSH web UI** (one-time login token) through the encrypted `/preview` byte pipe via an in-app loopback proxy; address bar, port picker, back / forward / reload |
+| Built-in browser | Opens host-local ports (e.g. a dev server on 5173) or the **DSH web UI** (one-time login token) through the encrypted `/preview` byte pipe via an in-app loopback proxy; any URL (ports / private hosts via the computer, public sites via the phone or the DSH host's HTTP proxy), step status and timeout diagnostics, blank-page detection, back / forward / reload / stop, bookmarks, history, find in page, desktop UA, share |
+| Server browser | (companion `--browser`) A headed Chromium on the server: live view, tap / type / scroll, address bar, resolution; one tap adds Playwright MCP to DSH so the agent shares the same browser and cookies |
+| Credentials | (companion `--credentials`; phone-only entries work without it) Credential vault: site / user / password / TOTP / note with three storage modes (phone only / server / both), Android Keystore encryption + biometric or screen-lock check; the agent signs in via `fill_login` in the server browser without ever seeing passwords; phone-only secrets are released once after you approve on the phone; approvals and audit tabs |
+| Connectors | (companion `--connectors`) GitHub, Gmail, Google Drive, Aliyun Drive: connect, test, disconnect, add to DSH in one tap; tokens live only in the server vault |
+| Terminal | (companion `--terminal`) Server shell over the DSH encrypted channel (xterm.js): tabs, key bar, copy/paste, font size, landscape, auto-reconnect with output replay — no SSH port needed |
+| Appearance | Light / Dark / System switch, wallpaper colors on Android 12+ (off by default), Simplified Chinese / English, orientation, single-pane / two-pane layout |
+| About | Version, project link (GitHub — stars welcome ⭐), server companion guide, the channels plugin [dsh-mobile-channels](https://github.com/qdmz/dsh-mobile-channels) |
 | Plugins | Installed bundles (enable / disable, docs, versions & updates, uninstall, npm registry), running modules (read-only fallback with clear reasons when the plugin manager is down), community market search & install, install by package / git spec, mobile plugin self-update card |
 | Models & channels | Channels (custom / external; read-only provider list when the settings service is missing), create / edit / delete custom channels with API key field and host- or phone-side model discovery, import the official channel, model capabilities, **global default-model picker** (locates the single confirmed storage spot in host settings at runtime, writes, reads back to verify and restores on mismatch; read-only with an explanation when it can't be confirmed), advanced model settings, providers, DeepSeek account (profile + balance, read-only) |
 | MCP servers | List, add / edit (stdio command + args + env, or Streamable HTTP URL + headers), enable / disable, delete — written to the host's `mcp-manager.servers`, effective immediately |
@@ -95,10 +106,23 @@ Connection order: LAN/direct addresses first, provider HTTP routes next, relay a
 | `--browser` (root) | Server browser page | `mcp__browser__*` (Playwright) |
 
 ```bash
+# all modules (credentials, connectors, terminal, server browser)
 curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | sudo bash -s -- --all
+# only some modules (no arguments = --credentials --connectors)
+curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | sudo bash -s -- --credentials --terminal
+# if jsDelivr is unreachable, use GitHub
+curl -fsSL https://raw.githubusercontent.com/qdmz/dsh-android-app/main/host-tools/companion/install.sh | sudo bash -s -- --all
+# without root: pure-Node modules install for your user (systemd --user or a background process)
+curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | bash -s -- --credentials --connectors --terminal
 ```
 
+Manage it with `dsh-companion status | restart | logs | reset-pairing | register-dsh | uninstall`. Every port binds to 127.0.0.1 only (hub 8932, terminal 8933) and the phone reaches them through the encrypted preview channel; the app pairs with the companion automatically the first time you open one of its pages. Plugin form (no root, but the vault shares the agent's OS user, so isolation is weaker): install spec `github:qdmz/dsh-android-app#path:/host-tools/companion/plugin` from DSH web's Plugins page.
+
 Without the package those pages show "needs the companion package" with copy-ready install commands instead of errors. The pure-Node modules also come as a no-root DSH plugin. See [host-tools/companion/README.en.md](host-tools/companion/README.en.md) (GitHub / Google OAuth client / Aliyun Open Platform setup, Baidu Netdisk feasibility).
+
+## Messaging channels plugin (dsh-mobile-channels)
+
+To bring messages from chat apps such as Feishu / WeCom into DSH sessions and push the replies back, use the companion plugin [qdmz/dsh-mobile-channels](https://github.com/qdmz/dsh-mobile-channels) (a DSH plugin, pure Node, no root). Installation and setup are in that repo's README. The app links to it under *App settings → About*.
 
 ## Server browser (1.0.6+)
 
@@ -123,6 +147,7 @@ Then tap **Add Playwright MCP to DSH** on the Server browser page (or run `sudo 
 | `POST_NOTIFICATIONS` | Local notifications for approvals, completions and subagents (Android 13+) |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `WAKE_LOCK` | Optional "keep connected in background" service |
 | `RECORD_AUDIO` | Voice input in chat (only when you tap the mic) |
+| `USE_BIOMETRIC` | Unlock the credential vault and approve credential requests (falls back to the screen lock) |
 | `REQUEST_INSTALL_PACKAGES` | Install app updates you downloaded in-app |
 
 ## Privacy & security
@@ -140,7 +165,10 @@ Then tap **Add Playwright MCP to DSH** on the Server browser page (or run `sudo 
 ./gradlew :core:test            # protocol core (pure JVM): crypto vectors, pairing/envelope tests
 DSH_PAIR_TEXT='dshpair://v1?data=...' ./gradlew :core:test --tests '*LiveHostTest*'   # optional live host test
 ./gradlew :app:assembleRelease  # needs the Android SDK
+./gradlew :app:testDebugUnitTest -PdshScreenshots=true --tests '*ScreenshotTest*'   # UI screenshots (light/dark, sample data) → app/build/screenshots/*.png
 ```
+
+The `Screenshots` workflow (push to a `ui-*` branch or run manually) renders the same set and uploads the PNGs as an artifact. UI code: `app/.../ui/theme` (design system: palette, semantic colors, spacing, shapes, type) and `ui/components` (shared scaffold, cards, banners, empty states, section headers).
 
 ## CI & signing
 
