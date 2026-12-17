@@ -258,7 +258,7 @@ internal fun McInstallGuide(detail: String, running: Boolean, onRetry: () -> Uni
             Icons.Default.Sms,
             if (running) L.t("消息通道插件未运行", "Channels plugin not running") else L.t("需要安装消息通道插件", "Channels plugin required"))
         SectionHeader(L.t("在 DSH 所在电脑上执行", "Run on the DSH computer"))
-        CompanionCmdBox(ctx, MobileChannels.INSTALL_COMMAND)
+        McCmdBox(MobileChannels.INSTALL_COMMAND)
         Text(L.t("装好后重启 DSH（dsh web），再回到这里点「重新检测」。不需要 root，也不改移动端插件。", "Then restart DSH (dsh web) and tap \"Check again\". No root needed; the mobile plugin is unchanged."),
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
         if (running) CompanionCmdBox(ctx, "dsh web")
@@ -268,6 +268,23 @@ internal fun McInstallGuide(detail: String, running: Boolean, onRetry: () -> Uni
             OutlinedButton(onClick = { mcOpen(ctx, MobileChannels.REPO_URL) }) { Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(L.t("插件说明", "Plugin docs")) }
         }
         if (detail.isNotBlank()) Text(L.t("探测结果：", "Probe: ") + detail.trim(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+    }
+}
+
+/** 命令框 + 明显的「复制」按钮（长命令时图标按钮容易被挤出屏幕）。 */
+@Composable
+internal fun McCmdBox(cmd: String) {
+    val ctx = LocalContext.current
+    Surface(color = com.qdmz.dsh.ui.theme.DshColors.semantic.codeBg, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))) {
+        Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 6.dp)) {
+            androidx.compose.foundation.text.selection.SelectionContainer { Text(cmd, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                FilledTonalButton(onClick = { copyText(ctx, "command", cmd); toast(ctx, L.t("已复制命令", "Command copied")) }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
+                    Icon(Icons.Default.ContentCopy, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(L.t("复制命令", "Copy command"))
+                }
+            }
+        }
     }
 }
 
@@ -774,9 +791,9 @@ internal fun McConfigForm(c: ChannelSummary, fields: List<ChannelField>, config:
                 val set = f.key in hasSecrets
                 OutlinedTextField(secrets[f.key] ?: "", { secrets[f.key] = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     label = { Text(f.label) }, visualTransformation = PasswordVisualTransformation(),
-                    placeholder = { Text(if (set) L.t("已设置 · 留空不修改", "Set · leave blank to keep") else L.t("未设置", "Not set")) },
+                    placeholder = { Text(if (set) L.t("留空不修改", "Leave blank to keep") else L.t("未设置", "Not set")) },
                     leadingIcon = { Icon(if (set) Icons.Default.Lock else Icons.Default.LockOpen, null, Modifier.size(18.dp)) },
-                    supportingText = f.hint.ifBlank { null }?.let { h -> { Text(h) } })
+                    supportingText = { Text(listOfNotNull(if (set) L.t("✓ 已设置 · 留空不修改", "✓ Set · leave blank to keep") else L.t("未设置", "Not set"), f.hint.ifBlank { null }).joinToString(" · ")) })
             } else if (f.options.isNotEmpty()) {
                 Text(f.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

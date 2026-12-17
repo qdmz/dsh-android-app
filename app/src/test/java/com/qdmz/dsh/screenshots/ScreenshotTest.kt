@@ -236,7 +236,7 @@ class ScreenshotTest {
     )
 
     @Composable private fun McFrame(tab: Int, d: McData) {
-        ScreenScaffold(L.t("消息通道", "Message channels"), subtitle = "dsh-mobile-channels v0.2.0 · embedded", navigationIcon = { IconButton(onClick = {}) { Icon(Icons.Default.Menu, null) } },
+        ScreenScaffold(L.t("消息通道", "Message channels"), subtitle = if (d.probe is ChannelsProbe.Ready) "dsh-mobile-channels v0.2.0 · embedded" else null, navigationIcon = { IconButton(onClick = {}) { Icon(Icons.Default.Menu, null) } },
             actions = { IconButton(onClick = {}) { Icon(Icons.Default.Refresh, null) } },
             fab = { if (tab == 0 && d.probe is ChannelsProbe.Ready) ExtendedFloatingActionButton(onClick = {}, icon = { Icon(Icons.Default.Add, null) }, text = { Text(L.t("添加通道", "Add channel")) }) }) { pad ->
             Box(Modifier.padding(pad)) { MsgChannelsContent(d, tab, {}, emptyList(), emptySet(), false, {}, {}, { _, _ -> }, { _, _ -> }) }
