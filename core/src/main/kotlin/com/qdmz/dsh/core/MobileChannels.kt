@@ -29,7 +29,8 @@ object MobileChannels {
     const val RELEASES_URL = "https://github.com/qdmz/dsh-mobile-channels/releases"
     const val PLUGIN_VERSION = "0.2.2"
     const val TGZ_URL = "https://github.com/qdmz/dsh-mobile-channels/releases/download/v$PLUGIN_VERSION/dsh-mobile-channels-$PLUGIN_VERSION.tgz"
-    const val INSTALL_SCRIPT_URL = "https://github.com/qdmz/dsh-mobile-channels/releases/download/v$PLUGIN_VERSION/install.sh"
+    /** 始终取最新 Release 的脚本（当前 = v$PLUGIN_VERSION）；脚本默认装它自己对应的版本。 */
+    const val INSTALL_SCRIPT_URL = "https://github.com/qdmz/dsh-mobile-channels/releases/latest/download/install.sh"
     /** 一键安装：脚本自动找出装了移动端插件的 profile 和正在运行的 profile，全部装上。 */
     const val INSTALL_COMMAND = "curl -fsSL $INSTALL_SCRIPT_URL | bash"
     /** 找移动端插件装在哪个 profile。 */

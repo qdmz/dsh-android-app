@@ -12,7 +12,7 @@ import java.io.File
 class ChannelsLanTest {
     @Test fun channelsLan() {
         val dir = File(System.getProperty("user.dir"), "build")
-        assumeTrue(File(dir, "channels-lan.flag").exists())
+        LiveGate.lanHost("channels-lan.flag")
         val identity = DshJson.decodeFromString(DeviceIdentity.serializer(), File(dir, "lan-identity.json").readText())
         val sf = File(dir, "lan-session.json")
         val session = DshJson.decodeFromString(HostSession.serializer(), sf.readText())

@@ -71,7 +71,13 @@ class MobileChannelsTest {
     }
 
     @Test fun installCommand() {
-        assertTrue(MobileChannels.INSTALL_COMMAND.startsWith("dsh plugin --profile web add https://github.com/qdmz/dsh-mobile-channels/releases/download/v0.2.0/"))
-        assertTrue(MobileChannels.INSTALL_COMMAND.endsWith("--config.strict-dep-builds=false"))
+        // v1.0.11：一键脚本取最新 Release（自动识别 profile），手动命令钉在 PLUGIN_VERSION 的 tgz
+        assertEquals("curl -fsSL https://github.com/qdmz/dsh-mobile-channels/releases/latest/download/install.sh | bash", MobileChannels.INSTALL_COMMAND)
+        assertEquals("0.2.2", MobileChannels.PLUGIN_VERSION)
+        val manual = MobileChannels.manualCommand("mobile")
+        assertTrue(manual.startsWith("dsh plugin --profile mobile add https://github.com/qdmz/dsh-mobile-channels/releases/download/v0.2.2/dsh-mobile-channels-0.2.2.tgz"))
+        assertTrue(manual.endsWith("--config.strict-dep-builds=false"))
+        assertTrue(MobileChannels.manualCommand(null).contains("--profile <profile> add"))
+        assertTrue(MobileChannels.manualCommand("bad name;rm").contains("--profile <profile> add"))
     }
 }

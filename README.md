@@ -155,7 +155,7 @@ curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/comp
 **部署**（在 DSH 所在电脑 / 服务器上，以运行 DSH 的普通用户执行，不要 sudo）。插件必须和移动端插件（dsh-mobile-plugin）装在**同一个 DSH profile**——不一定是 `web`：无头移动宿主默认用 `mobile`，桌面版用 `desktop`。一键脚本会自动识别：
 
 ```bash
-curl -fsSL https://github.com/qdmz/dsh-mobile-channels/releases/download/v0.2.2/install.sh | bash
+curl -fsSL https://github.com/qdmz/dsh-mobile-channels/releases/latest/download/install.sh | bash
 # 然后用你平时启动 DSH 的方式重启它（dsh web / dsh mobile / 移动宿主服务 …）
 ```
 

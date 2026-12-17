@@ -15,8 +15,7 @@ import java.io.File
 class ServerBrowserLanTest {
     @Test fun serverBrowser() {
         val dir = File(System.getProperty("user.dir"), "build")
-        val flag = File(dir, "server-browser.flag")
-        assumeTrue(flag.exists())
+        val flag = LiveGate.lanHost("server-browser.flag")
         val identity = DshJson.decodeFromString(DeviceIdentity.serializer(), File(dir, "lan-identity.json").readText())
         val sf = File(dir, "lan-session.json")
         val session = DshJson.decodeFromString(HostSession.serializer(), sf.readText())

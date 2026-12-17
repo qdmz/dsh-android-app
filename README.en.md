@@ -136,7 +136,7 @@ To bring messages from WeCom / Feishu / WeChat ClawBot / DingTalk / Telegram / Q
 **Deploy** (on the DSH computer / server, as the user that runs DSH, no sudo). The plugin must be in **the same DSH profile as the mobile plugin** (dsh-mobile-plugin) — not necessarily `web`: the headless mobile host defaults to `mobile`, the desktop app uses `desktop`. The install script detects it:
 
 ```bash
-curl -fsSL https://github.com/qdmz/dsh-mobile-channels/releases/download/v0.2.2/install.sh | bash
+curl -fsSL https://github.com/qdmz/dsh-mobile-channels/releases/latest/download/install.sh | bash
 # then restart DSH the way you normally start it (dsh web / dsh mobile / the mobile host service …)
 ```
 

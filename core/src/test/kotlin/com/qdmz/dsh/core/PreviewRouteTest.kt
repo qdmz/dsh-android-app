@@ -21,8 +21,7 @@ import java.util.concurrent.TimeUnit
 class PreviewRouteTest {
     @Test fun previewRoute() {
         val dir = File(System.getProperty("user.dir"), "build")
-        val flag = File(dir, "preview-route.flag")
-        assumeTrue(flag.exists())
+        val flag = LiveGate.lanHost("preview-route.flag")
         val proxyPort = flag.readText().trim().toInt()
         val identity = DshJson.decodeFromString(DeviceIdentity.serializer(), File(dir, "lan-identity.json").readText())
         val sf = File(dir, "lan-session.json")

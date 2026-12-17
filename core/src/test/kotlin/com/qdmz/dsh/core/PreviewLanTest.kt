@@ -9,8 +9,7 @@ import java.io.File
 class PreviewLanTest {
     @Test fun previewLan() {
         val dir = File(System.getProperty("user.dir"), "build")
-        val flag = File(dir, "preview-lan.flag")
-        assumeTrue(flag.exists())
+        val flag = LiveGate.lanHost("preview-lan.flag", needSession = false)
         val idf = File(dir, "lan-identity.json"); val sf = File(dir, "lan-session.json")
         val identity = if (idf.exists()) DshJson.decodeFromString(DeviceIdentity.serializer(), idf.readText())
             else DeviceIdentity.generate("android-jvm-lan").also { idf.writeText(DshJson.encodeToString(DeviceIdentity.serializer(), it)) }

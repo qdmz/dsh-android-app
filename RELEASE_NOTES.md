@@ -4,21 +4,23 @@
 
 修复真机反馈：DSH 用 `mobile` 等非 `web` profile 运行时，消息通道页报 `HTTP 404 · service-unknown 没有登记这个服务：dsh-mobile-channels`，而页面上的命令和提示却要求装进 web profile。同一密钥签名，可直接覆盖安装 1.0.x。
 - **根因**：移动端插件只在它自己所在 profile 的 `node_modules` 里登记第三方插件的服务；1.0.10 显示的命令固定 `--profile web`，装错了地方。
-- **安装命令**改为插件 [dsh-mobile-channels 0.2.2](https://github.com/qdmz/dsh-mobile-channels/releases/tag/v0.2.2) 的一键脚本 `curl -fsSL https://github.com/qdmz/dsh-mobile-channels/releases/download/v0.2.2/install.sh | bash`，脚本自动找出装了移动端插件的 profile 和正在运行的 profile；另给「查 profile」与手动安装命令。
+- **安装命令**改为插件 [dsh-mobile-channels 0.2.2](https://github.com/qdmz/dsh-mobile-channels/releases/tag/v0.2.2) 的一键脚本 `curl -fsSL https://github.com/qdmz/dsh-mobile-channels/releases/latest/download/install.sh | bash`（始终取插件最新 Release，当前为 0.2.2），脚本自动找出装了移动端插件的 profile 和正在运行的 profile；另给「查 profile」与手动安装命令。
 - **探测更细**：`service-unknown` 时再查宿主运行中插件清单，区分「没加载」「已加载但没登记」「加载失败」三种，标题、说明和探测结果各不相同；能从移动端插件的模块路径认出 profile 时直接填进手动命令。
 - **单实例提示**：插件 0.2.1 在同机多个 DSH 进程中只让一个跑通道，其余 standby；App 顶部提示是哪个进程（pid / profile）在跑。
 - **QQ 机器人配置页**（需插件 0.2.2）：「消息通道」列表里的「QQ 机器人」卡片或「添加通道 → QQ」进入。官方插件已加载但未绑定时不再只给安装命令，而是：**扫码绑定**（二维码在手机本地画出，用手机 QQ 扫码确认即自动创建并绑定机器人，3 秒自动刷新状态）或**手动填 AppID / AppSecret**（只写，保存后不显示）；绑定后显示 AppID 与连接状态（在线 / 连接失败原因），可改群聊需 @、私聊流式、显示工具结果、忙时排队 / 插话、私聊 / 群聊 / 斜杠命令访问模式，生成主人 / 私聊 / 群配对码，更换凭据或解绑；附 QQ 开放平台（q.qq.com）创建机器人与沙箱配置步骤。保存后官方插件自动热重载，无需重启 DSH；官方插件装在 web 或 mobile profile 都行，只有没被当前 DSH 加载时才显示安装命令。
 - 文案：不再写「插件必须装在 web profile」，改为「要和移动端插件装在同一个 profile（无头移动宿主用 mobile，桌面版用 desktop）」；「插件说明」按钮改为直达插件 README 的「排错」。
+- 开发：core 端到端 / 真宿主测试统一由 LiveGate 把关——局域网测试宿主需 flag 且宿主在线、经中转的真宿主需 `DSH_LIVE=1`，遗留 flag 不再导致本地测试失败；更新过时的安装命令单测。
 
 **English**
 
 Fixes a device report: when DSH runs a profile other than `web` (e.g. `mobile`), the Message channels screen showed `HTTP 404 · service-unknown … dsh-mobile-channels` while its command and hint said to install into the web profile. Signed with the same key; installs over any 1.0.x.
 - **Root cause**: the mobile plugin only registers third-party services from its own profile's `node_modules`; 1.0.10's command was hard-coded to `--profile web`.
-- **Install command** is now the [dsh-mobile-channels 0.2.2](https://github.com/qdmz/dsh-mobile-channels/releases/tag/v0.2.2) script `curl -fsSL https://github.com/qdmz/dsh-mobile-channels/releases/download/v0.2.2/install.sh | bash`, which finds the profile(s) holding the mobile plugin and the running profile; a find-the-profile command and a manual command are shown too.
+- **Install command** is now the [dsh-mobile-channels 0.2.2](https://github.com/qdmz/dsh-mobile-channels/releases/tag/v0.2.2) script `curl -fsSL https://github.com/qdmz/dsh-mobile-channels/releases/latest/download/install.sh | bash` (always the plugin's latest release, currently 0.2.2), which finds the profile(s) holding the mobile plugin and the running profile; a find-the-profile command and a manual command are shown too.
 - **Finer probe**: on `service-unknown` the app checks the host's running plugin list and tells "not loaded", "loaded but not registered" and "failed to load" apart; when the mobile plugin's module path reveals the profile, it is filled into the manual command.
 - **Single-instance notice**: plugin 0.2.1 lets only one DSH process per machine run the channels; the app shows which one (pid / profile) when this host is on standby.
 - **QQ bot page** (needs plugin 0.2.2), from the *QQ bot* card in the channel list or *Add channel → QQ*. When the official plugin is loaded but unbound you now get **QR binding** (drawn on the phone; scan and confirm with mobile QQ to create and bind a bot; status refreshes every 3 s) or a **manual AppID / AppSecret form** (write-only) instead of install commands; once bound it shows the AppID and connection state (online / failure reason) and lets you change @mention in groups, DM streaming, tool results, queue / interrupt, access modes for DMs / groups / slash commands, issue owner / DM / group pair codes, replace credentials or unbind; includes the QQ open platform (q.qq.com) bot and sandbox steps. The plugin hot-reloads after saving, no DSH restart; it works whether the official plugin lives in web or mobile — install commands only appear when the running DSH hasn't loaded it.
 - Wording: no more "must be in the web profile"; it now says "same profile as the mobile plugin (mobile for the headless host, desktop for the desktop app)"; the docs button opens the plugin README's troubleshooting section.
+- Dev: core end-to-end / live-host tests are now gated by LiveGate — LAN test hosts need their flag and a reachable host, relay hosts need `DSH_LIVE=1`, so leftover flags no longer fail local runs; the stale install-command unit test was updated.
 
 ## DSH 移动端 v1.0.10（versionCode: 15）· 消息通道 / Message channels
 

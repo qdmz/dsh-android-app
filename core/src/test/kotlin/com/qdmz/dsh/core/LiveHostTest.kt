@@ -8,13 +8,14 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * 真宿主联调（默认跳过）：DSH_PAIR_TEXT=<dshpair://...> ./gradlew :core:test --tests '*LiveHostTest*'
+ * 真宿主联调（默认跳过）：DSH_LIVE=1 DSH_PAIR_TEXT=<dshpair://...> ./gradlew :core:test --tests '*LiveHostTest*'
  * 配对成功后把会话写进 build/live-session.json，后续请求复用（二维码一次性）。
  */
 class LiveHostTest {
     @Test fun liveHost() {
         val pairText = System.getenv("DSH_PAIR_TEXT") ?: ""
         val store = File(System.getProperty("user.dir"), "build/live-session.json")
+        LiveGate.liveRelay()
         assumeTrue("未提供 DSH_PAIR_TEXT，跳过真宿主联调", pairText.isNotBlank() || store.exists())
         val identityFile = File(System.getProperty("user.dir"), "build/live-identity.json")
         val identity = if (identityFile.exists()) DshJson.decodeFromString(DeviceIdentity.serializer(), identityFile.readText())

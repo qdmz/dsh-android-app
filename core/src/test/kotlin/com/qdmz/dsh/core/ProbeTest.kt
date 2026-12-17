@@ -5,10 +5,11 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 
-/** 管理页端点探针（默认跳过）：DSH_PROBE=1 且有 build/live-session.json 时运行，原文写进 build/probe/。 */
+/** 管理页端点探针（默认跳过）：DSH_LIVE=1、有 build/probe.flag 且有 build/live-session.json 时运行，原文写进 build/probe/。 */
 class ProbeTest {
     @Test fun probe() {
         val store = File(System.getProperty("user.dir"), "build/live-session.json")
+        LiveGate.liveRelay()
         assumeTrue(File(System.getProperty("user.dir"), "build/probe.flag").exists() && store.exists())
         val identity = DshJson.decodeFromString(DeviceIdentity.serializer(), File(System.getProperty("user.dir"), "build/live-identity.json").readText())
         val session = DshJson.decodeFromString(HostSession.serializer(), store.readText())

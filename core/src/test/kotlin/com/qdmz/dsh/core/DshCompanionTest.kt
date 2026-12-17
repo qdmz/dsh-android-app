@@ -31,10 +31,9 @@ class DshCompanionTest {
         assertFalse(DshCompanion.parseStatus(null).installed)
     }
 
-    /** 对本机跑着的 companion（build/companion.flag 写 base URL，如 http://127.0.0.1:18932）做配对 + 凭据往返；没有 flag 文件则跳过。 */
+    /** 对本机跑着的 companion（build/companion.flag 写 base URL，如 http://127.0.0.1:18932）做配对 + 凭据往返；没有 flag 或 hub 不在线则跳过（LiveGate）。 */
     @Test fun liveHub() {
-        val flag = File("build/companion.flag").takeIf { it.exists() } ?: return
-        val c = DshCompanion.Client(flag.readText().trim())
+        val c = DshCompanion.Client(LiveGate.companion())
         val st = c.status(); assertTrue(st.installed)
         if (!st.claimed) c.token = c.claim("junit")
         else c.token = File("build/companion.token").readText().trim()
