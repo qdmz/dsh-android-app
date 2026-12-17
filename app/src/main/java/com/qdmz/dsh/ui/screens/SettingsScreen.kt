@@ -177,7 +177,7 @@ fun SettingsScreen() {
 }
 
 const val PROJECT_URL = "https://github.com/qdmz/dsh-android-app"
-const val CHANNELS_URL = "https://github.com/qdmz/dsh-mobile-channels"
+const val CHANNELS_URL = "https://github.com/ypvps/dsh-mobile-channels"
 
 /** 关于页的外链行：点按用系统浏览器打开。 */
 @Composable

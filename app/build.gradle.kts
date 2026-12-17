@@ -76,6 +76,7 @@ android {
                 it.systemProperty("robolectric.graphicsMode", "NATIVE")
                 if (project.findProperty("dshScreenshots") == "true") {
                     it.dependsOn(copyRobolectricJars)
+                    it.systemProperty("roborazzi.test.record", "true")
                     it.systemProperty("robolectric.offline", "true")
                     it.systemProperty("robolectric.dependency.dir", robolectricJarsDir.get().asFile.absolutePath)
                 }
