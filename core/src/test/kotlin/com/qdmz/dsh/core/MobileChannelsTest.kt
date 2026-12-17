@@ -1,0 +1,74 @@
+package com.qdmz.dsh.core
+
+import kotlinx.serialization.json.jsonObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MobileChannelsTest {
+    private fun j(s: String) = DshJson.parseToJsonElement(s).jsonObject
+    private inline fun <reified T : Throwable> assertFailsWith(block: () -> Unit): T {
+        try { block() } catch (e: Throwable) { if (e is T) return e; throw e }
+        throw AssertionError("expected ${T::class.java.simpleName}")
+    }
+
+    @Test fun unwrapOk() {
+        val inner = MobileChannelsApi.unwrap(j("""{"ok":true,"status":200,"body":"{\"ok\":true,\"channels\":[]}"}"""), "/channels")
+        assertTrue(inner.bool("ok"))
+    }
+
+    @Test fun unwrapServiceUnknown() {
+        val e = assertFailsWith<ApiError> { MobileChannelsApi.unwrap(j("""{"ok":false,"status":404,"code":"service-unknown","message":"没有登记这个服务","body":"{}"}"""), "/info") }
+        assertEquals("service-unknown", e.code)
+        assertEquals(404, e.httpStatus)
+    }
+
+    @Test fun unwrapUpstreamError() {
+        val e = assertFailsWith<ApiError> {
+            MobileChannelsApi.unwrap(j("""{"ok":true,"status":409,"body":"{\"ok\":false,\"error\":{\"code\":\"window-expired\",\"message\":\"先在微信里发一条\"}}"}"""), "/push")
+        }
+        assertEquals("window-expired", e.code); assertEquals(409, e.httpStatus); assertEquals("先在微信里发一条", e.hostMessage)
+    }
+
+    @Test fun unwrapNonJson404() {
+        val e = assertFailsWith<ApiError> { MobileChannelsApi.unwrap(j("""{"ok":true,"status":404,"body":"Not Found"}"""), "/info") }
+        assertEquals("not-found", e.code)
+    }
+
+    @Test fun parseInfoGenericKinds() {
+        val info = MobileChannelsApi.parseInfo(j("""{"ok":true,"version":"0.2.0","apiVersion":1,"mode":"embedded",
+            "kinds":[{"kind":"wechat","label":"微信 ClawBot","maturity":"beta","login":"qr","capabilities":{"text":true,"window":"24h","group":false}},
+                     {"kind":"qq","label":"QQ 机器人","maturity":"external","login":"external","external":{"package":"@tencent-connect/dsh-qqbot","integration":"qqbot"}},
+                     {"kind":"matrix","label":"Matrix","login":"credentials","fields":[{"key":"token","label":"Access token","secret":true}]},
+                     {"kind":"mock","label":"mock"}],
+            "features":["qr-pin","approvals"],"approvals":{"mode":"im","pending":2}}"""))
+        assertEquals(3, info.kinds.size)
+        assertEquals(2, info.pendingApprovals)
+        assertFalse(info.readOnly)
+        val wx = info.kind("wechat")!!
+        assertTrue(wx.supportsQr); assertTrue(wx.cap("text")); assertFalse(wx.cap("group")); assertEquals("24h", wx.capabilities["window"])
+        assertTrue(info.kind("qq")!!.external)
+        // 未知类型：用宿主声明的字段
+        val mx = ChannelFields.forKind(info.kind("matrix"), "matrix")
+        assertEquals(listOf("token"), mx.map { it.key }); assertTrue(mx[0].secret)
+        // 已知类型内置字段
+        assertEquals(listOf("botId", "secret", "welcome"), ChannelFields.forKind(null, "wecom").map { it.key })
+        assertEquals(listOf("botToken", "proxy"), ChannelFields.forKind(null, "telegram").map { it.key })
+        assertTrue(ChannelFields.known("wechat-clawbot"))
+    }
+
+    @Test fun parseChannelAndLogin() {
+        val c = MobileChannelsApi.parseChannel(j("""{"id":"wx1","kind":"wechat","label":"微信","enabled":true,
+            "status":{"state":"online","window":{"open":false,"expiresAt":5}},"access":{"mode":"pairing","owners":1},"counters":{"in":3,"out":2,"err":0},"sessions":1,"pendingApprovals":1}"""))
+        assertEquals("online", c.state); assertEquals(false, c.windowOpen); assertEquals(1, c.pendingApprovals); assertEquals(3, c.countIn)
+        val l = MobileChannelsApi.parseLogin(j("""{"login":{"state":"needs_pin","url":"https://liteapp.weixin.qq.com/q/x","refreshes":1}}"""))
+        assertNotNull(l); assertTrue(l!!.needsPin); assertEquals("https://liteapp.weixin.qq.com/q/x", l.qrContent); assertFalse(l.terminal)
+    }
+
+    @Test fun installCommand() {
+        assertTrue(MobileChannels.INSTALL_COMMAND.startsWith("dsh plugin --profile web add https://github.com/qdmz/dsh-mobile-channels/releases/download/v0.1.0/"))
+        assertTrue(MobileChannels.INSTALL_COMMAND.endsWith("--config.strict-dep-builds=false"))
+    }
+}

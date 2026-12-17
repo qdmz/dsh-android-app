@@ -91,6 +91,7 @@ private val drawerItems = listOf(
     DrawerItem("定时任务", "Schedules", Icons.Default.Schedule, Route.Schedules, 0),
     DrawerItem("插件管理", "Plugins", Icons.Default.Extension, Route.Plugins, 1),
     DrawerItem("模型与渠道", "Models & channels", Icons.Default.Hub, Route.Channels, 1),
+    DrawerItem("消息通道", "Message channels", Icons.Default.Sms, Route.MsgChannels, 1),
     DrawerItem("MCP 服务器", "MCP servers", Icons.Default.Cable, Route.Mcp, 1),
     DrawerItem("技能", "Skills", Icons.Default.AutoStories, Route.Skills, 1),
     DrawerItem("Agent 预设", "Agent presets", Icons.Default.Psychology, Route.PresetsSkills, 1),
@@ -241,6 +242,8 @@ private fun RouteContent(r: Route) {
         Route.Credentials -> CredentialsScreen()
         Route.Connectors -> ConnectorsScreen()
         Route.Terminal -> TerminalScreen()
+        Route.MsgChannels -> MsgChannelsScreen()
+        is Route.MsgChannel -> key(r.id) { MsgChannelScreen(r.id, r.title) }
     }
 }
 

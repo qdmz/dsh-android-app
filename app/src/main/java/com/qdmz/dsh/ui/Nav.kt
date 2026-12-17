@@ -33,6 +33,8 @@ sealed interface Route {
     data object Credentials : Route
     data object Connectors : Route
     data object Terminal : Route
+    data object MsgChannels : Route
+    data class MsgChannel(val id: String, val title: String = "") : Route
 }
 
 object Nav {

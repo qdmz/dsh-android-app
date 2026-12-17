@@ -1,3 +1,35 @@
+## DSH 移动端 v1.0.10（versionCode: 15）· 消息通道 / Message channels
+
+**中文**
+
+新增「消息通道」页，在手机上管理 DSH 插件 [dsh-mobile-channels](https://github.com/qdmz/dsh-mobile-channels)（企业微信 / 飞书 / 微信 ClawBot / 钉钉 / Telegram / QQ 等聊天软件的消息进 DSH 会话，回复自动回推）。同一密钥签名，可直接覆盖安装 1.0.x。
+- **入口**：侧栏「宿主管理 → 消息通道」，概览页快捷入口「消息通道」。
+- **能力探测**：没装插件时显示「需要安装消息通道插件」和可一键复制的安装命令（`dsh plugin --profile web add …dsh-mobile-channels-0.1.0.tgz --config.strict-dep-builds=false`），不报错；插件已登记但接口没响应时提示重启 DSH。
+- **通道列表**：每个通道的类型图标、状态（在线 / 重连中 / 需要登录 / 出错…）、启用开关、收发计数、会话数、待审批角标；微信 24 小时窗口过期提醒。
+- **通用设计**：通道类型全部来自插件的 /info，插件新增的类型（如钉钉、Telegram）自动出现；企业微信、飞书、微信 ClawBot、QQ、钉钉、Telegram、元宝有专属图标和配置表单，不认识的类型用通用键值编辑。
+- **扫码绑定**：微信 ClawBot / 飞书 / 企业微信扫码，二维码在手机本地渲染，过期自动换码；微信需要时输入手机上显示的数字（PIN）。
+- **配置表单**：凭据字段只写——只显示「已设置」，留空不修改，App 不保存、宿主也不回传明文；保存后通道自动重连。
+- **谁可以对话**：配对码 / 白名单 / 所有人 / 关闭，一键生成 8 位一次性配对码。
+- **待审批**：IM 会话里需要审批的工具调用列在这里，「同意 / 拒绝」，3 秒自动刷新，并显示最近已处理记录。
+- **日志与测试推送**：增量日志（凭据已打码）、每个通道最近日志、测试推送、会话列表（点开进入 App 聊天页）、删除通道、QQ 官方插件安装引导。
+- 全部请求经移动端插件现成的加密转发接口 `extension/data`，不改移动端插件；改配置 / 审批需要这台手机有写权限（files.write），没有时给出明确提示。
+- 截图测试新增消息通道页（浅色 / 深色）。
+
+**English**
+
+A new **Message channels** screen manages the DSH plugin [dsh-mobile-channels](https://github.com/qdmz/dsh-mobile-channels) (bring WeCom / Feishu / WeChat ClawBot / DingTalk / Telegram / QQ messages into DSH sessions, with replies pushed back). Signed with the same key; installs over any 1.0.x.
+- **Entry points**: drawer *Host → Message channels* and the *IM channels* shortcut on the overview.
+- **Capability probe**: without the plugin the screen shows "Channels plugin required" with a copyable install command — no error; if the plugin is registered but its API doesn't answer, it asks you to restart DSH.
+- **Channel list**: type icon, status (online / reconnecting / needs login / error…), enable switch, in/out counters, sessions, pending-approval badge; WeChat 24-hour window warning.
+- **Generic by design**: channel types come from the plugin's /info, so new ones (e.g. DingTalk, Telegram) appear automatically; WeCom, Feishu, WeChat ClawBot, QQ, DingTalk, Telegram and Yuanbao get their own icon and form, unknown types get a key/value editor.
+- **QR binding** for WeChat ClawBot / Feishu / WeCom, rendered locally and refreshed when it expires; enter the PIN shown on the phone when WeChat asks.
+- **Config forms** with write-only credentials (shown only as "set", blank keeps the old value; neither the app nor the host ever shows them); the channel reconnects after saving.
+- **Who can talk**: pair code / allowlist / anyone / off, plus one-time 8-digit pair codes.
+- **Approvals**: tool calls awaiting approval from IM sessions, with Approve / Reject, auto-refresh every 3 s, and recent decisions.
+- **Logs & test send**: incremental logs (credentials masked), per-channel recent logs, test push, sessions (open in the app's chat), delete channel, install guide for the official QQ plugin.
+- Everything goes through the mobile plugin's existing encrypted `extension/data` route — no change to the mobile plugin. Changing settings or approving needs write permission (files.write) on this phone; the app says so clearly when it's missing.
+- Screenshot tests now cover the message-channel screens (light / dark).
+
 ## DSH 移动端 v1.0.9（versionCode: 14）· 界面重设计 / UI redesign
 
 **中文**

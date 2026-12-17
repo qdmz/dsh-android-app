@@ -209,4 +209,73 @@ class ScreenshotTest {
             Box(Modifier.weight(0.6f)) { ChatPane() }
         }
     }
+
+    /* ── 消息通道（v1.0.10） ── */
+
+    private fun mcInfo() = MobileChannelsApi.parseInfo(j("""{"ok":true,"version":"0.2.0","apiVersion":1,"mode":"embedded","kinds":[
+        {"kind":"wecom","label":"企业微信","maturity":"stable","login":"both","capabilities":{"proactive":true}},
+        {"kind":"feishu","label":"飞书","maturity":"stable","login":"both","capabilities":{"proactive":true}},
+        {"kind":"wechat","label":"微信 ClawBot","maturity":"beta","login":"qr","capabilities":{"proactive":true,"window":"24h"}},
+        {"kind":"dingtalk","label":"钉钉","maturity":"beta","login":"credentials","capabilities":{"proactive":true}},
+        {"kind":"telegram","label":"Telegram","maturity":"beta","login":"credentials","capabilities":{"proactive":true}},
+        {"kind":"qq","label":"QQ 机器人","maturity":"external","login":"external","external":{"package":"@tencent-connect/dsh-qqbot","integration":"qqbot"}}],
+        "features":["qr-login","qr-pin","approvals","logs"],"approvals":{"mode":"im","pending":1}}"""))
+
+    private fun mcChannels() = listOf(
+        """{"id":"wx1","kind":"wechat","label":"${L.t("我的微信", "My WeChat")}","enabled":true,"status":{"state":"online","window":{"open":true}},"access":{"mode":"pairing","owners":1},"counters":{"in":128,"out":131,"err":0},"sessions":3,"pendingApprovals":1}""",
+        """{"id":"wecom-1","kind":"wecom","label":"${L.t("研发群机器人", "Dev team bot")}","enabled":true,"status":{"state":"online"},"access":{"mode":"allowlist","owners":1,"allowed":6},"counters":{"in":56,"out":58,"err":1},"sessions":5,"pendingApprovals":0}""",
+        """{"id":"feishu-1","kind":"feishu","label":"${L.t("飞书助手", "Feishu assistant")}","enabled":true,"status":{"state":"reconnecting","hint":"${L.t("网络波动，正在重连", "Network hiccup, reconnecting")}"},"access":{"mode":"pairing"},"counters":{"in":12,"out":12,"err":0},"sessions":1,"pendingApprovals":0}""",
+        """{"id":"tg-1","kind":"telegram","label":"Telegram","enabled":false,"status":{"state":"stopped"},"access":{"mode":"pairing"},"counters":{"in":0,"out":0,"err":0},"sessions":0,"pendingApprovals":0}""",
+        """{"id":"dt-1","kind":"dingtalk","label":"${L.t("钉钉值班", "DingTalk on-call")}","enabled":true,"status":{"state":"needs_login","hint":"${L.t("填写 AppKey / AppSecret", "Enter AppKey / AppSecret")}"},"access":{"mode":"pairing"},"counters":{"in":0,"out":0,"err":0},"sessions":0,"pendingApprovals":0}""",
+    ).map { MobileChannelsApi.parseChannel(j(it)) }
+
+    private fun mcApprovals() = listOf(MobileChannelsApi.parseApproval(j("""{"id":"a1","channelId":"wx1","sessionId":"ch-1","toolName":"bash","reason":"sudo systemctl restart nginx","createdAt":${now - 40_000},"expiresAt":${now + 560_000}}""")))
+    private fun mcRecent() = listOf(
+        MobileChannelsApi.parseApproval(j("""{"id":"a0","channelId":"wecom-1","toolName":"write_file","outcome":"allowed-once","decidedBy":"im:zhang","createdAt":${now - 3_600_000}}""")),
+        MobileChannelsApi.parseApproval(j("""{"id":"a9","channelId":"wx1","toolName":"bash","outcome":"rejected","decidedBy":"app","createdAt":${now - 7_200_000}}""")),
+    )
+
+    @Composable private fun McFrame(tab: Int, d: McData) {
+        ScreenScaffold(L.t("消息通道", "Message channels"), subtitle = "dsh-mobile-channels v0.2.0 · embedded", navigationIcon = { IconButton(onClick = {}) { Icon(Icons.Default.Menu, null) } },
+            actions = { IconButton(onClick = {}) { Icon(Icons.Default.Refresh, null) } },
+            fab = { if (tab == 0 && d.probe is ChannelsProbe.Ready) ExtendedFloatingActionButton(onClick = {}, icon = { Icon(Icons.Default.Add, null) }, text = { Text(L.t("添加通道", "Add channel")) }) }) { pad ->
+            Box(Modifier.padding(pad)) { MsgChannelsContent(d, tab, {}, emptyList(), emptySet(), false, {}, {}, { _, _ -> }, { _, _ -> }) }
+        }
+    }
+
+    @Test fun msgChannelsInstall() = shot("12-msgchannels-install") {
+        McFrame(0, McData(ChannelsProbe.NotInstalled("HTTP 404 · service-unknown")))
+    }
+
+    @Test fun msgChannelsList() = shot("13-msgchannels") {
+        McFrame(0, McData(ChannelsProbe.Ready(mcInfo()), mcChannels(), mcApprovals(), mcRecent()))
+    }
+
+    @Test fun msgChannelsApprovals() = shot("14-msgchannels-approvals") {
+        McFrame(1, McData(ChannelsProbe.Ready(mcInfo()), mcChannels(), mcApprovals(), mcRecent()))
+    }
+
+    @Test fun msgChannelWechat() = shot("15-msgchannel-wechat") {
+        val c = mcChannels()[0]
+        val d = McDetail(c, j("""{}"""), listOf("botToken"), listOf(j("""{"routeKey":"wx1:p2p:o9x","sessionId":"ch-1","title":"${L.t("微信 · 主人", "WeChat · owner")}","lastAt":${now - 300_000}}""")), emptyList(), j("""{"mode":"pairing"}"""))
+        val login = ChannelLogin("needs_pin", "https://liteapp.weixin.qq.com/q/7GiQu1?qrcode=demo&bot_type=3", now + 300_000, 0, L.t("请在微信里确认，并输入手机上显示的数字", "Confirm in WeChat and enter the number shown"), "")
+        ScreenScaffold(c.label, subtitle = L.t("微信 ClawBot", "WeChat ClawBot") + " · wx1") { pad ->
+            Box(Modifier.padding(pad)) { McDetailContent(d, mcInfo().kind("wechat"), login, null, false, {}, {}, {}, {}, { _, _, _ -> }, {}, {}, { _, _ -> }, {}) }
+        }
+    }
+
+    @Test fun msgChannelWecomConfig() = shot("16-msgchannel-wecom") {
+        val c = mcChannels()[1]
+        val d = McDetail(c, j("""{"welcome":"${L.t("你好，我是 DSH", "Hi, I'm DSH")}"}"""), listOf("botId", "secret"), emptyList(), emptyList(), j("""{"mode":"allowlist"}"""))
+        ScreenScaffold(c.label, subtitle = L.t("企业微信", "WeCom") + " · wecom-1") { pad ->
+            Box(Modifier.padding(pad)) { McDetailContent(d, mcInfo().kind("wecom"), null, j("""{"code":"82204009","expiresAt":${now + 600_000}}"""), false, {}, {}, {}, {}, { _, _, _ -> }, {}, {}, { _, _ -> }, {}) }
+        }
+    }
+
+    @Test fun msgChannelsEnglish() {
+        L.set(ctx, "en")
+        shot("13-msgchannels-en") { McFrame(0, McData(ChannelsProbe.Ready(mcInfo()), mcChannels(), mcApprovals(), mcRecent())) }
+        shot("12-msgchannels-install-en", listOf("dark")) { McFrame(0, McData(ChannelsProbe.NotInstalled(""))) }
+        L.set(ctx, "zh")
+    }
 }
