@@ -17,7 +17,7 @@ import kotlinx.serialization.builtins.ListSerializer
 class Store(context: Context) {
     private val app = context.applicationContext
 
-    private val secure: SharedPreferences = try {
+    private val secure: SharedPreferences by lazy { try {
         val key = MasterKey.Builder(app).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
         EncryptedSharedPreferences.create(
             app, "dsh_secure", key,
@@ -33,7 +33,7 @@ class Store(context: Context) {
             EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
         )
-    }
+    } }
 
     val prefs: SharedPreferences = app.getSharedPreferences("dsh_prefs", Context.MODE_PRIVATE)
 

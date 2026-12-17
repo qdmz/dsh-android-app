@@ -56,6 +56,19 @@ android {
     packaging {
         resources.excludes += listOf("META-INF/{AL2.0,LGPL2.1}", "META-INF/versions/9/previous-compilation-data.bin")
     }
+    testOptions {
+        unitTests {
+            // 截图测试（Robolectric + Roborazzi）：-PdshScreenshots=true 时才跑，输出到 build/screenshots/
+            isIncludeAndroidResources = true
+            all {
+                if (project.findProperty("dshScreenshots") != "true") it.exclude("**/screenshots/**")
+                it.systemProperty("dsh.screenshots", (project.findProperty("dshScreenshots") ?: "false").toString())
+                it.systemProperty("dsh.shotsDir", layout.buildDirectory.dir("screenshots").get().asFile.absolutePath)
+                it.systemProperty("robolectric.graphicsMode", "NATIVE")
+                it.maxHeapSize = "3g"
+            }
+        }
+    }
     lint {
         abortOnError = false
         checkReleaseBuilds = false
@@ -81,4 +94,11 @@ dependencies {
     implementation(libs.zxing.embedded)
     implementation(libs.androidx.webkit)
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
 }

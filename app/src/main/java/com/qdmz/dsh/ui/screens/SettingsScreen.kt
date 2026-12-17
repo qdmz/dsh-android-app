@@ -121,7 +121,7 @@ fun SettingsScreen() {
             ListItem(modifier = Modifier.clickable { Nav.push(Route.SelfTest) }, leadingContent = { Icon(Icons.Default.VerifiedUser, null) },
                 headlineContent = { Text(L.t("加密协议自检", "Crypto self-test")) }, supportingContent = { Text(L.t("与宿主测试向量逐字节比对", "Byte-for-byte check against host test vectors")) })
             ListItem(leadingContent = { Icon(Icons.Default.Key, null) }, headlineContent = { Text(L.t("本机设备密钥 ID", "Device key ID")) },
-                supportingContent = { Text(AppState.store.identity().keyId + L.t("（设备主密钥与凭据保存在 Android Keystore 加密存储中）", " (device key and credentials are kept in Android Keystore-encrypted storage)")) })
+                supportingContent = { Text(remember { runCatching { AppState.store.identity().keyId }.getOrDefault("—") } + L.t("（设备主密钥与凭据保存在 Android Keystore 加密存储中）", " (device key and credentials are kept in Android Keystore-encrypted storage)")) })
             ListItem(modifier = Modifier.clickable { Nav.push(Route.Devices) }, leadingContent = { Icon(Icons.Default.Devices, null) },
                 headlineContent = { Text(L.t("连接线路、已配对设备、解除配对", "Routes, paired devices, unpair")) })
             SectionHeader(L.t("关于", "About"))

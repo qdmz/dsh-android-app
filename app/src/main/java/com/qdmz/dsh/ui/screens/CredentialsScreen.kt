@@ -177,7 +177,7 @@ fun CredentialsScreen() {
 }
 
 @Composable
-private fun CredRow(site: String, user: String, mode: String, totp: Boolean, note: String, onClick: () -> Unit) {
+internal fun CredRow(site: String, user: String, mode: String, totp: Boolean, note: String, onClick: () -> Unit) {
     Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clickable(onClick = onClick)) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Key, null); Spacer(Modifier.width(12.dp))

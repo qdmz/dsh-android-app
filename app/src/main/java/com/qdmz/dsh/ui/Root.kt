@@ -101,7 +101,7 @@ private val drawerItems = listOf(
 )
 
 @Composable
-private fun DrawerContent(onPick: (Route) -> Unit) {
+internal fun DrawerContent(onPick: (Route) -> Unit) {
     val host by AppState.host.collectAsState()
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
         Row(Modifier.padding(start = 24.dp, top = 24.dp, end = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {

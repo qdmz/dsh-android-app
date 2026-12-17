@@ -54,6 +54,12 @@ object AppState {
         activate(active)
     }
 
+    /** 只装偏好、不读宿主凭据（截图测试 / 预览用；Robolectric 里没有 Android Keystore）。 */
+    internal fun initPrefsOnly(context: Context) {
+        store = Store(context)
+        theme.value = store.theme
+    }
+
     private fun activate(s: HostSession?) {
         _host.value = s
         api = s?.let {

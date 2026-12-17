@@ -195,7 +195,7 @@ fun SessionListScreen(archived: Boolean) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SessionRow(s: JsonObject, snippet: String?, onClick: () -> Unit, onLong: () -> Unit) {
+internal fun SessionRow(s: JsonObject, snippet: String?, onClick: () -> Unit, onLong: () -> Unit) {
     val running = s.bool("running")
     val pending = s.str("pendingInteraction")
     val err = s.o("lastTurnError")

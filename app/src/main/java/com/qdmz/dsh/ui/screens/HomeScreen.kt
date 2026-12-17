@@ -29,7 +29,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonObject
 
 /** 首页数据：状态 + 运行模块（判断宿主组合是否缺设置服务 / 插件管理器）+ 今日用量 + 会话。 */
-private class HomeData(val status: JsonObject?, val statusErr: Throwable?, val missing: List<String>, val headless: Boolean,
+internal class HomeData(val status: JsonObject?, val statusErr: Throwable?, val missing: List<String>, val headless: Boolean,
                        val today: JsonObject?, val running: Int, val pending: Int, val sessions: Int)
 
 private val KEY get() = mapOf("@deepseek-ai/dsh-settings" to L.t("设置服务", "Settings service"), "@deepseek-ai/dsh-config-editor" to L.t("配置写入", "Config writer"), "@deepseek-ai/dsh-plugin-manager" to L.t("插件管理器", "Plugin manager"))
@@ -75,29 +75,35 @@ fun HomeScreen() {
             }
             IconButton(onClick = { loader.reload() }) { Icon(Icons.Default.Refresh, L.t("刷新", "Refresh")) }
         }) { pad ->
-        Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+        HomeContent(Modifier.padding(pad), loader.state.data, loader.state.loading, host?.hostName?.ifBlank { null }, update, wide) { loader.reload() }
+    }
+}
+
+/** 概览正文（无状态，便于截图测试）。 */
+@Composable
+internal fun HomeContent(modifier: Modifier, d: HomeData?, loading: Boolean, hostName: String?, update: com.qdmz.dsh.update.AppUpdater.Release?, wide: Boolean, onRetry: () -> Unit) {
+        Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             update?.let { r ->
                 InfoBanner(L.t("App 有新版本 ${r.tag}", "New app version ${r.tag}"), "ok") { TextButton(onClick = { UpdateState.showDialog.value = true }) { Text(L.t("查看", "View")) } }
             }
-            val d = loader.state.data
             // 宿主卡
             Card(Modifier.fillMaxWidth().padding(12.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconBadge(Icons.Default.Computer, MaterialTheme.colorScheme.primary, 52)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(d?.status?.strOrNull("name") ?: host?.hostName?.ifBlank { null } ?: L.t("电脑", "Computer"), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(d?.status?.strOrNull("name") ?: hostName ?: L.t("电脑", "Computer"), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val sub = d?.status?.let { s -> listOfNotNull(s.strOrNull("os")?.let { osLabel(it) }, s.strOrNull("arch"), s.strOrNull("appVersion")?.let { L.t("插件 v$it", "Plugin v$it") }).joinToString(" · ") }
-                        Text(sub ?: (if (loader.state.loading) L.t("连接中…", "Connecting…") else ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text(sub ?: (if (loading) L.t("连接中…", "Connecting…") else ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
                     when {
                         d?.status != null -> StatusChip(L.t("在线", "Online"), ok = true)
-                        loader.state.loading -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        loading -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                         else -> StatusChip(L.t("离线", "Offline"), ok = false)
                     }
                 }
             }
-            d?.statusErr?.let { ErrorCard(it.userText(), it) { loader.reload() } }
+            d?.statusErr?.let { ErrorCard(it.userText(), it) { onRetry() } }
             if (d != null && d.missing.isNotEmpty()) {
                 Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), colors = CardDefaults.cardColors(containerColor = DshColors.warnBg)) {
                     Column(Modifier.padding(14.dp)) {
@@ -151,7 +157,6 @@ fun HomeScreen() {
             }
             Text(L.t("AI 生成的内容都会标注「AI 生成」，请自行甄别。", "AI-generated content is labeled \"AI generated\"; please judge it yourself."), Modifier.padding(16.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-    }
 }
 
 private fun osLabel(os: String) = when (os) { "darwin" -> "macOS"; "win32" -> "Windows"; "linux" -> "Linux"; else -> os }

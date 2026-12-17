@@ -265,46 +265,22 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
                 uploading?.let { item { AssistChip(onClick = {}, label = { Text(it) }, leadingIcon = { CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp) }) } }
             }
             // 输入区
-            Surface(tonalElevation = 2.dp) {
-                Column(Modifier.navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp)) {
-                    if (c.running && !isSub) Row(verticalAlignment = Alignment.CenterVertically) {
-                        FilterChip(selected = !steer, onClick = { steer = false }, label = { Text(L.t("排队", "Queue")) })
-                        Spacer(Modifier.width(6.dp))
-                        FilterChip(selected = steer, onClick = { steer = true }, label = { Text(L.t("插话（打断当前步）", "Steer (interrupt current step)")) })
-                    }
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        var attachMenu by remember { mutableStateOf(false) }
-                        Box {
-                            IconButton(onClick = { attachMenu = true }) { Icon(Icons.Default.AddCircleOutline, L.t("附件", "Attach")) }
-                            DropdownMenu(attachMenu, { attachMenu = false }) {
-                                DropdownMenuItem(text = { Text(L.t("图片", "Image")) }, leadingIcon = { Icon(Icons.Default.Image, null) }, onClick = {
-                                    attachMenu = false; pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                                })
-                                if (!isSub) DropdownMenuItem(text = { Text(L.t("文件（传到电脑收件箱）", "File (to host inbox)")) }, leadingIcon = { Icon(Icons.Default.AttachFile, null) }, onClick = {
-                                    attachMenu = false; pickFile.launch(arrayOf("*/*"))
-                                })
-                            }
-                        }
-                        OutlinedTextField(input, { input = it }, Modifier.weight(1f),
-                            placeholder = { Text(if (voice.listening) (voice.partial.ifBlank { L.t("正在听…", "Listening…") }) else if (c.running) L.t("补充说明…", "Add more…") else L.t("发消息给 DSH", "Message DSH")) }, maxLines = 6,
-                            shape = MaterialTheme.shapes.large)
-                        IconButton(onClick = { if (voice.listening) voice.stop() else voice.start() }) {
-                            Icon(if (voice.listening) Icons.Default.GraphicEq else Icons.Default.Mic, L.t("语音输入", "Voice input"), tint = if (voice.listening) MaterialTheme.colorScheme.error else LocalContentColor.current)
-                        }
-                        if (c.running && input.isBlank() && attachments.isEmpty()) {
-                            IconButton(onClick = { scope.act(ctx) { c.stopTurn() } }, enabled = !c.stopping) { Icon(Icons.Default.StopCircle, L.t("停止", "Stop"), tint = MaterialTheme.colorScheme.error) }
-                        } else {
-                            IconButton(onClick = {
-                                val text = input; val att = attachments.toList()
-                                input = ""; attachments.clear(); followTail = true
-                                val mode = if (steer) "steer" else "queue"
-                                steer = false // 发出后复位为排队（对齐鸿蒙）
-                                scope.launch { c.send(text, att, mode) }
-                            }, enabled = (input.isNotBlank() || attachments.isNotEmpty()) && uploading == null) { Icon(Icons.AutoMirrored.Filled.Send, L.t("发送", "Send")) }
-                        }
-                    }
-                }
-            }
+            ChatInputBar(
+                input = input, onInput = { input = it }, running = c.running, isSub = isSub, steer = steer, onSteer = { steer = it },
+                listening = voice.listening, partial = voice.partial, onVoice = { if (voice.listening) voice.stop() else voice.start() },
+                showStop = c.running && input.isBlank() && attachments.isEmpty(), stopping = c.stopping,
+                canSend = (input.isNotBlank() || attachments.isNotEmpty()) && uploading == null,
+                onPickImage = { pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                onPickFile = { pickFile.launch(arrayOf("*/*")) },
+                onStop = { scope.act(ctx) { c.stopTurn() } },
+                onSend = {
+                    val text = input; val att = attachments.toList()
+                    input = ""; attachments.clear(); followTail = true
+                    val mode = if (steer) "steer" else "queue"
+                    steer = false // 发出后复位为排队（对齐鸿蒙）
+                    scope.launch { c.send(text, att, mode) }
+                },
+            )
         }
     }
 
@@ -330,4 +306,47 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
 
 private fun jobStatusLabel(s: String) = when (s) {
     "running" -> L.t("运行中", "Running"); "stopping" -> L.t("停止中", "Stopping"); "completed" -> L.t("已完成", "Completed"); "killed" -> L.t("已取消", "Cancelled"); "failed" -> L.t("失败", "Failed"); else -> s
+}
+
+/** 聊天输入栏（无状态，便于截图测试）。 */
+@Composable
+fun ChatInputBar(
+    input: String, onInput: (String) -> Unit, running: Boolean, isSub: Boolean, steer: Boolean, onSteer: (Boolean) -> Unit,
+    listening: Boolean, partial: String, onVoice: () -> Unit, showStop: Boolean, stopping: Boolean, canSend: Boolean,
+    onPickImage: () -> Unit, onPickFile: () -> Unit, onStop: () -> Unit, onSend: () -> Unit,
+) {
+    Surface(tonalElevation = 2.dp) {
+        Column(Modifier.navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp)) {
+            if (running && !isSub) Row(verticalAlignment = Alignment.CenterVertically) {
+                FilterChip(selected = !steer, onClick = { onSteer(false) }, label = { Text(L.t("排队", "Queue")) })
+                Spacer(Modifier.width(6.dp))
+                FilterChip(selected = steer, onClick = { onSteer(true) }, label = { Text(L.t("插话（打断当前步）", "Steer (interrupt current step)")) })
+            }
+            Row(verticalAlignment = Alignment.Bottom) {
+                var attachMenu by remember { mutableStateOf(false) }
+                Box {
+                    IconButton(onClick = { attachMenu = true }) { Icon(Icons.Default.AddCircleOutline, L.t("附件", "Attach")) }
+                    DropdownMenu(attachMenu, { attachMenu = false }) {
+                        DropdownMenuItem(text = { Text(L.t("图片", "Image")) }, leadingIcon = { Icon(Icons.Default.Image, null) }, onClick = {
+                            attachMenu = false; onPickImage()
+                        })
+                        if (!isSub) DropdownMenuItem(text = { Text(L.t("文件（传到电脑收件箱）", "File (to host inbox)")) }, leadingIcon = { Icon(Icons.Default.AttachFile, null) }, onClick = {
+                            attachMenu = false; onPickFile()
+                        })
+                    }
+                }
+                OutlinedTextField(input, onInput, Modifier.weight(1f),
+                    placeholder = { Text(if (listening) (partial.ifBlank { L.t("正在听…", "Listening…") }) else if (running) L.t("补充说明…", "Add more…") else L.t("发消息给 DSH", "Message DSH")) }, maxLines = 6,
+                    shape = MaterialTheme.shapes.large)
+                IconButton(onClick = onVoice) {
+                    Icon(if (listening) Icons.Default.GraphicEq else Icons.Default.Mic, L.t("语音输入", "Voice input"), tint = if (listening) MaterialTheme.colorScheme.error else LocalContentColor.current)
+                }
+                if (showStop) {
+                    IconButton(onClick = onStop, enabled = !stopping) { Icon(Icons.Default.StopCircle, L.t("停止", "Stop"), tint = MaterialTheme.colorScheme.error) }
+                } else {
+                    IconButton(onClick = onSend, enabled = canSend) { Icon(Icons.AutoMirrored.Filled.Send, L.t("发送", "Send")) }
+                }
+            }
+        }
+    }
 }
