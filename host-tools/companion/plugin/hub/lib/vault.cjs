@@ -126,6 +126,14 @@ class Vault {
   connector(id) { return this.data.connectors[id] || null; }
   setConnector(id, obj) { if (obj == null) delete this.data.connectors[id]; else this.data.connectors[id] = obj; this.save(); }
 
+  // ---------- 通用秘密（agent 的 apiKey / 敏感环境变量等）：只在服务内部读取，不经任何接口返回 ----------
+  secret(key) { return (this.data.secrets || {})[key] || null; }
+  setSecret(key, value) {
+    this.data.secrets ||= {};
+    if (value == null || value === '') delete this.data.secrets[key]; else this.data.secrets[key] = String(value);
+    this.save();
+  }
+
   // ---------- 审计 ----------
   audit(entry) {
     const e = { at: Date.now(), ...entry };

@@ -6,7 +6,7 @@ PREFIX="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 if [ "$(id -u)" = 0 ] && [ -f /etc/dsh-companion/config.env ]; then CONF_DIR=/etc/dsh-companion; SC=systemctl; UNIT_DIR=/etc/systemd/system; LINK=/usr/local/bin/dsh-companion
 else CONF_DIR="${COMPANION_CONF_DIR:-$HOME/.config/dsh-companion}"; SC="systemctl --user"; UNIT_DIR="$HOME/.config/systemd/user"; LINK="$HOME/.local/bin/dsh-companion"; fi
 set -a; . "$CONF_DIR/config.env" 2>/dev/null; set +a
-for u in dsh-companion dsh-companion-terminal; do
+for u in dsh-companion dsh-companion-terminal dsh-companion-agents; do
   $SC disable --now "$u.service" >/dev/null 2>&1 || true; rm -f "$UNIT_DIR/$u.service"
 done
 $SC daemon-reload >/dev/null 2>&1 || true

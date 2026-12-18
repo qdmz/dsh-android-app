@@ -1,6 +1,6 @@
 #!/bin/bash
 # dsh-companion —— DSH Mobile Companion 管理命令
-#   dsh-companion status                  各模块是否在线（凭据/连接器、终端、服务器浏览器）
+#   dsh-companion status                  各模块是否在线（凭据/连接器、终端、Agent/协作群、服务器浏览器）
 #   dsh-companion start|stop|restart      启停服务
 #   dsh-companion logs [-f]               查看日志
 #   dsh-companion reset-pairing           清除与手机的配对（换手机后用；下次打开 App 会重新配对）
@@ -18,16 +18,17 @@ set -a; . "$CONF_DIR/config.env"; set +a
 SYSTEM="${COMPANION_SYSTEM:-0}"
 SC="systemctl"; [ "$SYSTEM" = 1 ] || SC="systemctl --user"
 UNITS=""; [ -n "${COMPANION_MODULES:-}" ] && UNITS="dsh-companion"; [ "${COMPANION_TERMINAL:-0}" = 1 ] && UNITS="$UNITS dsh-companion-terminal"
+[ "${COMPANION_AGENTS:-0}" = 1 ] && [ "$SYSTEM" = 1 ] && UNITS="$UNITS dsh-companion-agents"
 need_root() { [ "$SYSTEM" = 0 ] || [ "$(id -u)" = 0 ] || { echo "需要 root：sudo dsh-companion $*" >&2; exit 1; }; }
 api() { curl -fsS -m 5 --noproxy '*' "$@"; }
 
 nosd_start() { # 无 systemd 时的后台进程
   local run="$COMPANION_DATA_DIR/run"; mkdir -p "$run"
   if [ -n "${COMPANION_MODULES:-}" ]; then
-    ( set -a; [ -f "$CONF_DIR/terminal.env" ] && . "$CONF_DIR/terminal.env"; COMPANION_MODE=user nohup "$COMPANION_NODE" "$PREFIX/hub/companion.cjs" serve >> "$run/hub.log" 2>&1 & echo $! > "$run/hub.pid" )
+    ( set -a; [ -f "$CONF_DIR/terminal.env" ] && . "$CONF_DIR/terminal.env"; COMPANION_MODE=user nohup "$COMPANION_NODE" "$PREFIX/hub/companion.cjs" serve --modules "$COMPANION_MODULES" >> "$run/hub.log" 2>&1 & echo $! > "$run/hub.pid" )
   fi
   if [ "${COMPANION_TERMINAL:-0}" = 1 ]; then
-    ( set -a; . "$CONF_DIR/terminal.env"; COMPANION_MODULES=terminal nohup "$COMPANION_NODE" "$PREFIX/hub/companion.cjs" serve >> "$run/terminal.log" 2>&1 & echo $! > "$run/terminal.pid" )
+    ( set -a; . "$CONF_DIR/terminal.env"; nohup "$COMPANION_NODE" "$PREFIX/hub/companion.cjs" serve --modules terminal >> "$run/terminal.log" 2>&1 & echo $! > "$run/terminal.pid" )
   fi
 }
 nosd_stop() { for f in "$COMPANION_DATA_DIR"/run/*.pid; do [ -f "$f" ] && kill "$(cat "$f")" 2>/dev/null; rm -f "$f"; done; }
@@ -82,6 +83,10 @@ case "$cmd" in
     if [ "${COMPANION_TERMINAL:-0}" = 1 ]; then
       api -o /dev/null "http://127.0.0.1:${COMPANION_TERM_PORT:-8933}/term/" && echo "  终端 127.0.0.1:${COMPANION_TERM_PORT:-8933}（用户 ${COMPANION_TERMINAL_USER:-?}） 在线" || echo "  终端 127.0.0.1:${COMPANION_TERM_PORT:-8933}  未响应"
     fi
+    if [ "${COMPANION_AGENTS:-0}" = 1 ]; then
+      if [ "$SYSTEM" = 1 ]; then $SC is-active --quiet dsh-companion-agents.service && echo "  Agent / 协作群 127.0.0.1:${COMPANION_AGENTS_PORT:-8934}（用户 ${COMPANION_AGENT_USER:-?}） 在线" || echo "  Agent / 协作群 127.0.0.1:${COMPANION_AGENTS_PORT:-8934}  未运行"
+      else echo "  Agent / 协作群：在 hub 进程内（用户 ${COMPANION_AGENT_USER:-$(id -un)}）"; fi
+    else echo "  Agent / 协作群：未安装（重新运行安装命令加 --agents）"; fi
     command -v dsh-browser >/dev/null && echo "  服务器浏览器：已安装（dsh-browser status 查看）" || echo "  服务器浏览器：未安装（sudo dsh-companion add-module --browser）"
     ;;
   start|stop|restart)
@@ -98,7 +103,7 @@ case "$cmd" in
     "$SELF" restart ;;
   register-dsh) register "$@" ;;
   unregister-dsh) for f in $(patch_files); do grep -q '>>> dsh-mobile-companion' "$f" && sed -i '/# >>> dsh-mobile-companion/,/# <<< dsh-mobile-companion/d' "$f" && echo "已移除：$f"; done ;;
-  add-module) echo "重新运行一键安装命令并带上要追加的模块（已有数据保留），如："; echo "  curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | sudo bash -s -- --credentials --connectors $*" ;;
+  add-module) echo "重新运行一键安装命令并带上要追加的模块（已装模块与数据保留），如："; echo "  curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | $([ "$SYSTEM" = 1 ] && echo 'sudo ')bash -s -- ${*:---agents}" ;;
   uninstall) need_root "$cmd"; exec bash "$PREFIX/uninstall.sh" "$@" ;;
   version) echo "${COMPANION_VERSION:-?}" ;;
   -h|--help|help) sed -n '2,14p' "$SELF" | sed 's/^# \{0,1\}//' ;;

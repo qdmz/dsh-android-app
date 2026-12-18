@@ -1,7 +1,7 @@
 {
   "name": "dsh-mobile-companion",
-  "version": "1.0.7",
-  "description": "DSH Mobile Companion (plugin form): credential vault + dsh-credentials MCP, connectors MCP (GitHub / Gmail / Google Drive / Aliyun Drive) and a PTY terminal for the DSH Android app. Pure Node, no root needed. Server browser needs the one-line installer.",
+  "version": "1.0.8",
+  "description": "DSH Mobile Companion (plugin form): credential vault + dsh-credentials MCP, connectors MCP (GitHub / Gmail / Google Drive / Aliyun Drive), a PTY terminal and multi-agent groups (Claude Code / Codex / Gemini / Qwen / OpenCode / Pi / DSH / custom) for the DSH Android app. Pure Node, no root needed. Server browser needs the one-line installer.",
   "license": "MIT",
   "type": "module",
   "main": "lib/index.js",

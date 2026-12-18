@@ -1,5 +1,5 @@
 // dsh-mobile-companion · DSH 插件形态
-// 在 DSH 宿主进程里起 companion（凭据库 + MCP、连接器 MCP、PTY 终端），全部只监听 127.0.0.1。
+// 在 DSH 宿主进程里起 companion（凭据库 + MCP、连接器 MCP、PTY 终端、Agent 管理 + 协作群），全部只监听 127.0.0.1。
 // 与一键安装包功能相同；区别：这里所有东西都以 DSH 的系统用户运行（凭据库密钥与 agent 同一用户，隔离弱于一键包）。
 // 如果一键安装包已经在跑（8932 端口被占），本插件不再重复启动。
 import { createRequire } from 'node:module'
@@ -25,7 +25,9 @@ function portBusy(port) {
 export function apply(ctx, config = {}) {
   const dshHome = process.env.DSH_HOME || path.join(os.homedir(), '.dsh')
   const dataDir = config.dataDir || path.join(dshHome, 'companion')
-  const modules = config.modules || ['credentials', 'connectors', 'terminal']
+  const modules = config.modules || ['credentials', 'connectors', 'terminal', 'agents']
+  // DSH 成员（协作群）：用宿主自己的 bin.js 跑 `dsh headless`（PATH 里多半没有 dsh 命令）
+  const dshBin = config.dshBin || (process.argv[1] && /bin\.[cm]?js$/.test(process.argv[1]) && /dsh/.test(process.argv[1]) ? process.argv[1] : '')
   const hubPort = +(config.port || 8932)
   const termPort = +(config.terminalPort || 8933)
   let inst = null
@@ -42,7 +44,7 @@ export function apply(ctx, config = {}) {
       secret = fs.readFileSync(f, 'utf8').trim()
     }
     const { startCompanion } = require('../hub/companion.cjs')
-    const c = startCompanion({ dataDir, modules, hubPort, termPort, mode: 'plugin', terminalSecret: secret, cdpPort: +(config.cdpPort || 9222), log })
+    const c = startCompanion({ dataDir, modules, hubPort, termPort, mode: 'plugin', terminalSecret: secret, cdpPort: +(config.cdpPort || 9222), dshBin, log })
     await c.start()
     if (stopped) { await c.stop(); return }
     inst = c

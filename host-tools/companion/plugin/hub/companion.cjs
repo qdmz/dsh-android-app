@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 'use strict';
 // DSH Mobile Companion —— 服务器扩展包的纯 Node 部分（零 npm 依赖，Node ≥ 22）。
-// 模块：credentials（凭据库 + dsh-credentials MCP）、connectors（GitHub / Gmail / Google Drive / 阿里云盘 MCP）、terminal（PTY）。
+// 模块：credentials（凭据库 + dsh-credentials MCP）、connectors（GitHub / Gmail / Google Drive / 阿里云盘 MCP）、terminal（PTY）、
+//       agents（Agent 管理 + 多 Agent 协作群，1.0.8 起）。
 // 全部只监听 127.0.0.1：手机 App 经 DSH 移动端插件的加密预览管道访问；DSH agent 经本机 MCP 地址访问。
 //
 //   HUB  127.0.0.1:8932  /api/*（App 管理，需 x-companion-token）  /mcp/<name>（MCP，Streamable HTTP）  /oauth/google/callback
 //   TERM 127.0.0.1:8933  /term/（xterm.js 页面）  /term/ws（PTY WebSocket，需票据）
+//   AGENTS 127.0.0.1:8934（仅 root 安装：agents 以 --agent-user 单独运行，hub 带 x-agents-secret 转发 /api/agents* /api/groups*；
+//          非 root / 插件形态 agents 直接在 hub 进程里）
 const http = require('http');
 const fs = require('fs');
 const os = require('os');
@@ -17,6 +20,7 @@ const { fillLogin, cdpUp } = require('./lib/cdp.cjs');
 const { totp } = require('./lib/totp.cjs');
 const { createConnectors } = require('./lib/connectors.cjs');
 const { createTerminal, sign } = require('./lib/terminal.cjs');
+const { createAgents, handleAgentsHttp } = require('./lib/agents.cjs');
 
 const VERSION = require('./package.json').version;
 const PHONE_WAIT_MS = +(process.env.COMPANION_PHONE_WAIT_MS || 120000);
@@ -40,12 +44,12 @@ function portUp(port) {
 
 function startCompanion(opts = {}) {
   const o = {
-    host: '127.0.0.1', hubPort: 8932, termPort: 8933, cdpPort: 9222, mcpBrowserPort: 8931, mode: 'standalone',
+    host: '127.0.0.1', hubPort: 8932, termPort: 8933, agentsPort: 8934, agentsSecret: '', cdpPort: 9222, mcpBrowserPort: 8931, mode: 'standalone',
     modules: ['credentials', 'connectors'], terminalSecret: '', log: (...a) => console.log('[companion]', ...a), ...opts,
   };
   const mods = new Set(o.modules);
   const servers = [];
-  let vault = null, connectors = null, term = null;
+  let vault = null, connectors = null, term = null, agents = null;
   const pending = new Map(); // 手机审批请求 id -> { id, site, username, purpose, at, resolve }
 
   if (mods.has('credentials') || mods.has('connectors')) {
@@ -57,6 +61,15 @@ function startCompanion(opts = {}) {
     if (mods.has('connectors')) connectors = createConnectors(ctx);
   }
   if (mods.has('terminal')) term = createTerminal({ secret: o.terminalSecret, shell: o.shell, python: o.python });
+  // agents：hub 进程里（有凭据库时共用它存秘密）或独立服务（root 安装，以登录用户运行，自带加密库）
+  const agentsStandalone = mods.has('agents') && !vault;
+  if (mods.has('agents')) {
+    const adir = o.agentsDataDir || (vault ? path.join(o.dataDir, 'agents') : path.join(o.dataDir || path.join(os.homedir(), '.dsh-companion'), 'agents'));
+    const av = vault || new Vault(adir);
+    agents = createAgents({ dataDir: adir, vault: av, dshBin: o.dshBin, extraPath: o.agentsPath, log: o.log, maxOutput: o.agentsMaxOutput, defaultTimeoutSec: o.agentsTimeoutSec, approvalTimeoutMs: o.approvalTimeoutMs });
+    if (agentsStandalone && !o.agentsSecret) throw new Error('独立 agents 服务需要 AGENTS_SECRET');
+  }
+  const agentsProxy = !agents && vault && !!o.agentsSecret; // hub 转发到 8934
 
   const mcpUrl = (name) => `http://127.0.0.1:${o.hubPort}/mcp/${name}`;
 
@@ -108,17 +121,44 @@ function startCompanion(opts = {}) {
   async function status() {
     const browser = await cdpUp(o.cdpPort);
     const termUp = term ? true : (o.terminalSecret ? await portUp(o.termPort) : false);
+    const agentsUp = agents ? { installed: true, up: true, mode: 'inline', user: os.userInfo().username }
+      : agentsProxy ? await agentsServiceStatus() : { installed: false, up: false };
     return {
       service: 'dsh-mobile-companion', version: VERSION, mode: o.mode, ok: true,
       claimed: vault ? vault.claimed() : false,
+      features: [...(vault ? ['credentials'] : []), ...(connectors ? ['connectors'] : []), ...(o.terminalSecret ? ['terminal'] : []), ...(agentsUp.up ? ['agents', 'groups'] : [])],
       modules: {
         credentials: !!vault, connectors: !!connectors,
+        agents: agentsUp,
         terminal: { installed: !!o.terminalSecret, up: termUp, port: o.termPort },
         browser: { cdp: !!browser, browser, mcp: await portUp(o.mcpBrowserPort), mcpUrl: `http://127.0.0.1:${o.mcpBrowserPort}/mcp` },
       },
       mcp: Object.fromEntries(Object.keys(mcpHandlers).map((k) => [k, mcpUrl(k)])),
       pendingRequests: pending.size,
     };
+  }
+
+  function agentsServiceStatus() {
+    return new Promise((resolve) => {
+      const rq = http.request({ host: '127.0.0.1', port: o.agentsPort, path: '/status', method: 'GET', headers: { 'x-agents-secret': o.agentsSecret }, timeout: 2000 }, (r) => {
+        let b = ''; r.setEncoding('utf8'); r.on('data', (c) => { b += c; }); r.on('end', () => { let j = {}; try { j = JSON.parse(b); } catch (_) {} resolve({ installed: true, up: r.statusCode === 200, mode: 'service', port: o.agentsPort, user: j.user || '', version: j.version || '' }); });
+      });
+      rq.on('error', () => resolve({ installed: true, up: false, mode: 'service', port: o.agentsPort }));
+      rq.on('timeout', () => { rq.destroy(); });
+      rq.end();
+    });
+  }
+  function proxyAgents(req, res, apiPath) {
+    const headers = { 'x-agents-secret': o.agentsSecret, accept: req.headers.accept || 'application/json' };
+    if (req.headers['content-type']) headers['content-type'] = req.headers['content-type'];
+    if (req.headers['content-length']) headers['content-length'] = req.headers['content-length'];
+    const up = http.request({ host: '127.0.0.1', port: o.agentsPort, path: apiPath, method: req.method, headers }, (r) => {
+      res.writeHead(r.statusCode, { 'content-type': r.headers['content-type'] || 'application/json', 'cache-control': 'no-store', ...(r.headers['x-accel-buffering'] ? { 'x-accel-buffering': 'no' } : {}) });
+      r.pipe(res);
+    });
+    up.on('error', (e) => { o.log('agents proxy error: ' + e.message); if (!res.headersSent) send(res, 503, { error: 'agents-service-down', message: 'Agent 服务（127.0.0.1:' + o.agentsPort + '）没有运行：在服务器上运行 sudo dsh-companion restart / agents service not running' }); else res.end(); });
+    res.on('close', () => { if (!res.writableFinished) up.destroy(); });
+    req.pipe(up);
   }
 
   async function connectorRow(c) {
@@ -128,7 +168,8 @@ function startCompanion(opts = {}) {
 
   async function hubHandler(req, res) {
     const u = new URL(req.url, 'http://x');
-    const p = u.pathname;
+    let p = u.pathname;
+    if (p.startsWith('/api/v1/')) p = '/api/' + p.slice(8); else if (p.startsWith('/v1/')) p = '/api/' + p.slice(4); // 规范里的 /v1/agents 写法也认
     try {
       if (p === '/api/status' || p === '/') return send(res, 200, await status());
       if (p.startsWith('/mcp/')) {
@@ -176,6 +217,11 @@ function startCompanion(opts = {}) {
           return send(res, 200, { ok: true });
         }
       }
+      if (seg[1] === 'agents' || seg[1] === 'groups') {
+        if (agents) return await handleAgentsHttp(agents, req, res, seg.slice(1), u, readJson, send);
+        if (agentsProxy) return proxyAgents(req, res, '/api/' + seg.slice(1).join('/') + u.search);
+        return send(res, 404, { error: 'agents-not-installed', message: '没有安装 Agent / 协作群模块：重新运行安装命令并加 --agents / agents module not installed (re-run the installer with --agents)' });
+      }
       if (seg[1] === 'terminal' && seg[2] === 'ticket' && req.method === 'POST') {
         if (!o.terminalSecret) return send(res, 404, { error: 'terminal-not-installed', message: '没有安装终端模块（--terminal）' });
         vault.audit({ kind: 'terminal', action: 'ticket' });
@@ -200,7 +246,7 @@ function startCompanion(opts = {}) {
       }
       return send(res, 404, { error: 'not found' });
     } catch (e) {
-      return send(res, e.status && e.status < 500 ? e.status : 500, { error: String(e.message || e) });
+      return send(res, e.status && e.status < 500 ? e.status : 500, { error: String(e.message || e), ...(e.code ? { code: e.code } : {}) });
     }
   }
 
@@ -221,7 +267,20 @@ function startCompanion(opts = {}) {
     });
   }
 
+  async function agentsServiceHandler(req, res) {
+    const u = new URL(req.url, 'http://x');
+    const given = String(req.headers['x-agents-secret'] || '');
+    const ok = given.length === o.agentsSecret.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(o.agentsSecret));
+    if (!ok) return send(res, 401, { error: 'unauthorized' });
+    if (u.pathname === '/status') return send(res, 200, { ok: true, service: 'dsh-companion-agents', version: VERSION, user: os.userInfo().username, features: agents.FEATURES });
+    const seg = u.pathname.split('/').filter(Boolean);
+    if (seg[0] !== 'api' || !['agents', 'groups'].includes(seg[1])) return send(res, 404, { error: 'not found' });
+    try { return await handleAgentsHttp(agents, req, res, seg.slice(1), u, readJson, send); }
+    catch (e) { return send(res, e.status && e.status < 500 ? e.status : 500, { error: String(e.message || e), ...(e.code ? { code: e.code } : {}) }); }
+  }
+
   async function start() {
+    if (agentsStandalone) { await listen(o.agentsPort, agentsServiceHandler); o.log(`agents http://${o.host}:${o.agentsPort} (user ${os.userInfo().username})`); }
     if (vault) { await listen(o.hubPort, hubHandler); o.log(`hub http://${o.host}:${o.hubPort}  (MCP: ${Object.keys(mcpHandlers).join(', ')})`); }
     if (term) {
       await listen(o.termPort, (req, res) => { if (!term.serveStatic(req, res)) send(res, 404, { error: 'not found' }); }, (req, sock, head) => term.handleUpgrade(req, sock, head));
@@ -229,8 +288,8 @@ function startCompanion(opts = {}) {
     }
     return api;
   }
-  async function stop() { for (const s of servers) await new Promise((r) => s.close(r)); if (term) term.closeAll(); for (const r of pending.values()) r.resolve({ timeout: true }); pending.clear(); }
-  const api = { start, stop, status, vault: () => vault };
+  async function stop() { if (agents) agents.shutdown(); for (const s of servers) { if (s.closeAllConnections) s.closeAllConnections(); await new Promise((r) => s.close(r)); } if (term) term.closeAll(); for (const r of pending.values()) r.resolve({ timeout: true }); pending.clear(); }
+  const api = { start, stop, status, vault: () => vault, agents: () => agents };
   return api;
 }
 
@@ -243,11 +302,15 @@ if (require.main === module) {
   const dataDir = env.COMPANION_DATA_DIR || path.join(os.homedir(), '.dsh-companion');
   if (cmd === 'reset-pairing') { const v = new Vault(dataDir); v.resetAdmins(); console.log('已清除手机配对，下次打开 App 会重新配对 / pairing cleared'); process.exit(0); }
   if (cmd === 'version') { console.log(VERSION); process.exit(0); }
-  const mods = (env.COMPANION_MODULES || 'credentials,connectors').split(',').map((s) => s.trim()).filter(Boolean);
+  // 命令行参数优先于环境变量（systemd 的 EnvironmentFile 会覆盖 Environment=，所以各服务的模块用参数传）
+  const argv = process.argv.slice(3); const arg = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] || '' : null; };
+  const mods = (arg('--modules') ?? env.COMPANION_MODULES ?? 'credentials,connectors,agents').split(',').map((s) => s.trim()).filter(Boolean);
   startCompanion({
     dataDir, modules: mods, mode: env.COMPANION_MODE || 'standalone',
     hubPort: +(env.COMPANION_PORT || 8932), termPort: +(env.COMPANION_TERM_PORT || 8933), cdpPort: +(env.CDP_PORT || 9222), mcpBrowserPort: +(env.MCP_PORT || 8931),
     terminalSecret: env.TERMINAL_SECRET || '', shell: env.COMPANION_SHELL || '', downloadDir: env.COMPANION_DOWNLOAD_DIR || '',
+    agentsPort: +(arg('--agents-port') || env.COMPANION_AGENTS_PORT || 8934), agentsSecret: env.AGENTS_SECRET || '', agentsDataDir: arg('--agents-data-dir') || env.COMPANION_AGENTS_DATA_DIR || '',
+    dshBin: env.COMPANION_DSH_BIN || '', agentsPath: (env.COMPANION_AGENTS_PATH || '').split(':').filter(Boolean),
     denyDirs: (env.COMPANION_DENY_DIRS || '').split(':').filter(Boolean),
   }).start().catch((e) => { console.error('[companion] 启动失败:', e.message); process.exit(1); });
   process.on('SIGTERM', () => process.exit(0));
