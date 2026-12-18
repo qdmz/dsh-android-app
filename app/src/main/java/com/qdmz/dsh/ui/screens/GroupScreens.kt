@@ -412,7 +412,8 @@ private fun MemberCard(m: JsonObject, live: String?, approvals: List<JsonObject>
                 }
             }
         }
-        if (out.isNotBlank() || m.str("error").isNotBlank()) {
+        val awaiting = approvals.any { it.str("status") == "pending" }
+        if (!awaiting && (out.isNotBlank() || m.str("error").isNotBlank())) {
             val lines = out.trimEnd().lines()
             val text = if (expanded || lines.size <= 8) out.trimEnd() else lines.takeLast(8).joinToString("\n")
             Surface(color = com.qdmz.dsh.ui.theme.DshColors.semantic.codeBg, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
