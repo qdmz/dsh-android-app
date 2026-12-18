@@ -9,13 +9,16 @@ DSH 移动端的核心功能只需要 **DSH + WNLUO 移动端插件**。这个�
 | `--credentials` | 凭据库 + `dsh-credentials` MCP（`list_sites` / `fill_login`：agent 在服务器浏览器里自动登录，看不到密码） | 否 | 是 |
 | `--connectors` | 连接器 MCP：GitHub、Gmail、Google Drive、阿里云盘 | 否 | 是 |
 | `--terminal` | 终端：PTY over WebSocket（127.0.0.1:8933），App 里的「终端」页 | 否（root 安装时可指定登录用户） | 是（+ python3 标准库） |
+| `--agents` | Agent 管理 + 多 Agent 协作群（1.0.8+）：扫描 Claude Code / Codex CLI / Gemini CLI / Qwen Code / OpenCode / Pi / DSH，自定义 CLI / OpenAI 兼容 Agent，分工做 / 各想各的、成员权限 auto / ask / readonly、审批、取消 | 否（root 安装时以 `--agent-user` 运行） | 是 |
 | `--browser` | 服务器浏览器（Xvfb + Chromium + noVNC + Playwright MCP），= `host-tools/server-browser` | **是** | 否（装系统包） |
 | `--channels` | 消息通道（规划中，本版未发布） | — | — |
 
 ## 安装
 
 ```bash
-# 默认：凭据 + 连接器
+# 已装过：升级并加上 Agent / 协作群（重新运行会保留已装模块、凭据库、配对）
+curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | sudo bash -s -- --agents
+# 全新安装默认：凭据 + 连接器 + Agent / 协作群
 curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | sudo bash
 # 选模块
 curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | sudo bash -s -- --credentials --connectors --terminal
@@ -27,8 +30,8 @@ curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/comp
 
 jsDelivr 不通时把地址换成 `https://raw.githubusercontent.com/qdmz/dsh-android-app/main/host-tools/companion/install.sh`。
 
-- 升级：重新运行同一条命令（凭据库、配置、配对保留）。
-- 追加模块：重新运行并带上全部想要的模块。
+- 升级：重新运行安装命令（凭据库、配置、配对保留；1.0.8 起**已装的模块也保留**）。
+- 追加模块：重新运行，只写要追加的模块即可（如 `--agents`）。
 - 原来的服务器浏览器命令 `…/host-tools/server-browser/install.sh | sudo bash` 照常可用；`--browser` 就是调用它，它的选项用 `--browser-opt` 传，如 `--browser-opt --with-proxy`、`--browser-opt "--preset tablet"`（`--with-proxy` 也可直接写）。
 - 其他选项：`--terminal-user NAME`（终端以哪个用户登录，默认 sudo 前的用户）、`--register-dsh`、`--port 8932`、`--terminal-port 8933`、`--mirror cn|global`、`--uninstall [--purge]`。
 - 需要 Node.js ≥ 22：系统里有就用（root 安装时不用家目录里的 nvm 版本），没有就自动下载到 `/opt/dsh-companion/node`（国内自动用 npmmirror）。
@@ -103,6 +106,16 @@ Google 不允许第三方共用客户端访问 Gmail，需要你自己建一个�
 
 百度网盘开放平台（https://pan.baidu.com/union）支持个人开发者：OAuth 授权码 / 设备码（device code，适合服务器）流程，access token 30 天、refresh token 10 年；有文件列表、搜索、分片上传（precreate → superfile2 → create）、下载（dlink，需 `User-Agent: pan.baidu.com`）的官方接口；创建分享链接的接口不对普通应用开放。结论：可按阿里云盘同样的方式接入（设备码授权更顺），计划下一版做。
 
+## Agent 管理与协作群（--agents，1.0.8+）
+
+- **内置 Agent**：扫描 PATH（另含 `~/.local/bin`、`~/.npm-global/bin`、`~/.bun/bin`、`~/.opencode/bin`、nvm 各版本 bin 等）里的 `claude`、`codex`、`gemini`、`qwen`、`opencode`、`pi`、`dsh`，用 `--version` 取版本。DSH 成员用 `dsh headless` 运行（插件形态直接用宿主自己的 bin.js）。
+- **自定义 Agent**：`type=cli` 命令模板（如 `mycli -p {prompt}`；`{prompt}` 作为一个参数，模板里没有 `{prompt}` 时提示词走 stdin；`{cwd}` = 工作目录；不经 shell），可写 / 只读时追加的参数、环境变量（勾「敏感」的值存加密库）、超时；`type=openai` 任何 OpenAI 兼容 Chat Completions 服务（baseUrl、model、apiKey 存加密库），只回答文字、权限固定只读。
+- **协作群**：`split` 分工做——lead 把目标拆成 N 份（N = 成员数），各成员各做一份，最后 lead 汇总；`parallel` 各想各的——每个成员独立回答（互相看不到），lead 合成一个结论。lead 拆分 / 汇总都以只读参数运行。
+- **权限**：`auto` 以可写参数运行（claude `--permission-mode acceptEdits`、codex `--full-auto`、gemini `--approval-mode auto_edit`、qwen `auto-edit`、opencode 默认 build、dsh `workspace-write`）；`readonly` 只读参数（claude `plan`、codex `--sandbox read-only`、gemini `default`、qwen `plan`、opencode `--agent plan`、pi `--tools read,grep,find,ls`、dsh `read-only`）；`ask` 先以只读参数跑出「打算怎么改」→ App 弹审批 → 允许后以可写参数执行该方案，拒绝 / 30 分钟无人处理则只保留方案。
+- 每个 agent 子进程单独一个进程组，超时（默认 30 分钟）/ 取消时整组杀掉；输出上限 256 KB；群状态存 `<数据目录>/agents/groups/*.json`，只留最近 50 个已结束的群；服务重启时未完成的群标为失败。
+- **运行用户**：非 root 安装 / 插件形态在 hub 进程里，以你的用户运行；root 安装时单独起 `dsh-companion-agents.service`（127.0.0.1:8934，`--agent-user`，默认 sudo 前的用户，直接 root 运行安装器则为 root），hub 用 `/etc/dsh-companion/agents.env` 里的共享密钥转发，数据在该用户的 `~/.local/state/dsh-companion/agents`。agent 命令要在该用户下已登录（如先 `claude` / `codex login`）。
+- 接口定义见仓库根目录说明（App 与鸿蒙端共用）：`GET/POST /api/agents`、`POST /api/agents/scan`、`POST /api/agents/:id/test`、`POST/GET /api/groups`、`GET /api/groups/:id`、`GET /api/groups/:id/events?since=N`（轮询或 SSE）、`POST /api/groups/:id/approve`、`POST /api/groups/:id/cancel`；能力探测 `GET /api/status` 的 `features` 含 `agents`、`groups`。
+
 ## 终端
 
 `--terminal` 在 127.0.0.1:8933 起 PTY 服务（Python 标准库 `pty` 助手，免编译 node-pty；页面用 xterm.js 5.5，随包内置）。App 经加密预览管道连接，票据由 8932 用 HMAC 签发（12 小时有效，只有配对的手机能拿到）。断线后服务器端会话保留 10 分钟，同一标签重连会回放最近输出。
@@ -113,8 +126,9 @@ Google 不允许第三方共用客户端访问 Gmail，需要你自己建一个�
 |---|---|
 | 127.0.0.1:8932 | 管理 API（`/api/*`，需配对令牌）、MCP（`/mcp/credentials`、`/mcp/github`、`/mcp/gmail`、`/mcp/gdrive`、`/mcp/aliyundrive`）、Google OAuth 回调 |
 | 127.0.0.1:8933 | 终端页面与 PTY WebSocket（需票据） |
+| 127.0.0.1:8934 | Agent / 协作群服务（仅 root 安装；hub 带共享密钥转发 `/api/agents*`、`/api/groups*`） |
 | 127.0.0.1:6080 / 9222 / 8931 | 服务器浏览器模块（查看页 / CDP / Playwright MCP） |
 
 ## 开发
 
-改了 `hub/`、`files/`、`uninstall.sh` 或 `../server-browser/install.sh` 后运行 `bash host-tools/companion/build.sh`（同步 `plugin/hub` 并重建 install.sh 内嵌包）。CI 跑 `verify-payload.sh` 与 `test/smoke.mjs`。
+改了 `hub/`、`files/`、`uninstall.sh` 或 `../server-browser/install.sh` 后运行 `bash host-tools/companion/build.sh`（同步 `plugin/hub` 并重建 install.sh 内嵌包）。CI 跑 `verify-payload.sh`、`test/smoke.mjs` 与 `node --test test/agents.test.mjs`（用 `test/fake-agents/fake-agent.cjs` 冒充各家 CLI，覆盖扫描、自定义 Agent、权限参数、split / parallel、ask 审批、超时、取消杀进程组、HTTP / SSE、root 布局的转发）。

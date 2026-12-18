@@ -3,12 +3,21 @@
 # DSH 移动端（Android）
 
 [DeepSeek Harness（DSH）](https://github.com/WNLUO/dsh-mobile-plugin) 的 Android 原生客户端：Kotlin + Jetpack Compose + Material 3。
-在手机上与电脑上的 DSH 加密配对，聊天、审批、管理插件 / 模型渠道 / 消息通道 / 宿主设置 / 定时任务 / 工作区与 Git，全部在 App 里完成。
+在手机上与电脑上的 DSH 加密配对，聊天、审批、管理插件 / 模型渠道 / 消息通道 / 宿主设置 / 定时任务 / 工作区与 Git，还能**拉一个群**让 Claude Code、Codex、Gemini CLI、Qwen Code、OpenCode、Pi 和 DSH 一起做事，全部在 App 里完成。
 
 > 功能蓝本与协议实现移植自本作者的鸿蒙客户端 [qdmz/dsh-harmony-app](https://github.com/qdmz/dsh-harmony-app)（E2EE 与配对已在真宿主上验证），
 > 后端契约来自 [WNLUO/dsh-mobile-plugin](https://github.com/WNLUO/dsh-mobile-plugin)（MIT）的 `docs/mobile-api-contract.md` 与 `lib/mobile/*`。
 
 ## 截图
+
+**v1.0.13 新界面 + 多 Agent 协作群**（柔和灰蓝渐变底、白色大圆角卡、胶囊 chip；浅色 / 深色）：
+
+| 拉一个群 | Agent 管理 | 群进度 · 审批 | 结论（深色） |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/v1.0.13/24-new-group-light.png" width="200" alt="拉一个群"> | <img src="docs/screenshots/v1.0.13/23-agents-light.png" width="200" alt="Agent 管理"> | <img src="docs/screenshots/v1.0.13/25-group-progress-light.png" width="200" alt="群进度"> | <img src="docs/screenshots/v1.0.13/26-group-done-dark.png" width="200" alt="结论（深色）"> |
+| <img src="docs/screenshots/v1.0.13/24-new-group-dark.png" width="200" alt="拉一个群（深色）"> | <img src="docs/screenshots/v1.0.13/23-agents-dark.png" width="200" alt="Agent 管理（深色）"> | <img src="docs/screenshots/v1.0.13/04-sessions-light.png" width="200" alt="会话"> | <img src="docs/screenshots/v1.0.13/03-home-dark.png" width="200" alt="概览（深色）"> |
+
+以下为早期版本截图：
 
 > v1.0.9 新界面，浅色 / 深色各一张；v1.0.10 新增消息通道页；v1.0.11 新增 QQ 机器人配置页与「已运行但未登记」提示；v1.0.12 新增 QQ 页「需升级服务器插件」「生成二维码」「接口出错」状态。图片由仓库里的 Compose 截图测试（Robolectric + Roborazzi）用示例数据渲染生成，不连真实宿主；早期真机截图见 [docs/screenshots/device-v1.0.1](docs/screenshots/device-v1.0.1)。
 
@@ -91,6 +100,7 @@ dsh web --no-open --port 3080 \
 
 **版本要点**
 
+- **v1.0.13**：**多 Agent 协作群** + **Agent 管理** + 全新视觉。「拉一个群」底部弹层（会话列表右上角 / 新会话对话框 / 协作群页）：写目标 → 选「分工做」（lead 拆成 N 份、各做一份、lead 汇总）或「各想各的」（互相看不到，都答完由 lead 合成结论）→ 叫上已启用的 Agent → 每个成员单独设权限（自动编辑 / 每次询问 / 只读）→ 选文件夹 → 开始；「群进度」页每成员一张卡（状态、实时输出、审批「允许 / 拒绝」）、最终结论卡、取消（杀掉整个进程组）。「Agent 管理」页（侧栏 宿主管理）：扫描服务器上的 Claude Code / Codex CLI / Gemini CLI / Qwen Code / OpenCode / Pi / DSH（版本 · 本机 · 命令可用、启用开关、默认权限、跑一句 hello 测试），添加自定义 Agent（任意命令模板，或 OpenAI 兼容 HTTP；密钥存服务器加密库）。需扩展包 1.0.8 的 `--agents` 模块；没装 / 旧版时显示安装 / 升级命令，纯 DSH 也能只叫上 DSH（新建会话）。全部页面换成柔和灰蓝渐变底 + 白色 24dp 圆角卡 + 胶囊 chip / pill + 56dp 主按钮的新视觉（浅色 + 深色）。
 - **v1.0.12**：修复 QQ 机器人页在服务器消息通道插件较旧（0.2.0 / 0.2.1）时只剩一句「已加载，但还没配置」、没有二维码和填写框的问题：App 读插件版本与能力位，旧插件直接显示「服务器插件需升级到 0.2.2+」和可复制的升级命令；官方插件已加载时 AppID / AppSecret 表单始终显示；扫码区改为「生成二维码」按钮，失败显示原因与重试；状态词本地化（待配置 / 运行中…）。配套插件 0.2.3 的安装脚本支持 `/opt/dsh-mobile` + `DSH_MOBILE_PROFILE_NODE_MODULES` 布局。
 - **v1.0.11**：修复消息通道页在 DSH 跑非 `web` profile（如无头移动宿主的 `mobile`）时报 `service-unknown`、却让人装进 web 的问题：安装命令改为插件 0.2.2 的一键脚本（自动识别 profile），并给出手动命令；探测区分「没加载 / 已加载但没登记 / 加载失败」，认得出 profile 时直接填进命令；插件 standby 时提示是哪个 DSH 进程在跑；文案不再写死 web profile。新增 **QQ 机器人配置页**（官方插件 @tencent-connect/dsh-qqbot，需消息通道插件 0.2.2）：扫码绑定（手机本地画二维码、自动轮询）或手动填 AppID / AppSecret（只写），绑定后可改群聊需 @、流式、访问模式、配对码、解绑，保存后热重载无需重启。
 - **v1.0.10**：**消息通道**页——管理 DSH 插件 [dsh-mobile-channels](https://github.com/qdmz/dsh-mobile-channels)：能力探测（没装插件显示安装命令）、通道列表与启停、微信 ClawBot / 飞书 / 企微扫码绑定（本地渲染二维码 + PIN）、各通道配置表单（凭据只写）、配对码与准入、IM 待审批「同意 / 拒绝」、日志、测试推送；通道类型来自插件，新类型自动出现。
@@ -120,6 +130,8 @@ dsh web --no-open --port 3080 \
 | 服务器浏览器 | （需扩展包 `--browser`）服务器上常驻有界面 Chromium：实时画面、点按 / 输入 / 滚动、地址栏、分辨率；一键把 Playwright MCP 加到 DSH，agent 与你共用同一个浏览器和 cookie |
 | 凭据 | （需扩展包 `--credentials`；「只存手机」不需要）凭据安全卡：站点 / 账号 / 密码 / TOTP / 备注，三种保存位置（只存手机 / 服务器自用 / 两者并存），Android Keystore 加密 + 生物识别或锁屏验证；agent 经 `fill_login` 在服务器浏览器里登录、看不到密码；「只存手机」的凭据由手机弹窗批准后一次性下发；审批与审计页 |
 | 连接器 | （需扩展包 `--connectors`）GitHub、Gmail、Google Drive、阿里云盘：连接、测试、断开、一键加到 DSH；token 只存服务器凭据库 |
+| 协作群 | （需扩展包 `--agents`）「拉一个群」：目标、分工做 / 各想各的、叫上谁（已启用 Agent 多选）、各成员权限（自动编辑 / 每次询问 / 只读）、文件夹；群进度页（成员状态与实时输出、方案审批、最终结论、取消）；不在群页时有审批提醒；纯 DSH 时只能叫上 DSH（新建会话） |
+| Agent 管理 | （需扩展包 `--agents`）扫描 Claude Code / Codex CLI / Gemini CLI / Qwen Code / OpenCode / Pi / DSH；启用开关、默认权限、测试（hello + 耗时）；自定义 Agent：命令模板（`{prompt}` 作参数或走 stdin，可写 / 只读追加参数、环境变量，敏感值存服务器加密库）或 OpenAI 兼容 HTTP（Base URL / 模型 / API Key） |
 | 终端 | （需扩展包 `--terminal`）经 DSH 加密通道的服务器 shell（xterm.js）：多标签、常用键栏、复制粘贴、字号、横屏、断线重连并回放输出，不用开 SSH 端口 |
 | 外观 | 浅色 / 深色 / 跟随系统三段切换、Android 12+ 跟随壁纸取色（默认关）、简体中文 / English、屏幕方向、手机单栏 / 平板双栏 |
 | 关于 | 版本信息、项目地址（GitHub，欢迎点 Star ⭐）、服务器扩展包说明、渠道插件 [dsh-mobile-channels](https://github.com/qdmz/dsh-mobile-channels) |
@@ -144,12 +156,15 @@ dsh web --no-open --port 3080 \
 | `--credentials` | 「凭据」页：凭据安全卡（只存手机 / 服务器自用 / 两者并存，生物识别保护，审批与审计） | `mcp__credentials__list_sites` / `fill_login`（在服务器浏览器里自动登录，看不到密码） |
 | `--connectors` | 「连接器」页：GitHub、Gmail、Google Drive、阿里云盘的连接、测试、断开、一键加到 DSH | `mcp__github__*`、`mcp__gmail__*`、`mcp__gdrive__*`、`mcp__aliyundrive__*` |
 | `--terminal` | 「终端」页：服务器 shell（多标签、常用键栏、复制粘贴、字号、断线重连），不用开 SSH 端口 | — |
+| `--agents`（1.0.8+） | 「Agent 管理」「协作群」页：多 Agent 分工做 / 各想各的、权限与审批 | — |
 | `--browser`（需 root） | 「服务器浏览器」页 | `mcp__browser__*`（Playwright） |
 
 ```bash
-# 全部模块（凭据、连接器、终端、服务器浏览器）
+# 全部模块（凭据、连接器、终端、Agent / 协作群、服务器浏览器）
 curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | sudo bash -s -- --all
-# 只装某几个模块（不带参数默认 --credentials --connectors）
+# 已装过、升级并加上 Agent / 协作群（重新运行会保留已装模块、凭据库与配对）
+curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | sudo bash -s -- --agents
+# 只装某几个模块（全新安装不带参数默认 --credentials --connectors --agents）
 curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | sudo bash -s -- --credentials --terminal
 # jsDelivr 不通时改用 GitHub
 curl -fsSL https://raw.githubusercontent.com/qdmz/dsh-android-app/main/host-tools/companion/install.sh | sudo bash -s -- --all
@@ -157,7 +172,9 @@ curl -fsSL https://raw.githubusercontent.com/qdmz/dsh-android-app/main/host-tool
 curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | bash -s -- --credentials --connectors --terminal
 ```
 
-管理命令 `dsh-companion`（如 `sudo dsh-companion status`、`sudo dsh-companion reset-pairing`）。全部端口只绑 127.0.0.1（hub 8932、终端 8933），手机经加密预览管道访问；第一次打开相关页面时 App 自动与扩展包配对。插件形态（不需要 root，但凭据库与 agent 同一系统用户、隔离较弱）：DSH 网页版「插件」页按 spec 安装 `github:qdmz/dsh-android-app#path:/host-tools/companion/plugin`。
+root 安装时协作群里的 agent 以 `--agent-user NAME` 运行（默认 sudo 前的用户；直接 root 运行安装器则为 root），claude / codex / gemini / qwen / opencode / pi / dsh 要能在该用户的 PATH 里找到并已登录。
+
+管理命令 `dsh-companion`（如 `sudo dsh-companion status`、`sudo dsh-companion reset-pairing`）。全部端口只绑 127.0.0.1（hub 8932、终端 8933、root 安装时的 agents 服务 8934），手机经加密预览管道访问；第一次打开相关页面时 App 自动与扩展包配对。插件形态（不需要 root，但凭据库与 agent 同一系统用户、隔离较弱）：DSH 网页版「插件」页按 spec 安装 `github:qdmz/dsh-android-app#path:/host-tools/companion/plugin`。
 
 没装扩展包时，这几页显示「需要安装扩展包」和可复制的安装命令，不报错。纯 Node 的模块也有不需要 root 的 DSH 插件形态。详见 [host-tools/companion/README.md](host-tools/companion/README.md)（含 GitHub / Google OAuth 客户端 / 阿里云盘开放平台的接入步骤、百度网盘可行性）。
 

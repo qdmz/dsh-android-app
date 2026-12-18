@@ -316,7 +316,7 @@ fun ChatInputBar(
     listening: Boolean, partial: String, onVoice: () -> Unit, showStop: Boolean, stopping: Boolean, canSend: Boolean,
     onPickImage: () -> Unit, onPickFile: () -> Unit, onStop: () -> Unit, onSend: () -> Unit,
 ) {
-    Surface(color = MaterialTheme.colorScheme.background) {
+    Surface(color = androidx.compose.ui.graphics.Color.Transparent) {
         Column(Modifier.navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 10.dp)) {
             if (running && !isSub) Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 FilterChip(selected = !steer, onClick = { onSteer(false) }, label = { Text(L.t("排队", "Queue")) },

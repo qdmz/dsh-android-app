@@ -220,16 +220,16 @@ fun EmptyBox(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector
     }
 }
 
-/** 统一卡片：浅色是白底细描边，深色是一级色调高度；圆角 16dp。 */
+/** 统一卡片（v1.0.13）：白底（深色 #1E2430）、圆角 24dp、1dp 极淡描边、极轻阴影。 */
 @Composable
 fun DshCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, padding: PaddingValues = PaddingValues(0.dp),
             container: androidx.compose.ui.graphics.Color? = null, content: @Composable ColumnScope.() -> Unit) {
-    val light = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f > 0.5f }
-    val color = container ?: if (light) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.surfaceContainerLow
-    val border = if (light && container == null) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)) else null
+    val color = container ?: MaterialTheme.colorScheme.surfaceContainerLowest
+    val border = if (container == null) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)) else null
     val colors = CardDefaults.cardColors(containerColor = color)
-    if (onClick != null) Card(onClick = onClick, modifier = modifier, shape = MaterialTheme.shapes.medium, colors = colors, border = border) { Column(Modifier.padding(padding), content = content) }
-    else Card(modifier = modifier, shape = MaterialTheme.shapes.medium, colors = colors, border = border) { Column(Modifier.padding(padding), content = content) }
+    val elev = CardDefaults.cardElevation(defaultElevation = if (container == null) 0.5.dp else 0.dp)
+    if (onClick != null) Card(onClick = onClick, modifier = modifier, shape = MaterialTheme.shapes.medium, colors = colors, border = border, elevation = elev) { Column(Modifier.padding(padding), content = content) }
+    else Card(modifier = modifier, shape = MaterialTheme.shapes.medium, colors = colors, border = border, elevation = elev) { Column(Modifier.padding(padding), content = content) }
 }
 
 /** 设置 / 列表分组：小标题 + 一张卡片包住若干行（行之间细分隔线由调用方决定）。 */
@@ -264,7 +264,7 @@ fun ScreenScaffold(
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = {
@@ -280,8 +280,8 @@ fun ScreenScaffold(
                 actions = actions,
                 scrollBehavior = scroll,
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f),
                     navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
                     actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 ),
@@ -307,17 +307,17 @@ fun AiLabel(modifier: Modifier = Modifier) {
 
 @Composable
 fun Tag(text: String, color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.secondaryContainer) {
-    Surface(color = color, shape = RoundedCornerShape(6.dp)) {
-        Text(text, Modifier.padding(horizontal = 7.dp, vertical = 2.dp), fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium,
+    Surface(color = color, shape = RoundedCornerShape(50)) {
+        Text(text, Modifier.padding(horizontal = 8.dp, vertical = 2.dp), fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium,
             color = contentColorFor(color), maxLines = 1)
     }
 }
 
-/** 分组小标题：主色、中粗、左对齐页面边距；可带右侧操作。 */
+/** 分组小标题（v1.0.13）：小号灰色中粗（#5B6272），节间距 24dp；可带右侧操作。 */
 @Composable
 fun SectionHeader(text: String, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
-    Row(modifier.fillMaxWidth().heightIn(min = 40.dp).padding(start = 20.dp, end = 8.dp, top = 16.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.sp), color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+    Row(modifier.fillMaxWidth().heightIn(min = 40.dp).padding(start = 22.dp, end = 8.dp, top = 20.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
         trailing()
     }
 }

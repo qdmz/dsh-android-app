@@ -178,7 +178,7 @@ fun SkeletonList(rows: Int = 6, modifier: Modifier = Modifier) {
 
 @Composable
 fun DshTabs(titles: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    ScrollableTabRow(selectedTabIndex = selected, edgePadding = 12.dp, containerColor = MaterialTheme.colorScheme.background,
+    ScrollableTabRow(selectedTabIndex = selected, edgePadding = 12.dp, containerColor = androidx.compose.ui.graphics.Color.Transparent,
         divider = { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) }) {
         titles.forEachIndexed { i, t ->
             Tab(selected = selected == i, onClick = { onSelect(i) },

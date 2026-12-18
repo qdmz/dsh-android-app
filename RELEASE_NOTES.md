@@ -1,3 +1,39 @@
+## DSH 移动端 v1.0.13（versionCode: 18）· 多 Agent 协作群 + Agent 管理 + 全新视觉 / Multi-agent groups, Agents page and a new look
+
+**中文**
+
+同一密钥签名，可直接覆盖安装 1.0.x。协作群与 Agent 管理需要服务器扩展包 DSH Mobile Companion **1.0.8** 的 `--agents` 模块：
+
+```bash
+# 已装过扩展包：升级并加上 Agent / 协作群（保留已装模块、凭据库与配对）
+curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | sudo bash -s -- --agents
+# 全新安装（默认 凭据 + 连接器 + Agent / 协作群）；全部模块用 -s -- --all；无 root 把 sudo bash 换成 bash
+curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | sudo bash
+```
+
+- **拉一个群**（底部弹层，从会话列表右上角、新会话对话框、协作群页、Agent 管理页打开）：写目标 → 选「分工做」（lead 把目标拆成 N 份、成员各做一份、lead 汇总）或「各想各的」（互相看不到，都答完由 lead 合成一个结论）→ 叫上谁（已启用的 Agent 多选）→ 各成员权限（自动编辑 / 每次询问 / 只读）→ 在哪个文件夹（DSH 工作区或手填路径）→ 开始。
+- **群进度页**：每个成员一张卡（状态、耗时、分到的子任务、实时输出可展开）、「每次询问」的成员先给出只读方案，App 弹审批「允许 / 拒绝」（不在该页时也会提醒）、最终结论卡（Markdown、复制）、取消（服务器杀掉整个进程组）。侧栏新增「协作群」列表。
+- **Agent 管理页**（侧栏 宿主管理）：扫描服务器上的 Claude Code、Codex CLI、Gemini CLI、Qwen Code、OpenCode、Pi、DSH（版本 · 本机 · 命令可用）、启用开关、默认权限、「跑一句 hello」测试（耗时 + 输出）；添加自定义 Agent：任意命令模板（`{prompt}` 作参数或走 stdin、可写 / 只读追加参数、环境变量，敏感值存服务器加密库）或 OpenAI 兼容 HTTP（Base URL / 模型 / API Key）。
+- **扩展包缺失或旧版**：这几页显示安装 / 升级命令（可复制），不报错；纯 DSH 时「拉一个群」只能叫上 DSH——会新建一个 DSH 会话并把目标作为第一条消息。
+- **全新视觉**（浅色 + 深色）：柔和灰蓝渐变底、白色 24dp 圆角卡（深色 #1E2430）、胶囊 chip 与行尾 pill 下拉、二选一大卡、全宽 56dp 主按钮、灰色分节标题、28dp 底部弹层，靛蓝 #4A5BD4 + 琥珀点缀；所有页面随设计系统一起换皮。
+- 服务器扩展包 1.0.8：新 `agents` 模块（纯 Node，无新依赖）；root 安装时 agent 以 `--agent-user`（默认 sudo 前的用户）单独运行于 127.0.0.1:8934，hub 用共享密钥转发；重新运行安装器会保留已装模块；修复 root 安装时 systemd `EnvironmentFile` 覆盖终端服务模块设置的问题（模块改用命令行参数）。
+
+**English**
+
+Signed with the same key; installs over any 1.0.x. Groups and the Agents page need the companion server package **1.0.8** with the `--agents` module:
+
+```bash
+# already installed: upgrade and add agents/groups (keeps installed modules, vault and pairing)
+curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | sudo bash -s -- --agents
+```
+
+- **Start a group** (bottom sheet from the Sessions top bar, the New-session dialog, Groups and Agents): goal → *Split the work* (the lead splits it into N parts, each member does one, the lead sums up) or *Each answers* (members can't see each other; the lead merges one conclusion) → who joins (enabled agents) → per-member permission (auto edit / ask each time / read-only) → folder → Start.
+- **Group page**: a card per member (status, time, sub-task, expandable live output); "ask" members first propose a read-only plan and the app asks you to Allow / Reject (with a reminder when you're elsewhere); the final conclusion (Markdown, copy); Cancel kills the whole process group on the server. New *Groups* list in the drawer.
+- **Agents page** (drawer → Host): scans the server for Claude Code, Codex CLI, Gemini CLI, Qwen Code, OpenCode, Pi and DSH (version · local · command available), enable switch, default permission, a "hello" test with latency; add custom agents — any command template (`{prompt}` as an argument or via stdin, extra write / read-only args, env vars with secrets in the server vault) or an OpenAI-compatible HTTP endpoint.
+- **Companion missing or old**: these pages show copy-ready install / upgrade commands instead of errors; on plain DSH, *Start a group* can only bring DSH — it opens a new DSH session with the goal as the first message.
+- **New look** (light + dark): soft blue-grey gradient background, white 24dp cards (#1E2430 in dark), pill chips and pill dropdowns, two-choice cards, full-width 56dp primary buttons, grey section headers, 28dp bottom sheets, indigo #4A5BD4 with amber accents — applied across every screen through the design system.
+- Companion 1.0.8: new pure-Node `agents` module; root installs run agents as `--agent-user` (default: the user before sudo) on 127.0.0.1:8934 behind the hub with a shared secret; re-running the installer keeps installed modules; fixes systemd `EnvironmentFile` overriding the terminal unit's module setting on root installs (modules now passed as arguments).
+
 ## DSH 移动端 v1.0.12（versionCode: 17）· QQ 机器人页修复：旧服务器插件给出升级提示，二维码 / 填写框始终可见 / QQ bot page fix
 
 **中文**

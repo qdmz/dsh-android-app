@@ -1,6 +1,9 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.qdmz.dsh.screenshots
 
 import android.content.Context
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -47,7 +50,8 @@ class ScreenshotTest {
     }
 
     private fun shot(name: String, modes: List<String> = listOf("light", "dark"), content: @Composable () -> Unit) {
-        modes.forEach { m -> captureRoboImage("$dir/$name-$m.png") { DshTheme(m) { Surface(color = MaterialTheme.colorScheme.background) { content() } } } }
+        modes.forEach { m -> captureRoboImage("$dir/$name-$m.png") { DshTheme(m) { Surface(color = MaterialTheme.colorScheme.background) {
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().then(androidx.compose.ui.Modifier.background(com.qdmz.dsh.ui.theme.DshBg.brush()))) { content() } } } } }
     }
 
     private fun j(s: String): JsonObject = DshJson.parseToJsonElement(s).jsonObject
@@ -318,6 +322,80 @@ class ScreenshotTest {
             val c = MobileChannelsApi.parseChannel(j("""{"id":"tg-1","kind":"telegram","label":"Telegram","enabled":true,"status":{"state":"online","username":"dsh_helper_bot","proxy":"socks5://***@10.0.0.2:1080"},"access":{"mode":"pairing","owners":1},"counters":{"in":9,"out":9,"err":0},"sessions":1}"""))
             val d = McDetail(c, j("""{"proxy":"socks5://***@10.0.0.2:1080","parseMode":"html"}"""), listOf("botToken", "proxy"), emptyList(), emptyList(), j("""{"mode":"pairing"}"""))
             ScreenScaffold(c.label, subtitle = "Telegram · tg-1") { pad -> Box(Modifier.padding(pad)) { McDetailContent(d, mcInfo().kind("telegram"), null, null, false, {}, {}, {}, {}, { _, _, _ -> }, {}, {}, { _, _, _ -> }, {}) } }
+        }
+        L.set(ctx, "zh")
+    }
+
+    // ---------- v1.0.13：Agent 管理 / 拉一个群 / 群进度 ----------
+    private fun demoAgents(): List<JsonObject> = listOf(
+        j("""{"id":"claude","name":"Claude Code","kind":"builtin","type":"cli","version":"2.1.139","available":true,"enabled":true,"location":"local","defaultPermission":"ask","permissions":["auto","ask","readonly"]}"""),
+        j("""{"id":"codex","name":"Codex CLI","kind":"builtin","type":"cli","version":"0.178.0","available":true,"enabled":true,"location":"local","defaultPermission":"auto","permissions":["auto","ask","readonly"]}"""),
+        j("""{"id":"gemini","name":"Gemini CLI","kind":"builtin","type":"cli","version":"0.21.0","available":true,"enabled":true,"location":"local","defaultPermission":"ask","permissions":["auto","ask","readonly"]}"""),
+        j("""{"id":"qwen","name":"Qwen Code","kind":"builtin","type":"cli","version":"0.4.1","available":true,"enabled":true,"location":"local","defaultPermission":"ask","permissions":["auto","ask","readonly"]}"""),
+        j("""{"id":"opencode","name":"OpenCode","kind":"builtin","type":"cli","version":"1.19.6","available":true,"enabled":false,"location":"local","defaultPermission":"ask","permissions":["auto","ask","readonly"]}"""),
+        j("""{"id":"pi","name":"Pi","kind":"builtin","type":"cli","version":"","available":false,"enabled":false,"location":"local","command":"pi","error":"not-found","defaultPermission":"ask","permissions":["auto","ask","readonly"]}"""),
+        j("""{"id":"dsh","name":"DSH","kind":"builtin","type":"cli","version":"0.2.3","available":true,"enabled":true,"location":"local","defaultPermission":"ask","permissions":["auto","ask","readonly"]}"""),
+        j("""{"id":"c_1","name":"DeepSeek API","kind":"custom","type":"openai","version":"deepseek-chat","model":"deepseek-chat","available":true,"enabled":true,"location":"remote","defaultPermission":"readonly","permissions":["readonly"]}"""),
+    )
+
+    @Test fun agentsList() = shot("23-agents") {
+        ScreenScaffold(L.t("Agent 管理", "Agents"), subtitle = L.t("扩展包 1.0.8 · 以 ubuntu 运行", "Companion 1.0.8 · runs as ubuntu"), navigationIcon = { IconButton(onClick = {}) { Icon(Icons.Default.Menu, null) } }) { pad ->
+            Box(Modifier.padding(pad)) { AgentsContent(demoAgents(), false, null, {}, {}, { _, _ -> }, {}, {}) }
+        }
+    }
+
+    @Test @Config(sdk = [35], qualifiers = "w400dp-h1500dp-xhdpi", application = android.app.Application::class)
+    fun newGroup() = shot("24-new-group") {
+        val st = NewGroupState("/home/ubuntu/watchtools").apply {
+            mode = "parallel"; selected.addAll(listOf("codex", "claude", "gemini", "dsh")); perms["codex"] = "auto"; perms["claude"] = "ask"; perms["gemini"] = "ask"; perms["dsh"] = "readonly"
+        }
+        Surface(Modifier.fillMaxSize().padding(top = 24.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+            Column {
+                BottomSheetDefaults.DragHandle(Modifier.align(androidx.compose.ui.Alignment.CenterHorizontally))
+                NewGroupContent(st, demoAgents().filter { it.bool("enabled") }, false, null, false, {}, {})
+            }
+        }
+    }
+
+    @Test @Config(sdk = [35], qualifiers = "w400dp-h1500dp-xhdpi", application = android.app.Application::class)
+    fun newGroupEmpty() = shot("24b-new-group-empty", listOf("light")) {
+        val st = NewGroupState("")
+        Surface(Modifier.fillMaxSize().padding(top = 24.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+            Column {
+                BottomSheetDefaults.DragHandle(Modifier.align(androidx.compose.ui.Alignment.CenterHorizontally))
+                NewGroupContent(st, demoAgents().filter { it.bool("enabled") }, false, null, false, {}, {})
+            }
+        }
+    }
+
+
+    @Test @Config(sdk = [35], qualifiers = "w400dp-h1500dp-xhdpi", application = android.app.Application::class)
+    fun groupProgress() = shot("25-group-progress") {
+        val g = j("""{"id":"g_1","goal":"${L.t("给 watchtools 的时间解析模块补单元测试，并找出潜在的时区 bug", "Add unit tests for watchtools' time parsing and find latent timezone bugs")}","mode":"split","cwd":"/home/ubuntu/watchtools","leadAgentId":"codex","leadName":"Codex CLI","status":"waiting-approval","phase":"working","error":"",
+          "plan":{"status":"done","tasks":["${L.t("为 parse_duration 写参数化测试", "Parametrized tests for parse_duration")}","${L.t("审查 tz 转换代码，列出可疑点", "Review tz conversion code and list suspicious spots")}"]},
+          "members":[{"id":"m1","agentId":"codex","name":"Codex CLI","type":"cli","permission":"auto","status":"done","phase":"run","ms":48000,"task":"${L.t("为 parse_duration 写参数化测试", "Parametrized tests for parse_duration")}","output":"Created tests/test_duration.py (14 cases)\nRan pytest: 14 passed in 0.31s"},
+                     {"id":"m2","agentId":"claude","name":"Claude Code","type":"cli","permission":"ask","status":"waiting-approval","phase":"plan","ms":31000,"task":"${L.t("审查 tz 转换代码，列出可疑点", "Review tz conversion code and list suspicious spots")}","output":"Plan:\n1. tz.py:42 uses naive datetime.now()\n2. Replace with datetime.now(timezone.utc) and add a regression test"}],
+          "approvals":[{"id":"a1","memberId":"m2","agentId":"claude","name":"Claude Code","status":"pending","summary":"Plan:\n1. tz.py:42 uses naive datetime.now()\n2. Replace with datetime.now(timezone.utc) and add a regression test"}],
+          "conclusion":{"status":"queued","output":"","error":""}}""")
+        ScreenScaffold(L.t("给 watchtools 补测试", "watchtools tests"), subtitle = L.t("分工做 · 等你审批", "Split the work · Needs approval")) { pad -> Box(Modifier.padding(pad)) { GroupContent(g, emptyMap(), null) { _, _ -> } } }
+    }
+
+    @Test fun groupDone() = shot("26-group-done", listOf("dark")) {
+        val g = j("""{"id":"g_2","goal":"${L.t("用 SQLite 还是 Postgres 存设备日志？", "SQLite or Postgres for device logs?")}","mode":"parallel","cwd":"/home/ubuntu/watchtools","leadAgentId":"claude","leadName":"Claude Code","status":"done","phase":"synthesizing","error":"","plan":null,
+          "members":[{"id":"m1","agentId":"claude","name":"Claude Code","type":"cli","permission":"readonly","status":"done","ms":22000,"output":"SQLite: single writer is fine at < 50 writes/s…"},
+                     {"id":"m2","agentId":"gemini","name":"Gemini CLI","type":"cli","permission":"readonly","status":"done","ms":19000,"output":"Postgres if you need concurrent ingestion…"},
+                     {"id":"m3","agentId":"c_1","name":"DeepSeek API","type":"openai","permission":"readonly","status":"done","ms":8000,"output":"Start with SQLite (WAL mode), migrate when…"}],
+          "approvals":[],"conclusion":{"status":"done","output":"${L.t("**结论：先用 SQLite（WAL 模式）**。\n\n- 三位都认为当前写入量（< 50 次/秒）SQLite 足够\n- 分歧：Gemini 建议直接上 Postgres 以便多进程写入\n- 触发迁移的条件：多台采集机并发写入，或需要跨机查询", "**Conclusion: start with SQLite (WAL)**.\n\n- All three agree current write volume (< 50/s) is fine for SQLite\n- Disagreement: Gemini prefers Postgres for concurrent writers\n- Migrate when several collectors write concurrently")}","error":""}}""")
+        ScreenScaffold(L.t("存储选型", "Storage choice"), subtitle = L.t("各想各的 · 完成", "Each answers · Done")) { pad -> Box(Modifier.padding(pad)) { GroupContent(g, emptyMap(), null) { _, _ -> } } }
+    }
+
+    @Test @Config(sdk = [35], qualifiers = "w400dp-h1500dp-xhdpi", application = android.app.Application::class)
+    fun agentsEnglish() {
+        L.set(ctx, "en")
+        shot("23-agents-en", listOf("light")) { ScreenScaffold("Agents") { pad -> Box(Modifier.padding(pad)) { AgentsContent(demoAgents(), false, null, {}, {}, { _, _ -> }, {}, {}) } } }
+        shot("24-new-group-en", listOf("light")) {
+            val st = NewGroupState("/home/ubuntu/watchtools").apply { mode = "split"; selected.addAll(listOf("codex", "claude")); perms["codex"] = "auto"; perms["claude"] = "ask" }
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) { NewGroupContent(st, demoAgents().filter { it.bool("enabled") }, false, null, false, {}, {}) }
         }
         L.set(ctx, "zh")
     }

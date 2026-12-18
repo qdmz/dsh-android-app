@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 
 /*
- * DSH 设计系统（v1.0.9）
+ * DSH 设计系统（v1.0.13 换皮：灰蓝渐变底、白色 24dp 圆角卡、胶囊 chip / pill、全宽 56dp 主按钮、28dp 底部弹层；v1.0.9 起的结构不变）
  * ─────────────────────
  * · 品牌色：沉静的靛蓝（Indigo 600 #4F5BD5）为主色，石板灰蓝为辅色，青绿为点缀；
  *   中性面全部带一点点冷调，亮 / 暗两套都按 Material 3 色调角色完整给出（含 surfaceContainer* 五级色调高度）。
@@ -39,49 +39,49 @@ import androidx.core.view.WindowCompat
  * · 主题：浅色 / 深色 / 跟随系统，Android 12+ 可选「跟随壁纸取色」（默认关）。
  */
 
-// ── 亮色 ──────────────────────────────────────────────────────────────
+// ── 亮色（v1.0.13：柔和灰蓝底 + 白卡 + 靛蓝 #4A5BD4）────────────────────────
 private val Light = lightColorScheme(
-    primary = Color(0xFF4F5BD5), onPrimary = Color.White,
-    primaryContainer = Color(0xFFE0E3FF), onPrimaryContainer = Color(0xFF0B1660),
-    secondary = Color(0xFF5A5F78), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE0E2F2), onSecondaryContainer = Color(0xFF171B2E),
-    tertiary = Color(0xFF00796B), onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFCDEEE8), onTertiaryContainer = Color(0xFF00201C),
+    primary = Color(0xFF4A5BD4), onPrimary = Color.White,
+    primaryContainer = Color(0xFFDCE2F5), onPrimaryContainer = Color(0xFF1B2678),
+    secondary = Color(0xFF5B6272), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFD9DFEC), onSecondaryContainer = Color(0xFF2B3350),
+    tertiary = Color(0xFFD9951F), onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFFBE8C8), onTertiaryContainer = Color(0xFF4A3000),
     error = Color(0xFFBA1A1A), onError = Color.White,
     errorContainer = Color(0xFFFFE2DE), onErrorContainer = Color(0xFF5C0006),
-    background = Color(0xFFF6F7FB), onBackground = Color(0xFF1A1B22),
-    surface = Color(0xFFF6F7FB), onSurface = Color(0xFF1A1B22),
-    surfaceVariant = Color(0xFFE3E4EE), onSurfaceVariant = Color(0xFF4A4C5A),
-    surfaceTint = Color(0xFF4F5BD5),
-    surfaceBright = Color(0xFFFCFCFF), surfaceDim = Color(0xFFDADBE3),
-    surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFF0F1F7),
-    surfaceContainer = Color(0xFFEAEBF2), surfaceContainerHigh = Color(0xFFE4E5EE),
-    surfaceContainerHighest = Color(0xFFDEDFE9),
-    outline = Color(0xFF7A7C8B), outlineVariant = Color(0xFFD2D3DE),
-    inverseSurface = Color(0xFF2F3038), inverseOnSurface = Color(0xFFF1F0F8), inversePrimary = Color(0xFFBCC2FF),
+    background = Color(0xFFE9ECF3), onBackground = Color(0xFF1A1D26),
+    surface = Color(0xFFE9ECF3), onSurface = Color(0xFF1A1D26),
+    surfaceVariant = Color(0xFFDDE2EC), onSurfaceVariant = Color(0xFF5B6272),
+    surfaceTint = Color(0xFF4A5BD4),
+    surfaceBright = Color(0xFFFFFFFF), surfaceDim = Color(0xFFD5DAE4),
+    surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFF4F6FA),
+    surfaceContainer = Color(0xFFEEF1F6), surfaceContainerHigh = Color(0xFFE4E8F0),
+    surfaceContainerHighest = Color(0xFFD9DFEC),
+    outline = Color(0xFF8A90A0), outlineVariant = Color(0xFFDCE0E9),
+    inverseSurface = Color(0xFF2C303A), inverseOnSurface = Color(0xFFF0F2F7), inversePrimary = Color(0xFFB8C1FF),
     scrim = Color.Black,
 )
 
-// ── 暗色 ──────────────────────────────────────────────────────────────
+// ── 暗色（同一结构：#12151C→#1A1F2A 渐变底，卡片 #1E2430）──────────────────────
 private val Dark = darkColorScheme(
-    primary = Color(0xFFBCC2FF), onPrimary = Color(0xFF1B2678),
-    primaryContainer = Color(0xFF3540B8), onPrimaryContainer = Color(0xFFE0E3FF),
-    secondary = Color(0xFFC3C6DC), onSecondary = Color(0xFF2C3043),
-    secondaryContainer = Color(0xFF42465B), onSecondaryContainer = Color(0xFFE0E2F2),
-    tertiary = Color(0xFF7FD6C8), onTertiary = Color(0xFF003731),
-    tertiaryContainer = Color(0xFF005047), onTertiaryContainer = Color(0xFFCDEEE8),
+    primary = Color(0xFF9DA9F5), onPrimary = Color(0xFF16207A),
+    primaryContainer = Color(0xFF2C3566), onPrimaryContainer = Color(0xFFDCE2F5),
+    secondary = Color(0xFFB4BACB), onSecondary = Color(0xFF262B38),
+    secondaryContainer = Color(0xFF2A3142), onSecondaryContainer = Color(0xFFD5DBEA),
+    tertiary = Color(0xFFF0B755), onTertiary = Color(0xFF3F2A00),
+    tertiaryContainer = Color(0xFF4A3510), onTertiaryContainer = Color(0xFFFBE8C8),
     error = Color(0xFFFFB4AB), onError = Color(0xFF690005),
     errorContainer = Color(0xFF7A1014), onErrorContainer = Color(0xFFFFDAD6),
-    background = Color(0xFF111218), onBackground = Color(0xFFE3E3EC),
-    surface = Color(0xFF111218), onSurface = Color(0xFFE3E3EC),
-    surfaceVariant = Color(0xFF45475A), onSurfaceVariant = Color(0xFFC5C6D6),
-    surfaceTint = Color(0xFFBCC2FF),
-    surfaceBright = Color(0xFF37383F), surfaceDim = Color(0xFF111218),
-    surfaceContainerLowest = Color(0xFF0C0D12), surfaceContainerLow = Color(0xFF191A21),
-    surfaceContainer = Color(0xFF1D1E26), surfaceContainerHigh = Color(0xFF272831),
-    surfaceContainerHighest = Color(0xFF32333C),
-    outline = Color(0xFF8E90A0), outlineVariant = Color(0xFF3C3E4C),
-    inverseSurface = Color(0xFFE3E3EC), inverseOnSurface = Color(0xFF2F3038), inversePrimary = Color(0xFF4F5BD5),
+    background = Color(0xFF12151C), onBackground = Color(0xFFE4E7EE),
+    surface = Color(0xFF12151C), onSurface = Color(0xFFE4E7EE),
+    surfaceVariant = Color(0xFF2A3040), onSurfaceVariant = Color(0xFFA3AABA),
+    surfaceTint = Color(0xFF9DA9F5),
+    surfaceBright = Color(0xFF333A4A), surfaceDim = Color(0xFF12151C),
+    surfaceContainerLowest = Color(0xFF1E2430), surfaceContainerLow = Color(0xFF1A1F2A),
+    surfaceContainer = Color(0xFF222836), surfaceContainerHigh = Color(0xFF262D3A),
+    surfaceContainerHighest = Color(0xFF2E3544),
+    outline = Color(0xFF7A8194), outlineVariant = Color(0xFF2C3342),
+    inverseSurface = Color(0xFFE4E7EE), inverseOnSurface = Color(0xFF2C303A), inversePrimary = Color(0xFF4A5BD4),
     scrim = Color.Black,
 )
 
@@ -100,7 +100,7 @@ private val LightSemantic = DshSemantic(
     warn = Color(0xFFB25E00), warnContainer = Color(0xFFFFEBD3), onWarnContainer = Color(0xFF4A2600),
     info = Color(0xFF3B5BDB), infoContainer = Color(0xFFE3E8FF), onInfoContainer = Color(0xFF14246B),
     danger = Color(0xFFC62828), dangerContainer = Color(0xFFFFE2DE), onDangerContainer = Color(0xFF5C0006),
-    codeBg = Color(0xFFF1F2F8), codeHeader = Color(0xFFE6E7F0),
+    codeBg = Color(0xFFF2F4F9), codeHeader = Color(0xFFE6EAF2),
 )
 
 private val DarkSemantic = DshSemantic(
@@ -108,7 +108,7 @@ private val DarkSemantic = DshSemantic(
     warn = Color(0xFFFFB866), warnContainer = Color(0xFF3F2A10), onWarnContainer = Color(0xFFFFDDB5),
     info = Color(0xFF9FB2FF), infoContainer = Color(0xFF222B52), onInfoContainer = Color(0xFFDCE2FF),
     danger = Color(0xFFFF8A80), dangerContainer = Color(0xFF4A1416), onDangerContainer = Color(0xFFFFDAD6),
-    codeBg = Color(0xFF16171E), codeHeader = Color(0xFF20212A),
+    codeBg = Color(0xFF161A23), codeHeader = Color(0xFF20252F),
 )
 
 val LocalDshSemantic = staticCompositionLocalOf { LightSemantic }
@@ -144,11 +144,11 @@ private val DshTypography = Typography().let { t ->
 }
 
 private val DshShapes = Shapes(
-    extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    extraSmall = RoundedCornerShape(14.dp),   // 输入框（OutlinedTextField 默认用它）
+    small = RoundedCornerShape(16.dp),
+    medium = RoundedCornerShape(24.dp),       // 卡片
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp),   // 底部弹层 / 对话框
 )
 
 /** 解析主题设置：mode = system | light | dark；旧版本存的 "dynamic" 视为跟随系统 + 壁纸取色。 */
@@ -192,6 +192,18 @@ object DshColors {
     val warnBg: Color @Composable @ReadOnlyComposable get() = LocalDshSemantic.current.warnContainer
     val info: Color @Composable @ReadOnlyComposable get() = LocalDshSemantic.current.info
     val infoBg: Color @Composable @ReadOnlyComposable get() = LocalDshSemantic.current.infoContainer
+}
+
+/** 页面底色：柔和灰蓝渐变（浅 #E9ECF3→#DDE2EC，深 #12151C→#1A1F2A）。 */
+object DshBg {
+    val lightTop = Color(0xFFE9ECF3); val lightBottom = Color(0xFFDDE2EC)
+    val darkTop = Color(0xFF12151C); val darkBottom = Color(0xFF1A1F2A)
+    /** 主色描边（选中卡片）、禁用主按钮灰。 */
+    val selectedBorder = Color(0xFF8C9BE0); val disabledButton = Color(0xFFC9CED8); val disabledButtonDark = Color(0xFF353C4B)
+    val amber = Color(0xFFD9951F)
+    @Composable @ReadOnlyComposable fun isDark(): Boolean = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
+    @Composable @ReadOnlyComposable fun brush(): androidx.compose.ui.graphics.Brush =
+        if (isDark()) androidx.compose.ui.graphics.Brush.verticalGradient(listOf(darkTop, darkBottom)) else androidx.compose.ui.graphics.Brush.verticalGradient(listOf(lightTop, lightBottom))
 }
 
 /** 文本样式小工具：等宽代码。 */

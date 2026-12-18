@@ -155,7 +155,7 @@ fun SettingsScreen() {
                 RowDivider()
                 LinkRow(Icons.Default.Star, L.t("觉得好用？去 GitHub 点个 Star ⭐", "Like it? Star it on GitHub ⭐"), PROJECT_URL, highlight = true)
                 RowDivider()
-                LinkRow(Icons.Default.Dns, L.t("服务器扩展包说明（凭据 / 连接器 / 终端 / 服务器浏览器）", "Server companion guide (credentials, connectors, terminal, server browser)"), com.qdmz.dsh.core.DshCompanion.DOCS_URL)
+                LinkRow(Icons.Default.Dns, L.t("服务器扩展包说明（凭据 / 连接器 / 终端 / Agent 协作群 / 服务器浏览器）", "Server companion guide (credentials, connectors, terminal, agent groups, server browser)"), com.qdmz.dsh.core.DshCompanion.DOCS_URL)
                 RowDivider()
                 LinkRow(Icons.Default.Forum, L.t("渠道插件 dsh-mobile-channels（飞书 / 企业微信等）", "Channels plugin dsh-mobile-channels (Feishu, WeCom, …)"), CHANNELS_URL)
             }

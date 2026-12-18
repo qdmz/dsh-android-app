@@ -36,6 +36,9 @@ sealed interface Route {
     data object MsgChannels : Route
     data class MsgChannel(val id: String, val title: String = "") : Route
     data object QqBot : Route
+    data object Agents : Route
+    data object Groups : Route
+    data class Group(val id: String, val title: String = "") : Route
 }
 
 object Nav {

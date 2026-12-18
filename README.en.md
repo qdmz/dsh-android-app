@@ -3,9 +3,17 @@ English | [简体中文](README.md)
 # DSH Mobile (Android)
 
 A native Android client for [DeepSeek Harness (DSH)](https://github.com/WNLUO/dsh-mobile-plugin), built with Kotlin, Jetpack Compose and Material 3.
-Pair your phone with DSH running on your computer or server over an end-to-end encrypted channel, then chat, approve tool calls, and manage plugins, model channels, messaging channels, MCP servers, skills, host settings, schedules, workspaces and Git — all from the app.
+Pair your phone with DSH running on your computer or server over an end-to-end encrypted channel, then chat, approve tool calls, and manage plugins, model channels, messaging channels, MCP servers, skills, host settings, schedules, workspaces and Git, and **start a group** of agents (Claude Code, Codex, Gemini CLI, Qwen Code, OpenCode, Pi and DSH) working on one goal — all from the app.
 
 ## Screenshots
+
+**v1.0.13 UI + multi-agent groups** (soft blue-grey gradient, white 24dp cards, pill chips; light / dark):
+
+| Start a group | Agents | Group progress · approval | Conclusion (dark) |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/v1.0.13/24-new-group-en-light.png" width="200" alt="Start a group"> | <img src="docs/screenshots/v1.0.13/23-agents-en-light.png" width="200" alt="Agents"> | <img src="docs/screenshots/v1.0.13/25-group-progress-light.png" width="200" alt="Group progress"> | <img src="docs/screenshots/v1.0.13/26-group-done-dark.png" width="200" alt="Conclusion"> |
+
+Earlier versions:
 
 > The v1.0.9 UI in light and dark, plus the v1.0.10 message-channel screens, the v1.0.11 QQ bot page / "running but not registered" notice and the v1.0.12 QQ page states. Images are rendered by the repo's Compose screenshot tests (Robolectric + Roborazzi) with sample data, not a live host. Early real-device photos (Chinese UI) are in [docs/screenshots/device-v1.0.1](docs/screenshots/device-v1.0.1).
 
@@ -72,6 +80,7 @@ Connection order: LAN/direct addresses first, provider HTTP routes next, relay a
 
 **Release highlights**
 
+- **v1.0.13:** **multi-agent groups** + **Agents** page + a new look. *Start a group* bottom sheet (Sessions top bar / New-session dialog / Groups page): write a goal → *Split the work* (the lead splits it into N parts, each member does one, the lead sums up) or *Each answers* (members can't see each other; the lead merges one conclusion) → pick enabled agents → per-member permission (auto edit / ask each time / read-only) → folder → Start. The *Group* page shows a card per member (status, live output, Allow / Reject for plans), the final conclusion, and Cancel (kills the whole process group). *Agents* (drawer → Host): scans the server for Claude Code / Codex CLI / Gemini CLI / Qwen Code / OpenCode / Pi / DSH (version · local · command available, enable switch, default permission, a hello test) and adds custom agents (any command template, or an OpenAI-compatible HTTP endpoint; secrets stay in the server vault). Needs companion 1.0.8 with `--agents`; when it's missing or old the app shows the install / upgrade command, and plain DSH can still start a DSH-only "group" (a new session). Every screen moves to the soft blue-grey gradient, white 24dp cards, pill chips / dropdowns and 56dp primary buttons (light + dark).
 - **v1.0.12:** fixes the QQ bot page showing only "loaded, but not configured" with no QR code or form when the server's channels plugin is old (0.2.0 / 0.2.1): the app reads the plugin version and feature flags and shows "server plugin needs 0.2.2+" with a copyable upgrade command; the AppID / AppSecret form is always shown once the official plugin is loaded; the QR section has a "Generate QR code" button with the real error and Retry on failure; status words are localized. Companion plugin 0.2.3's installer handles the `/opt/dsh-mobile` + `DSH_MOBILE_PROFILE_NODE_MODULES` layout.
 - **v1.0.11:** fixes the Message channels screen showing `service-unknown` and telling you to install into `web` when DSH runs another profile (e.g. the headless mobile host's `mobile`): the install command is now plugin 0.2.2's script (detects the profile) plus a manual command; the probe tells "not loaded / loaded but not registered / failed to load" apart and fills in the profile when it can; standby hosts say which DSH process runs the channels; no more hard-coded web profile in the text. New **QQ bot page** (official plugin @tencent-connect/dsh-qqbot, needs channels plugin 0.2.2): QR binding (drawn on the phone, auto-polling) or write-only AppID / AppSecret, then @mention / streaming / access modes / pair codes / unbind, hot reload without restarting DSH.
 - **v1.0.10:** **Message channels** screen for the DSH plugin [dsh-mobile-channels](https://github.com/qdmz/dsh-mobile-channels): capability probe (install command when the plugin is missing), channel list with enable switches, QR binding for WeChat ClawBot / Feishu / WeCom (QR rendered locally + PIN), per-channel config forms (write-only credentials), pair codes and access mode, IM approvals with Approve / Reject, logs and test send; channel types come from the plugin, so new ones appear automatically.
@@ -98,6 +107,8 @@ Connection order: LAN/direct addresses first, provider HTTP routes next, relay a
 | Server browser | (companion `--browser`) A headed Chromium on the server: live view, tap / type / scroll, address bar, resolution; one tap adds Playwright MCP to DSH so the agent shares the same browser and cookies |
 | Credentials | (companion `--credentials`; phone-only entries work without it) Credential vault: site / user / password / TOTP / note with three storage modes (phone only / server / both), Android Keystore encryption + biometric or screen-lock check; the agent signs in via `fill_login` in the server browser without ever seeing passwords; phone-only secrets are released once after you approve on the phone; approvals and audit tabs |
 | Connectors | (companion `--connectors`) GitHub, Gmail, Google Drive, Aliyun Drive: connect, test, disconnect, add to DSH in one tap; tokens live only in the server vault |
+| Groups | (companion `--agents`) *Start a group*: goal, split / each-answers, who joins (enabled agents), per-member permission (auto edit / ask / read-only), folder; group page with member status and live output, plan approvals, conclusion, cancel; approval reminder when you're elsewhere; plain DSH can only bring DSH (a new session) |
+| Agents | (companion `--agents`) Scan Claude Code / Codex CLI / Gemini CLI / Qwen Code / OpenCode / Pi / DSH; enable, default permission, test (hello + latency); custom agents: command template (`{prompt}` as an argument or via stdin, extra args for write / read-only, env vars with secrets in the server vault) or OpenAI-compatible HTTP (base URL / model / API key) |
 | Terminal | (companion `--terminal`) Server shell over the DSH encrypted channel (xterm.js): tabs, key bar, copy/paste, font size, landscape, auto-reconnect with output replay — no SSH port needed |
 | Appearance | Light / Dark / System switch, wallpaper colors on Android 12+ (off by default), Simplified Chinese / English, orientation, single-pane / two-pane layout |
 | Message channels | (Needs the DSH plugin dsh-mobile-channels) WeCom / Feishu / WeChat ClawBot / DingTalk / Telegram / QQ…: channel list (status, enable switch, in/out counters, pending-approval badge, WeChat 24h window warning), add channel (types from the plugin's /info, new types appear automatically; QQ opens the official-plugin install guide), QR binding (rendered locally, auto-refreshed, WeChat PIN), config forms (write-only credentials: shown as "set", blank keeps them), access mode and one-time pair codes, IM approvals with Approve / Reject (3 s refresh) plus recent decisions, logs, test send, sessions (open in chat), delete; shows the install command instead of an error when the plugin is missing |
@@ -125,12 +136,15 @@ Connection order: LAN/direct addresses first, provider HTTP routes next, relay a
 | `--credentials` | Credentials page: credential vault (phone only / server / both, biometric-protected, approvals and audit) | `mcp__credentials__list_sites` / `fill_login` (signs in inside the server browser without seeing passwords) |
 | `--connectors` | Connectors page: connect, test, disconnect GitHub, Gmail, Google Drive, Aliyun Drive and add them to DSH | `mcp__github__*`, `mcp__gmail__*`, `mcp__gdrive__*`, `mcp__aliyundrive__*` |
 | `--terminal` | Terminal page: server shell (tabs, key bar, copy/paste, font size, reconnect) without opening an SSH port | — |
+| `--agents` (1.0.8+) | Agents and Groups pages: multi-agent split / each-answers, permissions and approvals | — |
 | `--browser` (root) | Server browser page | `mcp__browser__*` (Playwright) |
 
 ```bash
-# all modules (credentials, connectors, terminal, server browser)
+# all modules (credentials, connectors, terminal, agents/groups, server browser)
 curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | sudo bash -s -- --all
-# only some modules (no arguments = --credentials --connectors)
+# already installed: upgrade and add agents/groups (keeps installed modules, vault and pairing)
+curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | sudo bash -s -- --agents
+# only some modules (fresh install without arguments = --credentials --connectors --agents)
 curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | sudo bash -s -- --credentials --terminal
 # if jsDelivr is unreachable, use GitHub
 curl -fsSL https://raw.githubusercontent.com/qdmz/dsh-android-app/main/host-tools/companion/install.sh | sudo bash -s -- --all
@@ -138,7 +152,9 @@ curl -fsSL https://raw.githubusercontent.com/qdmz/dsh-android-app/main/host-tool
 curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | bash -s -- --credentials --connectors --terminal
 ```
 
-Manage it with `dsh-companion status | restart | logs | reset-pairing | register-dsh | uninstall`. Every port binds to 127.0.0.1 only (hub 8932, terminal 8933) and the phone reaches them through the encrypted preview channel; the app pairs with the companion automatically the first time you open one of its pages. Plugin form (no root, but the vault shares the agent's OS user, so isolation is weaker): install spec `github:qdmz/dsh-android-app#path:/host-tools/companion/plugin` from DSH web's Plugins page.
+With a root install, group agents run as `--agent-user NAME` (default: the user before sudo; root if you ran the installer as root) — claude / codex / gemini / qwen / opencode / pi / dsh must be on that user's PATH and logged in.
+
+Manage it with `dsh-companion status | restart | logs | reset-pairing | register-dsh | uninstall`. Every port binds to 127.0.0.1 only (hub 8932, terminal 8933, the root-install agents service 8934) and the phone reaches them through the encrypted preview channel; the app pairs with the companion automatically the first time you open one of its pages. Plugin form (no root, but the vault shares the agent's OS user, so isolation is weaker): install spec `github:qdmz/dsh-android-app#path:/host-tools/companion/plugin` from DSH web's Plugins page.
 
 Without the package those pages show "needs the companion package" with copy-ready install commands instead of errors. The pure-Node modules also come as a no-root DSH plugin. See [host-tools/companion/README.en.md](host-tools/companion/README.en.md) (GitHub / Google OAuth client / Aliyun Open Platform setup, Baidu Netdisk feasibility).
 

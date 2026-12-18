@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -61,6 +62,7 @@ fun DshRoot() {
     LaunchedEffect(Unit) { UpdateState.silentCheck() }
     DshTheme(theme, dynamicColor) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+          Box(Modifier.fillMaxSize().background(com.qdmz.dsh.ui.theme.DshBg.brush())) {
             val pendingPair by AppState.pendingPairText.collectAsState()
             if (host == null || pendingPair != null || Nav.top == Route.Pair) {
                 if (Nav.top == Route.SelfTest) SelfTestScreen() else PairScreen(initialText = pendingPair)
@@ -73,6 +75,7 @@ fun DshRoot() {
             val upd by UpdateState.available.collectAsState()
             val show by UpdateState.showDialog.collectAsState()
             if (show) upd?.let { r -> UpdateDialog(r) { UpdateState.showDialog.value = false } }
+          }
         }
     }
 }
@@ -82,6 +85,7 @@ private data class DrawerItem(val zh: String, val en: String, val icon: ImageVec
 private val drawerItems = listOf(
     DrawerItem("概览", "Overview", Icons.Default.Dashboard, Route.Home, 0),
     DrawerItem("会话", "Sessions", Icons.Default.Forum, Route.Sessions, 0),
+    DrawerItem("协作群", "Agent groups", Icons.Default.Groups, Route.Groups, 0),
     DrawerItem("工作区与文件", "Workspaces & files", Icons.Default.Folder, Route.Workspaces, 0),
     DrawerItem("内置浏览器", "Browser", Icons.Default.Language, Route.Browser, 0),
     DrawerItem("服务器浏览器", "Server browser", Icons.Default.Computer, Route.ServerBrowser, 0),
@@ -89,6 +93,7 @@ private val drawerItems = listOf(
     DrawerItem("凭据", "Credentials", Icons.Default.Key, Route.Credentials, 0),
     DrawerItem("连接器", "Connectors", Icons.Default.Link, Route.Connectors, 0),
     DrawerItem("定时任务", "Schedules", Icons.Default.Schedule, Route.Schedules, 0),
+    DrawerItem("Agent 管理", "Agents", Icons.Default.SmartToy, Route.Agents, 1),
     DrawerItem("插件管理", "Plugins", Icons.Default.Extension, Route.Plugins, 1),
     DrawerItem("模型与渠道", "Models & channels", Icons.Default.Hub, Route.Channels, 1),
     DrawerItem("消息通道", "Message channels", Icons.Default.Sms, Route.MsgChannels, 1),
@@ -245,6 +250,9 @@ private fun RouteContent(r: Route) {
         Route.MsgChannels -> MsgChannelsScreen()
         is Route.MsgChannel -> key(r.id) { MsgChannelScreen(r.id, r.title) }
         Route.QqBot -> QqBotScreen()
+        Route.Agents -> AgentsScreen()
+        Route.Groups -> GroupsScreen()
+        is Route.Group -> key(r.id) { GroupScreen(r.id, r.title) }
     }
 }
 

@@ -28,6 +28,20 @@ object DshCompanion {
         return "curl -fsSL $url | ${if (sudo) "sudo " else ""}bash" + (if (args.isNotBlank()) " -s -- $args" else "")
     }
 
+    /** Agent 管理 / 协作群需要的扩展包最低版本。 */
+    const val AGENTS_MIN_VERSION = "1.0.8"
+
+    /** 升级扩展包并装上 agents 模块（重新运行安装器会保留已装模块）。 */
+    fun agentsCommand(github: Boolean = false, sudo: Boolean = true) = installCommand(listOf("agents"), github, sudo)
+
+    /** a ≥ b（数字段逐段比较，忽略 -后缀）。 */
+    fun versionAtLeast(a: String, b: String): Boolean {
+        fun parts(v: String) = v.trim().removePrefix("v").substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
+        val x = parts(a); val y = parts(b)
+        for (i in 0 until maxOf(x.size, y.size)) { val d = (x.getOrElse(i) { 0 }) - (y.getOrElse(i) { 0 }); if (d != 0) return d > 0 }
+        return true
+    }
+
     fun mcpUrl(name: String, port: Int = HUB_PORT) = "http://127.0.0.1:$port/mcp/$name"
 
     fun mcpEntry(url: String): Map<String, Any?> = linkedMapOf("transport" to "streamable-http", "url" to url, "enabled" to true, "toolLoading" to "eager", "startupTimeoutMs" to 60_000)
@@ -47,7 +61,16 @@ object DshCompanion {
         val pending: Int = 0,
         val error: String = "",
         val raw: JsonObject? = null,
-    )
+        val features: List<String> = emptyList(),
+        val agentsInstalled: Boolean = false,
+        val agentsUp: Boolean = false,
+        val agentsUser: String = "",
+    ) {
+        /** Agent 管理 + 协作群可用（扩展包 ≥1.0.8 且 agents 模块在线）。 */
+        val hasAgents: Boolean get() = "agents" in features || agentsUp
+        /** 扩展包版本太旧（没有 agents 模块的概念）。 */
+        val agentsTooOld: Boolean get() = installed && !versionAtLeast(version, AGENTS_MIN_VERSION) && !agentsInstalled
+    }
 
     fun parseStatus(j: JsonObject?): Status {
         if (j == null || j.str("service") != "dsh-mobile-companion") return Status(false, error = Tr.t("8932 端口上不是 DSH Mobile Companion", "Port 8932 isn't DSH Mobile Companion"), raw = j)
@@ -57,6 +80,7 @@ object DshCompanion {
             credentials = m.bool("credentials"), connectors = m.bool("connectors"),
             terminalInstalled = m.o("terminal").bool("installed"), terminalUp = m.o("terminal").bool("up"), terminalPort = m.o("terminal").int("port", TERM_PORT),
             browserCdp = m.o("browser").bool("cdp"), browserMcp = m.o("browser").bool("mcp"), pending = j.int("pendingRequests"), raw = j,
+            features = j.strs("features"), agentsInstalled = m.o("agents").bool("installed"), agentsUp = m.o("agents").bool("up"), agentsUser = m.o("agents").str("user"),
         )
     }
 
@@ -65,12 +89,13 @@ object DshCompanion {
     /** 经预览代理（本机端口）访问 hub。阻塞调用，放 IO 线程。 */
     class Client(private val base: String, @Volatile var token: String? = null) {
         private val http = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(40, TimeUnit.SECONDS).proxy(java.net.Proxy.NO_PROXY).build()
+        private val slowHttp = http.newBuilder().readTimeout(200, TimeUnit.SECONDS).build()
         private val jsonType = "application/json; charset=utf-8".toMediaType()
 
-        fun call(method: String, path: String, body: Map<String, Any?>? = null): JsonObject {
+        fun call(method: String, path: String, body: Map<String, Any?>? = null, slow: Boolean = false): JsonObject {
             val rb = if (method == "GET" || method == "DELETE") null else (body?.let { jsonOf(*it.toList().toTypedArray()).toString() } ?: "{}").toRequestBody(jsonType)
             val req = Request.Builder().url(base + path).method(method, rb).apply { token?.let { header("x-companion-token", it) } }.build()
-            http.newCall(req).execute().use { r ->
+            (if (slow) slowHttp else http).newCall(req).execute().use { r ->
                 val text = r.body?.string() ?: ""
                 val j = parseJsonOrNull(text).obj()
                 if (r.code == 502 && text.contains("<html", true)) throw HttpError(502, null, Tr.t("宿主上 8932 端口没有服务（扩展包未安装或未启动）", "Nothing on port 8932 on the host (companion not installed or not running)"))
@@ -94,6 +119,22 @@ object DshCompanion {
         fun connectors(): List<JsonObject> = call("GET", "/api/connectors").objs("items")
         fun connector(id: String, action: String, body: Map<String, Any?> = emptyMap()): JsonObject = call("POST", "/api/connectors/$id/$action", body)
         fun terminalTicket(): JsonObject = call("POST", "/api/terminal/ticket")
+
+        // ---- Agent 管理 / 协作群（1.0.8+，见 agents-group-api.md）----
+        fun agents(): JsonObject = call("GET", "/api/agents")
+        fun scanAgents(): JsonObject = call("POST", "/api/agents/scan", slow = true)
+        fun saveAgent(body: Map<String, Any?>): JsonObject = call("POST", "/api/agents" + (body["id"]?.toString()?.takeIf { it.isNotBlank() }?.let { "/$it" } ?: ""), body).o("agent") ?: jsonOf()
+        fun deleteAgent(id: String) { call("DELETE", "/api/agents/$id") }
+        fun testAgent(id: String, prompt: String? = null): JsonObject = call("POST", "/api/agents/$id/test", mapOf("prompt" to prompt), slow = true)
+        fun groups(): List<JsonObject> = call("GET", "/api/groups").objs("items")
+        fun group(id: String): JsonObject = call("GET", "/api/groups/$id").o("group") ?: jsonOf()
+        fun createGroup(goal: String, mode: String, members: List<Pair<String, String>>, cwd: String?, leadAgentId: String?): JsonObject =
+            call("POST", "/api/groups", mapOf("goal" to goal, "mode" to mode, "members" to members.map { mapOf("agentId" to it.first, "permission" to it.second) },
+                "cwd" to cwd?.ifBlank { null }, "leadAgentId" to leadAgentId)).o("group") ?: jsonOf()
+        fun groupEvents(id: String, since: Long): JsonObject = call("GET", "/api/groups/$id/events?since=$since")
+        fun cancelGroup(id: String): JsonObject = call("POST", "/api/groups/$id/cancel").o("group") ?: jsonOf()
+        fun approveGroup(id: String, itemId: String, allow: Boolean): JsonObject = call("POST", "/api/groups/$id/approve", mapOf("itemId" to itemId, "allow" to allow)).o("group") ?: jsonOf()
+        fun deleteGroup(id: String) { call("DELETE", "/api/groups/$id") }
     }
 
     /** 当前设置里 mcp-manager 的 servers.<name>。null = 没有 mcp-manager。 */

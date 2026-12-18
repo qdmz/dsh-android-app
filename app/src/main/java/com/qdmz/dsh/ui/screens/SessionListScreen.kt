@@ -58,6 +58,7 @@ fun SessionListScreen(archived: Boolean) {
     var topMenu by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     var moveFor by remember { mutableStateOf<JsonObject?>(null) }
+    var showGroup by remember { mutableStateOf(false) }
 
     fun load(silent: Boolean = false) {
         if (!silent) loading = true
@@ -100,6 +101,7 @@ fun SessionListScreen(archived: Boolean) {
         subtitle = if (archived) null else if (connected) L.t("● 已连接", "● Connected") else L.t("○ 连接中…（轮询）", "○ Connecting… (polling)"),
         navigationIcon = if (archived) null else ({ DrawerButton() }),
         actions = {
+            if (!archived) IconButton(onClick = { showGroup = true }) { Icon(Icons.Default.GroupAdd, L.t("拉一个群", "Start a group")) }
             IconButton(onClick = { searching = !searching; if (!searching) query = "" }) { Icon(Icons.Default.Search, L.t("搜索", "Search")) }
             IconButton(onClick = { topMenu = true }) { Icon(Icons.Default.MoreVert, L.t("更多", "More")) }
             DropdownMenu(topMenu, { topMenu = false }) {
@@ -183,7 +185,8 @@ fun SessionListScreen(archived: Boolean) {
     if (confirmClear) ConfirmDialog(L.t("清空已归档", "Clear archived"), L.t("将永久删除所有已归档会话（宿主侧不可恢复）。", "Permanently deletes all archived sessions on the host (cannot be undone)."), L.t("清空", "Clear"), true, { confirmClear = false }) {
         scope.act(ctx, L.t("已清空", "Cleared"), { load() }) { api.clearArchived() }
     }
-    if (showNew) NewSessionDialog(onDismiss = { showNew = false }) { cwd, preset ->
+    if (showGroup) NewGroupSheet(onDismiss = { showGroup = false })
+    if (showNew) NewSessionDialog(onDismiss = { showNew = false }, onGroup = { showNew = false; showGroup = true }) { cwd, preset ->
         scope.act(ctx) {
             val r = api.newSession(cwd, preset)
             val id = r.str("sessionId")
@@ -212,7 +215,7 @@ internal fun SessionRow(s: JsonObject, snippet: String?, onClick: () -> Unit, on
     }
     ListItem(
         modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onLong),
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
+        colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
         leadingContent = {
             Surface(color = avatarBg, shape = androidx.compose.foundation.shape.CircleShape, modifier = Modifier.size(42.dp)) {
                 Box(contentAlignment = Alignment.Center) {
@@ -257,7 +260,7 @@ internal fun SessionRow(s: JsonObject, snippet: String?, onClick: () -> Unit, on
 
 /** 新建会话：选工作区（或手填目录）+ 可选 Agent 预设。 */
 @Composable
-fun NewSessionDialog(onDismiss: () -> Unit, onCreate: (cwd: String?, preset: String?) -> Unit) {
+fun NewSessionDialog(onDismiss: () -> Unit, onGroup: (() -> Unit)? = null, onCreate: (cwd: String?, preset: String?) -> Unit) {
     val api = AppState.api ?: return
     val ws = rememberLoader { api.workspaces().objs("items") }
     val presets = rememberLoader { try { api.agentPresets().objs("presets") } catch (_: Exception) { emptyList() } }
@@ -283,6 +286,12 @@ fun NewSessionDialog(onDismiss: () -> Unit, onCreate: (cwd: String?, preset: Str
                                 Column { Text(w.str("title").ifBlank { p.substringAfterLast('/') }); Text(p, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                             }
                         }
+                    }
+                }
+                if (onGroup != null) {
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = onGroup, shape = androidx.compose.foundation.shape.RoundedCornerShape(50)) {
+                        Icon(Icons.Default.GroupAdd, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(L.t("改为拉一个群（多个 Agent）…", "Start a group instead (several agents)…"))
                     }
                 }
                 val pl = presets.state.data ?: emptyList()

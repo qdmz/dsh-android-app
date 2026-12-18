@@ -309,6 +309,8 @@ fun GlobalApprovalWatcher() {
     if (LocalVault.token(iid) == null) return
     val h = remember(iid) { CompanionHandle() }
     var pending by remember { mutableStateOf<JsonObject?>(null) }
+    var groupPending by remember { mutableStateOf<JsonObject?>(null) }
+    val groupSeen = remember { mutableStateListOf<String>() }
     val api = AppState.api ?: return
     LaunchedEffect(h) {
         while (true) {
@@ -318,6 +320,13 @@ fun GlobalApprovalWatcher() {
                     val list = try { withContext(Dispatchers.IO) { h.client?.requests() } } catch (_: Exception) { null }
                     if (pending == null) pending = list?.firstOrNull()
                     else if (list != null && list.none { it.str("id") == pending!!.str("id") }) pending = null
+                    // 协作群里等审批的成员（不在该群进度页时提醒一下）
+                    if (h.status?.hasAgents == true) {
+                        val gs = try { withContext(Dispatchers.IO) { h.client?.groups() } } catch (_: Exception) { null }
+                        val top = com.qdmz.dsh.ui.Nav.top
+                        val waiting = gs?.firstOrNull { it.int("pendingApprovals") > 0 && !(top is com.qdmz.dsh.ui.Route.Group && top.id == it.str("id")) && it.str("id") !in groupSeen }
+                        groupPending = waiting
+                    }
                 }
             }
             delay(if (h.phase == CompPhase.Ready) 5000 else 60000)
@@ -328,5 +337,13 @@ fun GlobalApprovalWatcher() {
         AlertDialog(onDismissRequest = {}, title = { Text(L.t("凭据审批", "Credential approval")) },
             text = { ApprovalCard(h, r) { pending = null } },
             confirmButton = { TextButton(onClick = { pending = null }) { Text(L.t("稍后", "Later")) } })
+    }
+    if (pending == null) groupPending?.let { g ->
+        AlertDialog(onDismissRequest = { groupSeen.add(g.str("id")); groupPending = null },
+            icon = { Icon(Icons.Default.Groups, null) },
+            title = { Text(L.t("协作群等你审批", "A group needs your approval")) },
+            text = { Text(L.t("「${g.str("goal").take(60)}」里有成员想改文件 / 执行命令，需要你允许。", "A member of \"${g.str("goal").take(60)}\" wants to change files / run commands.")) },
+            confirmButton = { TextButton(onClick = { groupSeen.add(g.str("id")); groupPending = null; com.qdmz.dsh.ui.Nav.push(com.qdmz.dsh.ui.Route.Group(g.str("id"), g.str("goal").take(30))) }) { Text(L.t("去看看", "Open")) } },
+            dismissButton = { TextButton(onClick = { groupSeen.add(g.str("id")); groupPending = null }) { Text(L.t("稍后", "Later")) } })
     }
 }

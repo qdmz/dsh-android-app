@@ -9,13 +9,16 @@ The app's core features only need **DSH + the WNLUO mobile plugin**. This option
 | `--credentials` | Credential vault + `dsh-credentials` MCP (`list_sites` / `fill_login`: the agent signs in inside the server browser without seeing passwords) | no | yes |
 | `--connectors` | Connector MCPs: GitHub, Gmail, Google Drive, Aliyun Drive | no | yes |
 | `--terminal` | Terminal: PTY over WebSocket (127.0.0.1:8933), the app's Terminal page | no (root installs can pick the login user) | yes (+ python3 stdlib) |
+| `--agents` | Agents + multi-agent groups (1.0.8+): scan Claude Code / Codex CLI / Gemini CLI / Qwen Code / OpenCode / Pi / DSH, custom CLI / OpenAI-compatible agents, split / each-answers groups, per-member auto / ask / readonly, approvals, cancel | no (root installs run it as `--agent-user`) | yes |
 | `--browser` | Server browser (Xvfb + Chromium + noVNC + Playwright MCP) = `host-tools/server-browser` | **yes** | no (system packages) |
 | `--channels` | Messaging channels (planned, not in this release) | — | — |
 
 ## Install
 
 ```bash
-# default: credentials + connectors
+# already installed: upgrade and add agents/groups (keeps installed modules, vault, pairing)
+curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | sudo bash -s -- --agents
+# fresh-install default: credentials + connectors + agents
 curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | sudo bash
 # pick modules
 curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | sudo bash -s -- --credentials --connectors --terminal
@@ -27,7 +30,7 @@ curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/comp
 
 If jsDelivr is blocked use `https://raw.githubusercontent.com/qdmz/dsh-android-app/main/host-tools/companion/install.sh`.
 
-- Upgrade: run the same command again (vault, config and pairing are kept). Add modules: re-run with all the modules you want.
+- Upgrade: run the installer again (vault, config, pairing **and previously installed modules** are kept since 1.0.8). Add modules: re-run with just the new ones (e.g. `--agents`).
 - The old server-browser command `…/host-tools/server-browser/install.sh | sudo bash` still works; `--browser` simply runs it. Pass its options with `--browser-opt`, e.g. `--browser-opt --with-proxy`, `--browser-opt "--preset tablet"` (`--with-proxy` also works directly).
 - Other options: `--terminal-user NAME` (defaults to the user who ran sudo), `--register-dsh`, `--port 8932`, `--terminal-port 8933`, `--mirror cn|global`, `--uninstall [--purge]`.
 - Needs Node.js ≥ 22; uses the system one (not an nvm copy under /home for root installs) or downloads it into `/opt/dsh-companion/node`.
@@ -75,6 +78,16 @@ Why built-in rather than a third-party Gmail/Drive MCP (e.g. google_workspace_mc
 
 **Baidu Netdisk (not in this release)** — feasible: the Open Platform allows individual developers, OAuth code / device-code flow (good for servers), 30-day access / 10-year refresh tokens, official list / search / chunked upload (precreate → superfile2 → create) / download (dlink with `User-Agent: pan.baidu.com`) APIs; creating share links isn't open to regular apps. Planned next, same approach as Aliyun Drive.
 
+## Agents & groups (--agents, 1.0.8+)
+
+- **Built-in agents**: scans PATH (plus `~/.local/bin`, `~/.npm-global/bin`, `~/.bun/bin`, `~/.opencode/bin`, nvm bins, …) for `claude`, `codex`, `gemini`, `qwen`, `opencode`, `pi`, `dsh` and reads `--version`. The DSH member runs `dsh headless` (the plugin form uses the host's own bin.js).
+- **Custom agents**: `type=cli` command template (e.g. `mycli -p {prompt}`; `{prompt}` becomes one argument, without it the prompt goes to stdin; `{cwd}` = working dir; no shell), extra args for write / read-only, env vars (secret values go to the encrypted vault), timeout; `type=openai` any OpenAI-compatible Chat Completions endpoint (baseUrl, model, apiKey in the vault) — text only, always read-only.
+- **Groups**: `split` — the lead splits the goal into N parts (N = members), each does one, the lead sums up; `parallel` — every member answers independently (they can't see each other), the lead merges one conclusion. The lead always runs read-only.
+- **Permissions**: `auto` uses write flags (claude `--permission-mode acceptEdits`, codex `--full-auto`, gemini `--approval-mode auto_edit`, qwen `auto-edit`, opencode default build agent, dsh `workspace-write`); `readonly` uses read-only flags (claude `plan`, codex `--sandbox read-only`, gemini `default`, qwen `plan`, opencode `--agent plan`, pi `--tools read,grep,find,ls`, dsh `read-only`); `ask` first runs read-only to produce a plan → approval in the app → on Allow the plan is carried out with write flags; Reject / 30 min without an answer keeps just the plan.
+- Each agent runs in its own process group, killed as a whole on timeout (default 30 min) or cancel; output is capped at 256 KB; group state lives in `<data dir>/agents/groups/*.json` (last 50 finished groups); unfinished groups are marked failed after a restart.
+- **Which user**: non-root installs and the plugin form run agents inside the hub as your user; a root install adds `dsh-companion-agents.service` (127.0.0.1:8934, `--agent-user`, default the user before sudo, root if you ran the installer as root). The hub forwards with a shared secret from `/etc/dsh-companion/agents.env`; data lives in that user's `~/.local/state/dsh-companion/agents`. Log the CLIs in as that user first (e.g. `claude`, `codex login`).
+- API (shared by the Android and HarmonyOS apps): `GET/POST /api/agents`, `POST /api/agents/scan`, `POST /api/agents/:id/test`, `POST/GET /api/groups`, `GET /api/groups/:id`, `GET /api/groups/:id/events?since=N` (poll or SSE), `POST /api/groups/:id/approve`, `POST /api/groups/:id/cancel`; capability probe: `features` in `GET /api/status` includes `agents` and `groups`.
+
 ## Terminal
 
 `--terminal` runs a PTY service on 127.0.0.1:8933 (Python stdlib `pty` helper, no node-pty build; xterm.js 5.5 bundled). The app connects through the encrypted preview channel with an HMAC ticket issued by 8932 (12 h, only for the paired phone). Server-side sessions survive disconnects for 10 minutes and replay recent output on reconnect.
@@ -85,8 +98,9 @@ Why built-in rather than a third-party Gmail/Drive MCP (e.g. google_workspace_mc
 |---|---|
 | 127.0.0.1:8932 | Admin API (`/api/*`, paired token), MCP (`/mcp/credentials`, `/mcp/github`, `/mcp/gmail`, `/mcp/gdrive`, `/mcp/aliyundrive`), Google OAuth callback |
 | 127.0.0.1:8933 | Terminal page and PTY WebSocket (ticket) |
+| 127.0.0.1:8934 | Agents / groups service (root installs only; the hub forwards `/api/agents*`, `/api/groups*` with a shared secret) |
 | 127.0.0.1:6080 / 9222 / 8931 | Server browser module (viewer / CDP / Playwright MCP) |
 
 ## Development
 
-After changing `hub/`, `files/`, `uninstall.sh` or `../server-browser/install.sh`, run `bash host-tools/companion/build.sh` (syncs `plugin/hub` and rebuilds the embedded payload). CI runs `verify-payload.sh` and `test/smoke.mjs`.
+After changing `hub/`, `files/`, `uninstall.sh` or `../server-browser/install.sh`, run `bash host-tools/companion/build.sh` (syncs `plugin/hub` and rebuilds the embedded payload). CI runs `verify-payload.sh`, `test/smoke.mjs` and `node --test test/agents.test.mjs` (fake CLIs in `test/fake-agents` stand in for claude / codex / …: scan, custom agents, permission flags, split / parallel, ask approvals, timeouts, cancel killing the process group, HTTP / SSE, the root-layout proxy).
