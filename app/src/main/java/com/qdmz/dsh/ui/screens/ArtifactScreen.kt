@@ -1,0 +1,240 @@
+package com.qdmz.dsh.ui.screens
+
+import com.qdmz.dsh.ui.L
+
+import android.content.Intent
+import android.net.Uri
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.MediaController
+import android.widget.VideoView
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.FileProvider
+import com.qdmz.dsh.core.*
+import com.qdmz.dsh.data.AppState
+import com.qdmz.dsh.ui.Route
+import com.qdmz.dsh.ui.components.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+private const val MAX_ARTIFACT_BYTES = 128 * 1024 * 1024
+
+data class DownloadedArtifact(val file: File, val mediaType: String, val fileSize: Long, val truncated: Boolean)
+
+/**
+ * 产物文件页：从宿主（file/read 分段）或链接拉到手机缓存后预览——
+ * html 内嵌 WebView、mp4 内置播放器、图片大图、文本/Markdown 渲染，其它类型下载/分享/系统打开。
+ * 拉取失败明确报错（不再点了没反应）。
+ */
+@Composable
+fun ArtifactScreen(r: Route.Artifact) {
+    val api = AppState.api
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val name = r.name.ifBlank { r.path.substringBefore('?').substringAfterLast('/') }
+    val loader = rememberLoader(r.path) {
+        val dir = File(ctx.cacheDir, "artifacts").apply { mkdirs() }
+        val safe = name.replace(Regex("[^\\w.\\-\\u4e00-\\u9fa5]"), "_").ifBlank { "artifact.bin" }
+        val out = File(dir, safe)
+        if (r.path.startsWith("http://") || r.path.startsWith("https://")) {
+            withContext(Dispatchers.IO) {
+                val conn = java.net.URL(r.path).openConnection().apply { connectTimeout = 20000; readTimeout = 60000 }
+                val total = conn.contentLengthLong
+                if (total > MAX_ARTIFACT_BYTES) throw IllegalStateException(L.t("文件太大（${formatBytes(total)}），超过手机预览上限", "File too large (${formatBytes(total)}) for phone preview"))
+                conn.getInputStream().use { input -> out.outputStream().use { input.copyTo(it) } }
+                DownloadedArtifact(out, conn.contentType ?: "", if (total > 0) total else out.length(), false)
+            }
+        } else {
+            val a = api ?: throw IllegalStateException(L.t("未连接宿主，无法拉取文件", "Not connected to a host"))
+            val f = if (r.sessionId != null) try { a.readSessionFile(r.sessionId, r.path, MAX_ARTIFACT_BYTES) }
+                catch (_: Exception) { a.readFile(r.path, r.sessionId, MAX_ARTIFACT_BYTES) }
+                else a.readFile(r.path, null, MAX_ARTIFACT_BYTES)
+            withContext(Dispatchers.IO) { out.writeBytes(f.bytes) }
+            DownloadedArtifact(out, f.mediaType, f.fileSize, f.truncated)
+        }
+    }
+    ScreenScaffold(name, r.path, actions = {
+        IconButton(onClick = { favoriteNow(ctx, name, "", "file", r.path, r.sessionId ?: "") }) {
+            Icon(Icons.Default.StarBorder, L.t("收藏", "Favorite"))
+        }
+        val d = loader.state.data
+        IconButton(enabled = d != null, onClick = {
+            if (d == null) return@IconButton
+            scope.act(ctx) {
+                withContext(Dispatchers.IO) { saveToDownloads(ctx, name, d.file.readBytes(), mimeOf(name, d.mediaType)) }
+                toast(ctx, L.t("已保存到 下载/DSH/$name", "Saved to Download/DSH/$name"))
+            }
+        }) { Icon(Icons.Default.Download, L.t("保存到手机", "Save to phone")) }
+        IconButton(enabled = d != null, onClick = { if (d != null) shareArtifact(ctx, d.file, mimeOf(name, d.mediaType)) }) {
+            Icon(Icons.Default.Share, L.t("分享", "Share"))
+        }
+    }) { pad ->
+        LoadView(loader, Modifier.padding(pad)) { d ->
+            val kind = artifactKindOf(name.substringAfterLast('.', "").lowercase(), d.mediaType)
+            Column(Modifier.fillMaxSize()) {
+                Text(listOf(d.mediaType, formatBytes(if (d.fileSize >= 0) d.fileSize else d.file.length()),
+                    if (d.truncated) L.t("文件过大，仅拉取前 ${formatBytes(d.file.length())}", "Truncated to ${formatBytes(d.file.length())}") else "")
+                    .filter { it.isNotBlank() }.joinToString(" · "),
+                    Modifier.padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                when (kind) {
+                    ArtifactRef.Kind.HTML -> AndroidView(factory = { c ->
+                        WebView(c).apply {
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            webViewClient = WebViewClient()
+                            loadUrl(Uri.fromFile(d.file).toString())
+                        }
+                    }, modifier = Modifier.fillMaxSize())
+                    ArtifactRef.Kind.VIDEO, ArtifactRef.Kind.AUDIO -> Column(Modifier.fillMaxSize().padding(8.dp)) {
+                        AndroidView(factory = { c ->
+                            VideoView(c).apply {
+                                setVideoPath(d.file.absolutePath)
+                                setMediaController(MediaController(c).also { it.setAnchorView(this) })
+                                setOnPreparedListener { it.start() }
+                            }
+                        }, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+                        Text(L.t("点画面可暂停/拖动进度。播不了就用右上角保存或分享到其它播放器。", "Tap the video for controls. If it won't play, save or share it to another player."),
+                            Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
+                    }
+                    ArtifactRef.Kind.IMAGE -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                        coil.compose.AsyncImage(model = d.file, contentDescription = name,
+                            modifier = Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
+                    }
+                    ArtifactRef.Kind.TEXT -> {
+                        val text = remember(d) { decodeText(d.file.readBytes()) }
+                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(8.dp)) {
+                            if (text == null) Text(L.t("二进制内容，无法文本预览。", "Binary content."))
+                            else if (name.endsWith(".md", true)) MarkdownText(text)
+                            else CodeBlock(text.take(400_000), Highlighter.langOf(name))
+                        }
+                    }
+                    else -> Column(Modifier.fillMaxSize().padding(20.dp)) {
+                        Icon(fileIcon(name), null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.height(12.dp))
+                        Text(L.t("这类文件在 App 内不直接预览，可以保存到手机、用系统应用打开，或分享出去。", "This file type isn't previewed in-app. Save it, open with a system app, or share it."),
+                            style = MaterialTheme.typography.bodyMedium)
+                        Spacer(Modifier.height(16.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { openArtifact(ctx, d.file, mimeOf(name, d.mediaType)) }) { Text(L.t("系统打开", "Open")) }
+                            OutlinedButton(onClick = { shareArtifact(ctx, d.file, mimeOf(name, d.mediaType)) }) { Text(L.t("分享", "Share")) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fun mimeOf(name: String, mediaType: String): String {
+    if (mediaType.isNotBlank() && mediaType != "application/octet-stream") return mediaType.substringBefore(';')
+    return when (name.substringAfterLast('.', "").lowercase()) {
+        "mp4" -> "video/mp4"; "webm" -> "video/webm"; "mov" -> "video/quicktime"
+        "mp3" -> "audio/mpeg"; "wav" -> "audio/wav"; "m4a" -> "audio/mp4"
+        "html", "htm" -> "text/html"; "pdf" -> "application/pdf"
+        "png" -> "image/png"; "jpg", "jpeg" -> "image/jpeg"; "gif" -> "image/gif"; "webp" -> "image/webp"; "svg" -> "image/svg+xml"
+        "zip" -> "application/zip"; "json" -> "application/json"; "md", "txt", "log" -> "text/plain"
+        "apk" -> "application/vnd.android.package-archive"
+        else -> "application/octet-stream"
+    }
+}
+
+private fun artifactUri(ctx: android.content.Context, file: File): Uri =
+    FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", file)
+
+fun shareArtifact(ctx: android.content.Context, file: File, mime: String) {
+    try {
+        ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+            type = mime
+            putExtra(Intent.EXTRA_STREAM, artifactUri(ctx, file))
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }, file.name))
+    } catch (e: Exception) { toast(ctx, L.t("分享失败：", "Share failed: ") + e.message) }
+}
+
+fun openArtifact(ctx: android.content.Context, file: File, mime: String) {
+    try {
+        ctx.startActivity(Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(artifactUri(ctx, file), mime)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        })
+    } catch (e: Exception) {
+        toast(ctx, L.t("没有能打开这类文件的应用，可先保存到手机", "No app can open this file type; save it first"))
+    }
+}
+
+/** 会话产物列表：本会话所有产物文件，含宿主现状（大小/缺失），点开预览，可跳回来源消息。 */
+@Composable
+fun SessionArtifactsScreen(r: Route.SessionArtifacts) {
+    val api = AppState.api ?: return
+    val messages = SessionArtifactCache.messages(r.sessionId)
+    val arts = remember(r.sessionId, messages.size) { artifactsOfSession(messages) }
+    val loader = rememberLoader(r.sessionId) {
+        val paths = arts.filter { !it.isUrl }.map { it.path }
+        if (paths.isEmpty()) emptyMap() else try {
+            api.artifacts(r.sessionId, paths).objs("items").associateBy { it.str("path") }
+        } catch (_: Exception) { emptyMap() }
+    }
+    ScreenScaffold(L.t("会话产物", "Session artifacts"), L.t("${arts.size} 个文件", "${arts.size} files")) { pad ->
+        if (arts.isEmpty()) Box(Modifier.padding(pad)) {
+            EmptyBox(L.t("这个会话还没有识别到产物文件。对话里交付的 mp4/html/图片/文档会出现在这里。", "No artifacts yet. Delivered mp4/html/images/docs will show up here."),
+                Icons.Default.FolderOpen, L.t("产物", "Artifacts"))
+        } else LoadView(loader, Modifier.padding(pad)) { status ->
+            androidx.compose.foundation.lazy.LazyColumn {
+                items(arts.size) { i ->
+                    val a = arts[i]
+                    val st = status[a.path]
+                    val missing = st != null && st.str("status") != "ok"
+                    ListItem(
+                        modifier = Modifier.then(if (missing) Modifier else Modifier.clickableArtifact(a, r.sessionId)),
+                        leadingContent = { Icon(artifactIcon(a.kind), null, tint = if (missing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) },
+                        headlineContent = { Text(a.name, maxLines = 1) },
+                        supportingContent = {
+                            Text(listOf(
+                                if (missing) L.t("宿主上已不存在（${st?.str("status")}）", "Missing on host (${st?.str("status")})")
+                                else formatBytes(st?.longOrNull("size") ?: a.size ?: -1),
+                                formatTime(a.time), a.path).filter { it.isNotBlank() }.joinToString(" · "),
+                                style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                        },
+                        trailingContent = if (!missing) ({ Icon(Icons.Default.ChevronRight, null) }) else null)
+                    HorizontalDivider(Modifier.padding(start = 56.dp))
+                }
+            }
+        }
+    }
+}
+
+private fun Modifier.clickableArtifact(a: ArtifactRef, sessionId: String): Modifier =
+    this.clickable { com.qdmz.dsh.ui.Nav.push(Route.Artifact(a.path, a.name, sessionId)) }
+
+fun artifactIcon(kind: ArtifactRef.Kind) = when (kind) {
+    ArtifactRef.Kind.VIDEO -> Icons.Default.Movie
+    ArtifactRef.Kind.AUDIO -> Icons.Default.AudioFile
+    ArtifactRef.Kind.IMAGE -> Icons.Default.Image
+    ArtifactRef.Kind.HTML -> Icons.Default.Language
+    ArtifactRef.Kind.PDF -> Icons.Default.PictureAsPdf
+    ArtifactRef.Kind.ARCHIVE -> Icons.Default.FolderZip
+    ArtifactRef.Kind.TEXT -> Icons.Default.Description
+    ArtifactRef.Kind.OTHER -> Icons.Default.InsertDriveFile
+}
+
+/** 聊天页把当前消息表放这里，产物列表页据此识别（避免重复拉全量消息）。 */
+object SessionArtifactCache {
+    @Volatile private var bySession: Pair<String, List<kotlinx.serialization.json.JsonObject>>? = null
+    fun put(sessionId: String, messages: List<kotlinx.serialization.json.JsonObject>) { bySession = sessionId to messages }
+    fun messages(sessionId: String) = bySession?.takeIf { it.first == sessionId }?.second ?: emptyList()
+}

@@ -118,6 +118,9 @@ private fun AssistantBlock(m: JsonObject, api: DshApi, sessionId: String, onStep
             Spacer(Modifier.width(6.dp))
             Text(formatTime(m.long("time")), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
             Spacer(Modifier.weight(1f))
+            if (m.str("text").isNotBlank()) IconButton(onClick = { favoriteNow(ctx, "", m.str("text"), "text", "", sessionId) }, Modifier.size(28.dp)) {
+                Icon(Icons.Default.StarBorder, L.t("收藏", "Favorite"), Modifier.size(14.dp))
+            }
             if (m.str("text").isNotBlank()) IconButton(onClick = { clip.setText(AnnotatedString(m.str("text"))); toast(ctx, L.t("已复制", "Copied")) }, Modifier.size(28.dp)) {
                 Icon(Icons.Default.ContentCopy, L.t("复制", "Copy"), Modifier.size(14.dp))
             }
@@ -126,14 +129,48 @@ private fun AssistantBlock(m: JsonObject, api: DshApi, sessionId: String, onStep
         val tools = m.objs("blocks").filter { it.str("type") == "tool-call" }
         if (tools.isNotEmpty()) FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { tools.forEach { b -> ToolCallChip(b) } }
         m.objs("images").forEach { MessageImage(it, api, sessionId) }
-        if (m.str("text").isNotBlank()) MarkdownText(m.str("text"), Modifier.padding(top = 4.dp))
-        val files = m.objs("presentedFiles")
-        if (files.isNotEmpty()) {
-            Spacer(Modifier.height(4.dp))
-            files.forEach { f ->
-                AssistChip(onClick = { Nav.push(Route.FilePreview(f.str("path"), sessionId)) },
-                    label = { Text(f.str("name").ifBlank { f.str("path").substringAfterLast('/') } + (f.longOrNull("size")?.let { " · " + formatBytes(it) } ?: ""), maxLines = 1) },
-                    leadingIcon = { Icon(Icons.Default.Description, null, Modifier.size(16.dp)) })
+        if (m.str("text").isNotBlank()) {
+            // 链接点击不再静默：http 开浏览器，文件路径开产物页，其它 scheme 明确提示
+            val uriHandler = remember(ctx, sessionId) { object : androidx.compose.ui.platform.UriHandler {
+                override fun openUri(uri: String) {
+                    when {
+                        uri.startsWith("http://") || uri.startsWith("https://") ->
+                            try { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(uri))) }
+                            catch (_: Exception) { toast(ctx, L.t("打不开这个链接", "Can't open this link")) }
+                        uri.contains('/') && uri.substringAfterLast('.', "").lowercase() in
+                            setOf("mp4","webm","mov","mp3","wav","html","htm","pdf","png","jpg","jpeg","gif","webp","zip","md","txt","json","csv","apk") ->
+                            Nav.push(Route.Artifact(uri, uri.substringAfterLast('/'), sessionId))
+                        else -> toast(ctx, L.t("这个链接 App 打不开：", "Can't open: ") + uri.take(60))
+                    }
+                }
+            } }
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalUriHandler provides uriHandler) {
+                MarkdownText(m.str("text"), Modifier.padding(top = 4.dp))
+            }
+        }
+        // 产物文件卡：presentedFiles + 正文识别出的路径/链接，点开预览（html/mp4/图片…），不再无反应
+        val arts = remember(m) { artifactsOfMessage(m) }
+        if (arts.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            arts.forEach { a ->
+                Surface(Modifier.fillMaxWidth().padding(vertical = 3.dp).clickable { Nav.push(Route.Artifact(a.path, a.name, sessionId)) },
+                    shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(artifactIcon(a.kind), null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(a.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(listOf(a.size?.let { formatBytes(it) } ?: "", when (a.kind) {
+                                ArtifactRef.Kind.VIDEO -> L.t("视频 · 点开播放", "Video · tap to play")
+                                ArtifactRef.Kind.HTML -> L.t("网页 · 点开预览", "Web page · tap to preview")
+                                ArtifactRef.Kind.IMAGE -> L.t("图片 · 点开查看", "Image · tap to view")
+                                else -> L.t("点开预览 / 下载", "Tap to preview / download")
+                            }).filter { it.isNotBlank() }.joinToString(" · "),
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        }
+                        Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
         }
         m.objs("unavailableImages").takeIf { it.isNotEmpty() }?.let { Text(L.t("${it.size} 张图片暂时取不回", "${it.size} images can't be fetched right now"), style = MaterialTheme.typography.labelSmall) }

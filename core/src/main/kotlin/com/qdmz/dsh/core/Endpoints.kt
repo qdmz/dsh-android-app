@@ -90,6 +90,23 @@ class DshApi(val client: ApiClient) {
         val cut = if (all.size > maxBytes) all.copyOf(maxBytes) else all
         return FileBytes(cut, mediaType, fileSize, if (fileSize >= 0) fileSize > cut.size else all.size > maxBytes)
     }
+    /** 交付文件下载（present 声明过的文件即使在工作区外也可取；相对路径按会话 cwd 解析）。 */
+    suspend fun readSessionFile(sessionId: String, path: String, maxBytes: Int): FileBytes {
+        val segment = 2 * 1024 * 1024
+        val out = java.io.ByteArrayOutputStream()
+        var fileSize = -1L; var mediaType = ""; var offset = 0L
+        while (out.size() < maxBytes) {
+            val seg = client.requestFileChunks("$API_PREFIX/session/file",
+                jsonOf("sessionId" to sessionId, "path" to path, "length" to segment, "offset" to (if (offset > 0) offset else null)))
+            if (seg.fileSize >= 0) fileSize = seg.fileSize
+            if (seg.mediaType.isNotEmpty()) mediaType = seg.mediaType
+            out.write(seg.bytes); offset += seg.bytes.size
+            if (seg.bytes.size < segment || (fileSize >= 0 && offset >= fileSize)) break
+        }
+        val all = out.toByteArray()
+        val cut = if (all.size > maxBytes) all.copyOf(maxBytes) else all
+        return FileBytes(cut, mediaType, fileSize, if (fileSize >= 0) fileSize > cut.size else all.size > maxBytes)
+    }
     suspend fun fileStat(path: String, sessionId: String?) = post("/file/stat", jsonOf("path" to path, "sessionId" to sessionId))
     suspend fun fileCreate(path: String, content: String, sessionId: String?) = post("/file/create", jsonOf("path" to path, "content" to content, "sessionId" to sessionId))
     suspend fun fileDelete(path: String, sessionId: String?) = post("/file/delete", jsonOf("path" to path, "sessionId" to sessionId))
@@ -324,6 +341,23 @@ class DshApi(val client: ApiClient) {
             throw e
         }
     }
+
+    /* ── 扩展页（extension catalog / cards / data） ── */
+    /** 这台电脑能给手机装的全部扩展：{ packages:[{slug,name,description,versionName,capabilities,size,fileCount,files,hostData}] } */
+    suspend fun extensionCatalog() = get("/extension/catalog")
+    /** 整包 zip（base64）：{ slug, size, sha256, content }；老宿主无 zip 时 404，走逐文件。 */
+    suspend fun extensionArchive(slug: String) = get("/extension/catalog/archive", "slug" to slug)
+    suspend fun extensionFile(slug: String, path: String) = get("/extension/catalog/file", "slug" to slug, "path" to path)
+    /** 会话里的扩展卡片：{ cards:[...] } */
+    suspend fun extensionCards(sessionId: String) = get("/extension/cards", "sessionId" to sessionId)
+    /** 扩展页请宿主代取数据：{ service, path, method?, body?, contentType? } */
+    suspend fun extensionData(service: String, path: String, method: String = "GET", body: String? = null, contentType: String? = null) =
+        post("/extension/data", jsonOf("service" to service, "path" to path, "method" to method, "body" to body, "contentType" to contentType))
+
+    /* ── 换机同步 ── */
+    /** 申领一次性同步券：{ host, tickets:[...] }（新机入场用，count 封顶 8）。 */
+    suspend fun syncTickets(count: Int = 1) = post("/sync/tickets", jsonOf("count" to count))
+    suspend fun syncInbox(since: Long = 0) = get("/sync/inbox", "since" to since.toString())
 
     /** 通用调用（「接口控制台」页用）：任意契约端点。 */
     suspend fun raw(method: String, endpoint: String, query: List<Pair<String, String>>, body: JsonObject?) =

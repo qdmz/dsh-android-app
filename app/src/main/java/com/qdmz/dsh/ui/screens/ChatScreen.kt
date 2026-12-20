@@ -173,6 +173,9 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
                             infoDialog = L.t("命令与技能", "Commands & skills") to jsonOf("commands" to cmds, "skills" to sk)
                         }
                     })
+                    DropdownMenuItem(text = { Text(L.t("会话产物文件", "Session artifacts")) }, leadingIcon = { Icon(Icons.Default.FolderOpen, null) }, onClick = {
+                        menu = false; SessionArtifactCache.put(sessionId, c.messages); Nav.push(Route.SessionArtifacts(sessionId))
+                    })
                     DropdownMenuItem(text = { Text(L.t("导出会话日志", "Export session log")) }, leadingIcon = { Icon(Icons.Default.Download, null) }, onClick = {
                         menu = false; scope.act(ctx) { exportLog(ctx, api, sessionId) }
                     })
