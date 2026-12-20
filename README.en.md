@@ -5,6 +5,21 @@ English | [简体中文](README.md)
 A native Android client for [DeepSeek Harness (DSH)](https://github.com/WNLUO/dsh-mobile-plugin), built with Kotlin, Jetpack Compose and Material 3.
 Pair your phone with DSH running on your computer or server over an end-to-end encrypted channel, then chat, approve tool calls, and manage plugins, model channels, messaging channels, MCP servers, skills, host settings, schedules, workspaces and Git, and **start a group** of agents (Claude Code, Codex, Gemini CLI, Qwen Code, OpenCode, Pi and DSH) working on one goal — all from the app.
 
+## v1.1.1 Navigation unification
+
+- Drawer now includes Artifacts and Process-text entry, unified with Extensions / Favorites / Device sync; new screens got menu buttons in their top bars.
+- Home quick entries now cover Extensions, Favorites, Artifacts, Groups, Agent management, Device sync, Process-text, API console, Devices and Agent presets.
+- New global Artifacts screen (recent delivered files across sessions) and a Process-text guide screen.
+- Fixed debug keystore committed to the repo, so CI builds without the release key keep a consistent signature and can install over each other.
+
+## v1.1.0 additions
+
+- **Extension host** (drawer "Extensions"): pulls the catalog from the host `extension/catalog`, downloads each package zip with sha256 verification, opens it in a WebView; bridge follows the authoring doc (fetch proxied via host `extension/data`, close/toast, write actions explicitly refused), theme variables injected.
+- **Favorites offline library** (drawer "Favorites"): star chat messages, tags/notes, full-text search (SQLite FTS4), whole-library export/import backup, fully offline.
+- **Process-text entry**: select text in other apps -> "Send to DSH", as a new chat or saved to Favorites.
+- **Device sync** (drawer "Device sync"): preferences exported/imported via QR code (no credentials; hosts must be re-paired); one-time sync tickets can be claimed from the host.
+- **Artifact file management**: `presentedFiles` in chat and file paths/links detected in message text become file cards with previews - html in an embedded WebView, mp4 in the built-in player, images full-screen, text/Markdown rendered, other types saved/shared/opened externally; the chat menu's "Session artifacts" aggregates the current session's files with live host status.
+
 ## Screenshots
 
 **v1.0.13 UI + multi-agent groups** (soft blue-grey gradient, white 24dp cards, pill chips; light / dark):
@@ -231,7 +246,7 @@ The `Screenshots` workflow (push to a `ui-*` branch or run manually) renders the
 ## CI & signing
 
 `.github/workflows/android.yml` runs unit tests and builds a release APK on every push (uploaded as an artifact, with `.sha256` and `latest.json`).
-Set the repository secrets `DSH_KEYSTORE_BASE64`, `DSH_KEYSTORE_PASSWORD`, `DSH_KEY_ALIAS`, `DSH_KEY_PASSWORD` to have `v*` tags signed with the release key and published as a GitHub Release automatically. Without them, CI signs with a temporary debug key (artifact only; it cannot install over release builds).
+Set the repository secrets `DSH_KEYSTORE_BASE64`, `DSH_KEYSTORE_PASSWORD`, `DSH_KEY_ALIAS`, `DSH_KEY_PASSWORD` to have `v*` tags signed with the release key and published as a GitHub Release automatically. Without them, CI signs with the fixed debug keystore committed in the repo (`app/debug.keystore`), so debug builds install over each other but not over release builds.
 
 Release signing certificate (SHA-256): `DF:C4:62:C0:0F:3A:1C:0A:98:DD:C3:29:D9:81:2A:41:BF:F3:4E:16:38:59:CC:8E:CE:BB:6D:7A:BD:73:A0:13` (CN=DSH Mobile, O=qdmz, C=CN).
 
