@@ -87,6 +87,8 @@ private val drawerItems = listOf(
     DrawerItem("会话", "Sessions", Icons.Default.Forum, Route.Sessions, 0),
     DrawerItem("协作群", "Agent groups", Icons.Default.Groups, Route.Groups, 0),
     DrawerItem("工作区与文件", "Workspaces & files", Icons.Default.Folder, Route.Workspaces, 0),
+    DrawerItem("扩展页", "Extensions", Icons.Default.Widgets, Route.Extensions, 0),
+    DrawerItem("收藏", "Favorites", Icons.Default.Star, Route.Favorites, 0),
     DrawerItem("内置浏览器", "Browser", Icons.Default.Language, Route.Browser, 0),
     DrawerItem("服务器浏览器", "Server browser", Icons.Default.Computer, Route.ServerBrowser, 0),
     DrawerItem("终端", "Terminal", Icons.Default.Terminal, Route.Terminal, 0),
@@ -104,6 +106,7 @@ private val drawerItems = listOf(
     DrawerItem("设备与连接", "Devices & links", Icons.Default.Devices, Route.Devices, 2),
     DrawerItem("用量统计", "Usage", Icons.Default.BarChart, Route.Stats, 2),
     DrawerItem("接口控制台", "API console", Icons.Default.DataObject, Route.Console, 2),
+    DrawerItem("换机同步", "Device sync", Icons.Default.QrCode2, Route.DeviceSync, 2),
     DrawerItem("App 设置", "App settings", Icons.Default.Settings, Route.Settings, 2),
 )
 
@@ -253,6 +256,12 @@ private fun RouteContent(r: Route) {
         Route.Agents -> AgentsScreen()
         Route.Groups -> GroupsScreen()
         is Route.Group -> key(r.id) { GroupScreen(r.id, r.title) }
+        Route.Extensions -> ExtensionsScreen()
+        is Route.ExtensionPage -> key(r.url) { ExtensionPageScreen(r) }
+        Route.Favorites -> FavoritesScreen()
+        Route.DeviceSync -> DeviceSyncScreen()
+        is Route.Artifact -> key(r.path) { ArtifactScreen(r) }
+        is Route.SessionArtifacts -> SessionArtifactsScreen(r)
     }
 }
 

@@ -39,6 +39,12 @@ sealed interface Route {
     data object Agents : Route
     data object Groups : Route
     data class Group(val id: String, val title: String = "") : Route
+    data object Extensions : Route
+    data class ExtensionPage(val title: String, val url: String) : Route
+    data object Favorites : Route
+    data object DeviceSync : Route
+    data class Artifact(val path: String, val name: String = "", val sessionId: String? = null) : Route
+    data class SessionArtifacts(val sessionId: String) : Route
 }
 
 object Nav {
