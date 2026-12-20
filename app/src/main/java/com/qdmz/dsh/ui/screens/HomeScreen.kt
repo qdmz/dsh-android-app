@@ -148,6 +148,11 @@ internal fun HomeContent(modifier: Modifier, d: HomeData?, loading: Boolean, hos
                 Triple("MCP", Icons.Default.Cable, Route.Mcp),
                 Triple(L.t("技能", "Skills"), Icons.Default.AutoStories, Route.Skills), Triple(L.t("定时任务", "Schedules"), Icons.Default.Schedule, Route.Schedules),
                 Triple(L.t("宿主设置", "Host settings"), Icons.Default.Tune, Route.HostSettings), Triple(L.t("用量", "Usage"), Icons.Default.BarChart, Route.Stats),
+                Triple(L.t("扩展页", "Extensions"), Icons.Default.Widgets, Route.Extensions), Triple(L.t("收藏", "Favorites"), Icons.Default.Star, Route.Favorites),
+                Triple(L.t("产物文件", "Artifacts"), Icons.Default.FolderOpen, Route.Artifacts), Triple(L.t("协作群", "Groups"), Icons.Default.Groups, Route.Groups),
+                Triple(L.t("Agent 管理", "Agents"), Icons.Default.SmartToy, Route.Agents), Triple(L.t("换机同步", "Device sync"), Icons.Default.QrCode2, Route.DeviceSync),
+                Triple(L.t("划词入口", "Clip"), Icons.Default.ContentCut, Route.ClipHelp), Triple(L.t("接口控制台", "API console"), Icons.Default.DataObject, Route.Console),
+                Triple(L.t("设备", "Devices"), Icons.Default.Devices, Route.Devices), Triple(L.t("Agent 预设", "Presets"), Icons.Default.Psychology, Route.PresetsSkills),
                 Triple(L.t("设置", "Settings"), Icons.Default.Settings, Route.Settings),
             )
             val per = if (wide) 6 else 4

@@ -89,6 +89,7 @@ private val drawerItems = listOf(
     DrawerItem("工作区与文件", "Workspaces & files", Icons.Default.Folder, Route.Workspaces, 0),
     DrawerItem("扩展页", "Extensions", Icons.Default.Widgets, Route.Extensions, 0),
     DrawerItem("收藏", "Favorites", Icons.Default.Star, Route.Favorites, 0),
+    DrawerItem("产物文件", "Artifacts", Icons.Default.FolderOpen, Route.Artifacts, 0),
     DrawerItem("内置浏览器", "Browser", Icons.Default.Language, Route.Browser, 0),
     DrawerItem("服务器浏览器", "Server browser", Icons.Default.Computer, Route.ServerBrowser, 0),
     DrawerItem("终端", "Terminal", Icons.Default.Terminal, Route.Terminal, 0),
@@ -107,6 +108,7 @@ private val drawerItems = listOf(
     DrawerItem("用量统计", "Usage", Icons.Default.BarChart, Route.Stats, 2),
     DrawerItem("接口控制台", "API console", Icons.Default.DataObject, Route.Console, 2),
     DrawerItem("换机同步", "Device sync", Icons.Default.QrCode2, Route.DeviceSync, 2),
+    DrawerItem("划词入口", "Clip to DSH", Icons.Default.ContentCut, Route.ClipHelp, 2),
     DrawerItem("App 设置", "App settings", Icons.Default.Settings, Route.Settings, 2),
 )
 
@@ -262,6 +264,8 @@ private fun RouteContent(r: Route) {
         Route.DeviceSync -> DeviceSyncScreen()
         is Route.Artifact -> key(r.path) { ArtifactScreen(r) }
         is Route.SessionArtifacts -> SessionArtifactsScreen(r)
+        Route.Artifacts -> ArtifactsHomeScreen()
+        Route.ClipHelp -> ClipHelpScreen()
     }
 }
 

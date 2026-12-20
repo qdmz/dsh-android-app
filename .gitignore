@@ -9,3 +9,6 @@ build/
 *.keystore
 keystore.properties
 .kotlin/
+
+# 固定 debug keystore（仅 debug 签名，保证 CI 包可覆盖升级）
+!app/debug.keystore

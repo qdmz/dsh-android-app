@@ -1,3 +1,16 @@
+## DSH 移动端 v1.1.1（versionCode: 20）· 导航统一
+
+**中文**
+
+- 左侧抽屉菜单统一显示全部功能：新增「产物文件」「划词入口」，扩展页/收藏/换机同步同组可见；新功能页顶栏补菜单按钮。
+- 首页快捷入口补齐：扩展页、收藏、产物文件、协作群、Agent 管理、换机同步、划词入口、接口控制台、设备、Agent 预设。
+- 新增「产物文件」全局页：聚合最近会话交付的 mp4/html/图片/文档，点开预览；「划词入口」说明页：其它 App 选字「发送到 DSH」用法。
+- 签名：固定 debug keystore，今后 CI 包签名一致可覆盖升级。注意与 v1.1.0 的临时 debug 签名不同，本次需卸载重装一次（配对需重配）。
+
+**English**
+
+- Unified navigation: drawer + home shortcuts now include Extensions, Favorites, Artifacts, Groups, Agents, Device sync, Clip help, API console, Devices and Presets; new global Artifacts page and Clip-to-DSH help page. Fixed debug keystore for consistent CI signing (one reinstall needed from v1.1.0).
+
 ## DSH 移动端 v1.1.0（versionCode: 19）· 扩展页 + 收藏库 + 划词 + 换机同步 + 产物文件管理
 
 **中文**

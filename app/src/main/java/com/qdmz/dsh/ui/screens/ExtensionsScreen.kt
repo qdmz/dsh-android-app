@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.qdmz.dsh.core.*
 import com.qdmz.dsh.data.AppState
+import com.qdmz.dsh.ui.DrawerButton
 import com.qdmz.dsh.ui.Nav
 import com.qdmz.dsh.ui.Route
 import com.qdmz.dsh.ui.components.*
@@ -48,6 +49,7 @@ fun ExtensionsScreen() {
     var installing by remember { mutableStateOf<String?>(null) }
     var installedTick by remember { mutableIntStateOf(0) }
     ScreenScaffold(L.t("扩展页", "Extensions"), L.t("宿主插件带来的手机扩展", "Phone extensions from host plugins"),
+        navigationIcon = { DrawerButton() },
         actions = { IconButton(onClick = { loader.reload() }) { Icon(Icons.Default.Refresh, L.t("刷新", "Refresh")) } }) { pad ->
         LoadView(loader, Modifier.padding(pad)) { pkgs ->
             if (pkgs.isEmpty()) EmptyBox(

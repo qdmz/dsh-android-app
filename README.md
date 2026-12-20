@@ -8,6 +8,13 @@
 > 功能蓝本与协议实现移植自本作者的鸿蒙客户端 [qdmz/dsh-harmony-app](https://github.com/qdmz/dsh-harmony-app)（E2EE 与配对已在真宿主上验证），
 > 后端契约来自 [WNLUO/dsh-mobile-plugin](https://github.com/WNLUO/dsh-mobile-plugin)（MIT）的 `docs/mobile-api-contract.md` 与 `lib/mobile/*`。
 
+## v1.1.1 导航统一
+
+- 左侧抽屉菜单补齐「产物文件」「划词入口」，与扩展页/收藏/换机同步统一显示；新功能页顶栏补菜单按钮。
+- 首页「快捷入口」补齐扩展页、收藏、产物文件、协作群、Agent 管理、换机同步、划词入口、接口控制台、设备、Agent 预设。
+- 新增「产物文件」全局页（聚合最近会话交付文件）与「划词入口」说明页。
+- 固定 debug keystore 入仓，CI 无正式密钥时签名一致、可覆盖升级。
+
 ## v1.1.0 新增
 
 - **扩展页宿主**（侧栏「扩展页」）：从宿主 `extension/catalog` 拉清单，整包 zip 下载到手机（sha256 核对）后 WebView 打开；bridge 按作者文档约定（fetch 经宿主 `extension/data` 代取、close/toast，写动作明确回绝），主题变量注入。

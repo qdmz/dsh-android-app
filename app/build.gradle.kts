@@ -24,12 +24,20 @@ android {
         applicationId = "com.qdmz.dsh"
         minSdk = 26
         targetSdk = 35
-        versionCode = (System.getenv("DSH_VERSION_CODE") ?: "19").toInt()
-        versionName = System.getenv("DSH_VERSION_NAME") ?: "1.1.0"
+        versionCode = (System.getenv("DSH_VERSION_CODE") ?: "20").toInt()
+        versionName = System.getenv("DSH_VERSION_NAME") ?: "1.1.1"
         resourceConfigurations += listOf("zh-rCN", "en")
     }
 
     signingConfigs {
+        // 固定 debug keystore 入仓：CI 无正式密钥时用它签，保证每次构建签名一致、可覆盖升级（仅 debug 用途）
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+            storeType = "PKCS12"
+        }
         if (keystorePath != null && file(keystorePath).exists()) {
             create("release") {
                 storeFile = file(keystorePath)

@@ -21,6 +21,7 @@ import com.journeyapps.barcodescanner.ScanOptions
 import com.qdmz.dsh.core.*
 import com.qdmz.dsh.data.AppState
 import com.qdmz.dsh.data.FavoritesStore
+import com.qdmz.dsh.ui.DrawerButton
 import com.qdmz.dsh.ui.components.*
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
@@ -80,7 +81,7 @@ fun DeviceSyncScreen() {
     val scan = rememberLauncherForActivityResult(ScanContract()) { r -> r.contents?.let { importPayload(it) } }
     val payload = remember(hosts) { exportPayload() }
 
-    ScreenScaffold(L.t("换机同步", "Device sync"), L.t("偏好二维码 · 一次性同步券", "Preference QR · one-time sync ticket")) { pad ->
+    ScreenScaffold(L.t("换机同步", "Device sync"), L.t("偏好二维码 · 一次性同步券", "Preference QR · one-time sync ticket"), navigationIcon = { DrawerButton() }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Text(L.t("旧机：让新机扫这个码，导入外观/语言/布局等偏好。二维码不含任何凭据，宿主配对不会跟着过去。",

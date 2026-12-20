@@ -45,6 +45,8 @@ sealed interface Route {
     data object DeviceSync : Route
     data class Artifact(val path: String, val name: String = "", val sessionId: String? = null) : Route
     data class SessionArtifacts(val sessionId: String) : Route
+    data object Artifacts : Route
+    data object ClipHelp : Route
 }
 
 object Nav {

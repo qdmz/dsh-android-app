@@ -238,3 +238,78 @@ object SessionArtifactCache {
     fun put(sessionId: String, messages: List<kotlinx.serialization.json.JsonObject>) { bySession = sessionId to messages }
     fun messages(sessionId: String) = bySession?.takeIf { it.first == sessionId }?.second ?: emptyList()
 }
+
+/** 产物文件全局页（抽屉/快捷入口）：聚合最近会话交付的产物，点开预览。 */
+@Composable
+fun ArtifactsHomeScreen() {
+    val api = AppState.api ?: return
+    val loader = rememberLoader {
+        val sessions = api.sessions().objs("items")
+            .sortedByDescending { it.long("updatedAt") }.take(12)
+        val out = mutableListOf<Pair<ArtifactRef, String>>()
+        for (s in sessions) {
+            val sid = s.str("sessionId"); if (sid.isBlank()) continue
+            try {
+                val msgs = api.messages(sid, limit = 60).objs("items")
+                artifactsOfSession(msgs).forEach { a -> out += a to sid }
+            } catch (_: Exception) { }
+        }
+        out.distinctBy { it.first.path }
+    }
+    ScreenScaffold(L.t("产物文件", "Artifacts"), L.t("最近会话交付的文件", "Files delivered in recent chats"),
+        navigationIcon = { com.qdmz.dsh.ui.DrawerButton() },
+        actions = { IconButton(onClick = { loader.reload() }) { Icon(Icons.Default.Refresh, L.t("刷新", "Refresh")) } }) { pad ->
+        LoadView(loader, Modifier.padding(pad)) { arts ->
+            if (arts.isEmpty()) EmptyBox(
+                L.t("最近会话还没有识别到产物文件。对话里交付的 mp4/html/图片/文档会出现在这里，也可以进会话用菜单「会话产物」看。", "No artifacts in recent chats yet. Delivered mp4/html/images/docs will show up here."),
+                Icons.Default.FolderOpen, L.t("产物文件", "Artifacts"))
+            else androidx.compose.foundation.lazy.LazyColumn {
+                items(arts.size) { i ->
+                    val (a, sid) = arts[i]
+                    ListItem(
+                        modifier = Modifier.clickableArtifact(a, sid),
+                        leadingContent = { Icon(artifactIcon(a.kind), null, tint = MaterialTheme.colorScheme.primary) },
+                        headlineContent = { Text(a.name, maxLines = 1) },
+                        supportingContent = { Text(listOf(formatTime(a.time), a.path).filter { it.isNotBlank() }.joinToString(" · "),
+                            style = MaterialTheme.typography.labelSmall, maxLines = 2) },
+                        trailingContent = { Icon(Icons.Default.ChevronRight, null) })
+                    HorizontalDivider(Modifier.padding(start = 56.dp))
+                }
+            }
+        }
+    }
+}
+
+/** 划词入口说明：系统选字菜单「发送到 DSH」的用法（入口在其它 App 里，本页说明+直达收藏）。 */
+@Composable
+fun ClipHelpScreen() {
+    ScreenScaffold(L.t("划词入口", "Clip to DSH"), L.t("在其它 App 选字发送到 DSH", "Send selected text to DSH"),
+        navigationIcon = { com.qdmz.dsh.ui.DrawerButton() }) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+            Icon(Icons.Default.ContentCut, null, Modifier.size(44.dp), tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.height(12.dp))
+            Text(L.t("在微信、浏览器、文档等其它 App 里长按选中一段文字，在弹出的选字菜单里点「发送到 DSH」，可以选择：",
+                "Select text in WeChat, a browser or a doc, then tap “Send to DSH” in the selection menu. You can:"),
+                style = MaterialTheme.typography.bodyLarge)
+            Spacer(Modifier.height(12.dp))
+            listOf(
+                L.t("发到新对话——带着这段文字开一个新会话", "Start a new chat with the clipped text"),
+                L.t("存收藏——存进收藏离线库，带「划词」标签，可全文搜索", "Save to Favorites with a “clipped” tag, full-text searchable"),
+            ).forEach { line ->
+                Row(Modifier.padding(vertical = 6.dp)) {
+                    Icon(Icons.Default.CheckCircle, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(10.dp)); Text(line, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(L.t("如果选字菜单里没有「发送到 DSH」：确认本 App 已安装到最新版；部分 App 的自绘选字菜单不开放系统入口，可改用分享菜单分享到 DSH。",
+                "If “Send to DSH” is missing: update this app; some apps use custom selection menus — use their Share menu to share to DSH instead."),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(20.dp))
+            Button(onClick = { com.qdmz.dsh.ui.Nav.root(Route.Favorites) }, Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Star, null); Spacer(Modifier.width(8.dp))
+                Text(L.t("去看收藏", "Open Favorites"))
+            }
+        }
+    }
+}

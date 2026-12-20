@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.qdmz.dsh.data.AppState
 import com.qdmz.dsh.data.Favorite
 import com.qdmz.dsh.data.FavoritesStore
+import com.qdmz.dsh.ui.DrawerButton
 import com.qdmz.dsh.ui.Nav
 import com.qdmz.dsh.ui.Route
 import com.qdmz.dsh.ui.components.*
@@ -63,6 +64,7 @@ fun FavoritesScreen() {
     }
 
     ScreenScaffold(L.t("收藏", "Favorites"), L.t("离线内容库 · ${items.size} 条", "Offline library · ${items.size}"),
+        navigationIcon = { DrawerButton() },
         actions = {
             IconButton(onClick = { export.launch("dsh-favorites.json") }) { Icon(Icons.Default.Upload, L.t("导出备份", "Export backup")) }
             IconButton(onClick = { import.launch(arrayOf("application/json", "text/plain", "*/*")) }) { Icon(Icons.Default.Download, L.t("导入备份", "Import backup")) }
