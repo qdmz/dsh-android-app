@@ -3,10 +3,18 @@
 # DSH 移动端（Android）
 
 [DeepSeek Harness（DSH）](https://github.com/WNLUO/dsh-mobile-plugin) 的 Android 原生客户端：Kotlin + Jetpack Compose + Material 3。
-在手机上与电脑上的 DSH 加密配对，聊天、审批、管理插件 / 模型渠道 / 消息通道 / 宿主设置 / 定时任务 / 工作区与 Git，还能**拉一个群**让 Claude Code、Codex、Gemini CLI、Qwen Code、OpenCode、Pi 和 DSH 一起做事，全部在 App 里完成。
+在手机上与电脑上的 DSH 加密配对，聊天、审批、扩展页、收藏离线库、产物文件预览、管理插件 / 模型渠道 / 消息通道 / 宿主设置 / 定时任务 / 工作区与 Git，还能**拉一个群**让 Claude Code、Codex、Gemini CLI、Qwen Code、OpenCode、Pi 和 DSH 一起做事，全部在 App 里完成。
 
 > 功能蓝本与协议实现移植自本作者的鸿蒙客户端 [qdmz/dsh-harmony-app](https://github.com/qdmz/dsh-harmony-app)（E2EE 与配对已在真宿主上验证），
 > 后端契约来自 [WNLUO/dsh-mobile-plugin](https://github.com/WNLUO/dsh-mobile-plugin)（MIT）的 `docs/mobile-api-contract.md` 与 `lib/mobile/*`。
+
+## v1.1.0 新增
+
+- **扩展页宿主**（侧栏「扩展页」）：从宿主 `extension/catalog` 拉清单，整包 zip 下载到手机（sha256 核对）后 WebView 打开；bridge 按作者文档约定（fetch 经宿主 `extension/data` 代取、close/toast，写动作明确回绝），主题变量注入。
+- **收藏离线内容库**（侧栏「收藏」）：聊天消息星标收藏、标签/备注、全文搜索（SQLite FTS4）、整库导出/导入备份，全部离线可用。
+- **划词入口**：其它 App 选中文字 →「发送到 DSH」，可发新对话或存收藏。
+- **换机同步**（侧栏「换机同步」）：偏好打包二维码导出/扫码导入（不含任何凭据，宿主需重新配对）；可向宿主申领一次性同步券。
+- **产物文件管理**：对话里的 presentedFiles 与正文识别出的文件路径/链接变成文件卡片，点开预览——html 内嵌 WebView、mp4 内置播放器、图片大图、文本/Markdown 渲染，其它类型保存/分享/系统打开；聊天菜单「会话产物文件」汇总本会话全部产物（含宿主现状），拉取失败明确报错。
 
 ## 截图
 

@@ -1,3 +1,17 @@
+## DSH 移动端 v1.1.0（versionCode: 19）· 扩展页 + 收藏库 + 划词 + 换机同步 + 产物文件管理
+
+**中文**
+
+- **扩展页宿主**：侧栏「扩展页」从宿主拉扩展清单，整包下载（sha256 核对）到手机后 WebView 打开，bridge 支持 fetch 代取/close/toast，主题跟随 App。
+- **收藏离线内容库**：消息星标收藏、标签/备注、全文搜索、导出/导入备份，离线可用。
+- **划词入口**：其它 App 划词「发送到 DSH」发新对话或存收藏。
+- **换机同步**：偏好二维码导出/扫码导入（不含凭据）；一次性同步券申领。
+- **产物文件管理**：对话产物（mp4/html/图片/文档等）文件卡片点开预览/播放/下载/分享；「会话产物文件」汇总列表；拉取失败明确报错。
+
+**English**
+
+- Extension host, offline favorites library (FTS search, backup export/import), ProcessText clip entry, device-sync QR + one-time ticket, and artifact file cards with in-app preview/playback/download.
+
 ## DSH 移动端 v1.0.13（versionCode: 18）· 多 Agent 协作群 + Agent 管理 + 全新视觉 / Multi-agent groups, Agents page and a new look
 
 **中文**
