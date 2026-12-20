@@ -38,7 +38,7 @@ private val ART_EXT = "mp4|webm|mov|mkv|m4v|mp3|wav|m4a|ogg|flac|html?|pdf|png|j
 private val PATH_RE = Regex("""(?<![\w/.-])((?:~/[\w.@+-]+(?:/[\w.@+ -]+)*|/[\w.@+-]+(?:/[\w.@+ -]+)*|[\w.@+-]+(?:/[\w.@+ -]+)+)\.(?:$ART_EXT))(?![\w])""", RegexOption.IGNORE_CASE)
 // Markdown 链接与裸 URL（只收产物扩展名，普通网页链接不做文件卡）
 private val MD_LINK_RE = Regex("""\[([^\]]{1,80})]\((https?://[^)\s]+)\)""")
-private val URL_RE = Regex("""https?://[^\s<>()\[\]"']+""")
+private val URL_RE = Regex("""https?://[^\s<>()\[\]"'，。；、\u4e00-\u9fff]+""")
 
 /** 从一条消息提取产物：presentedFiles 优先，正文路径/链接补充，去重保序。 */
 fun artifactsOfMessage(m: JsonObject): List<ArtifactRef> {
