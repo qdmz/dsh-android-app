@@ -14,6 +14,7 @@ data class ArtifactRef(
 ) {
     val isUrl: Boolean get() = path.startsWith("http://") || path.startsWith("https://")
     val ext: String get() = name.substringAfterLast('.', "").lowercase().substringBefore('?')
+        .ifEmpty { path.substringBefore('?').substringAfterLast('.', "").lowercase() }
     val kind: Kind get() = kindOf(ext, mediaType)
     enum class Kind { VIDEO, AUDIO, IMAGE, HTML, PDF, TEXT, ARCHIVE, OTHER }
 }
@@ -34,7 +35,7 @@ private fun kindOf(ext: String, mediaType: String) = artifactKindOf(ext, mediaTy
 
 private val ART_EXT = "mp4|webm|mov|mkv|m4v|mp3|wav|m4a|ogg|flac|html?|pdf|png|jpe?g|gif|webp|bmp|svg|avif|zip|tar\\.gz|tgz|tar|7z|rar|md|txt|log|json|csv|docx?|xlsx?|pptx?|apk|hap|epub"
 // 正文里的宿主文件路径：绝对路径 / ~/ / 相对路径（带目录），扩展名在产物清单内
-private val PATH_RE = Regex("""(?<![\w/.-])((?:~|/[\w.@+-]+(?:/[\w.@+ -]+)*|[\w.@+-]+(?:/[\w.@+ -]+)+)\.(?:$ART_EXT))(?![\w])""", RegexOption.IGNORE_CASE)
+private val PATH_RE = Regex("""(?<![\w/.-])((?:~/[\w.@+-]+(?:/[\w.@+ -]+)*|/[\w.@+-]+(?:/[\w.@+ -]+)*|[\w.@+-]+(?:/[\w.@+ -]+)+)\.(?:$ART_EXT))(?![\w])""", RegexOption.IGNORE_CASE)
 // Markdown 链接与裸 URL（只收产物扩展名，普通网页链接不做文件卡）
 private val MD_LINK_RE = Regex("""\[([^\]]{1,80})]\((https?://[^)\s]+)\)""")
 private val URL_RE = Regex("""https?://[^\s<>()\[\]"']+""")
