@@ -47,7 +47,7 @@ fun FavoritesScreen() {
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
         if (uri != null) scope.launch {
             try {
-                withContext(Dispatchers.IO) { ctx.contentResolver.openOutputStream(uri)!!.use { it.write(store.exportJson().toByteArray()) } }
+                withContext(Dispatchers.IO) { (ctx.contentResolver.openOutputStream(uri) ?: throw IllegalStateException(L.t("打不开所选文件", "Can't open the selected file"))).use { it.write(store.exportJson().toByteArray()) } }
                 toast(ctx, L.t("收藏库已导出（${items.size} 条）", "Favorites exported (${items.size})"))
             } catch (e: Exception) { toast(ctx, L.t("导出失败：", "Export failed: ") + e.message) }
         }
@@ -55,7 +55,7 @@ fun FavoritesScreen() {
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) scope.launch {
             try {
-                val text = withContext(Dispatchers.IO) { ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() } }
+                val text = withContext(Dispatchers.IO) { (ctx.contentResolver.openInputStream(uri) ?: throw IllegalStateException(L.t("打不开所选文件", "Can't open the selected file"))).use { it.readBytes().decodeToString() } }
                 val added = store.importJson(text)
                 reloadTick++
                 toast(ctx, L.t("已导入 $added 条新收藏", "Imported $added new favorites"))

@@ -8,6 +8,16 @@
 > 功能蓝本与协议实现移植自本作者的鸿蒙客户端 [qdmz/dsh-harmony-app](https://github.com/qdmz/dsh-harmony-app)（E2EE 与配对已在真宿主上验证），
 > 后端契约来自 [WNLUO/dsh-mobile-plugin](https://github.com/WNLUO/dsh-mobile-plugin)（MIT）的 `docs/mobile-api-contract.md` 与 `lib/mobile/*`。
 
+## 新手入口
+
+第一次用？看 **[新手使用指南](docs/beginner-guide.md)**：服务器部署（[Linux 一键脚本](scripts/install-linux.sh) / [Windows 一键脚本](scripts/install-windows.ps1)）→ 手机装 App → 扫码/相册导入配对 → 常见问题。
+
+## v1.1.2 相册导入配对码 + 新手指南
+
+- **从相册导入配对码**：配对页新增按钮，二维码截图存相册时选图识别直接配对（大图采样解码防 OOM、正/反色各试一次）；换机同步页同样可从相册导入同步码。
+- 收藏导出/导入、保存到下载目录时文件打不开改为明确报错，不再空指针。
+- 新增新手使用指南（中英）与 Linux/Windows 一键部署脚本（幂等，见上「新手入口」）。
+
 ## v1.1.1 导航统一
 
 - 左侧抽屉菜单补齐「产物文件」「划词入口」，与扩展页/收藏/换机同步统一显示；新功能页顶栏补菜单按钮。
@@ -96,7 +106,7 @@ dsh web --no-open --port 3080 \
 1. 电脑上运行 DSH 并启用 **dsh-mobile-plugin**（移动端插件），在插件面板里打开「远程控制」，配好**中转地址**或打开**局域网直连**。
 2. 面板上会显示配对二维码（无图形界面的服务器可在终端运行 `dsh-mobile-plugin-pair` 打印二维码与邀请文本）。
 3. 手机打开「DSH 移动端」：
-   - 点 **扫码配对** 扫二维码；或
+   - 点 **扫码配对** 扫二维码；二维码截图在相册里时点 **从相册导入配对码** 选图识别；或
    - 复制 `dshpair://v1?data=…` 邀请文本，粘贴到输入框点「用邀请文本配对」（也可直接点开 `dshpair://` 链接，或从其它 App 分享这段文字给本 App）。
 4. 配对成功后自动进入会话列表。一张二维码只能用一次，配好后电脑会自动换票据。
 

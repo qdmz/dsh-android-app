@@ -1,3 +1,15 @@
+## DSH 移动端 v1.1.2（versionCode: 21）· 相册导入配对码 + 新手指南/一键部署
+
+**中文**
+
+- 配对页新增「从相册导入配对码」：二维码截图在相册时选图识别直接配对；换机同步页可从相册导入同步码。
+- 收藏导出/导入、保存到下载目录文件打不开时明确报错（修空指针）。
+- 新增新手使用指南 docs/beginner-guide.md（中英）与 scripts/install-linux.sh、scripts/install-windows.ps1 一键部署（幂等）。
+
+**English**
+
+- Import pairing code from album (QR screenshot); device-sync album import too. Clear errors instead of NPEs on unopenable files. Beginner guide (zh/en) + idempotent Linux/Windows one-click deploy scripts.
+
 ## DSH 移动端 v1.1.1（versionCode: 20）· 导航统一
 
 **中文**

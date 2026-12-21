@@ -2,7 +2,10 @@ package com.qdmz.dsh.ui.screens
 
 import com.qdmz.dsh.ui.L
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -79,6 +82,12 @@ fun DeviceSyncScreen() {
     }
 
     val scan = rememberLauncherForActivityResult(ScanContract()) { r -> r.contents?.let { importPayload(it) } }
+    val pickQr = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            val c = decodeQrFromImage(ctx, uri)
+            if (c.isNullOrBlank()) toast(ctx, L.t("这张图里没识别到二维码", "No QR code found in that image")) else importPayload(c)
+        }
+    }
     val payload = remember(hosts) { exportPayload() }
 
     ScreenScaffold(L.t("换机同步", "Device sync"), L.t("偏好二维码 · 一次性同步券", "Preference QR · one-time sync ticket"), navigationIcon = { DrawerButton() }) { pad ->
@@ -100,6 +109,10 @@ fun DeviceSyncScreen() {
                 }) {
                     Icon(Icons.Default.QrCodeScanner, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(L.t("扫码导入", "Scan to import"))
                 }
+            }
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(onClick = { pickQr.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                Icon(Icons.Default.PhotoLibrary, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(L.t("从相册导入同步码", "Import sync code from album"))
             }
             Spacer(Modifier.height(28.dp))
             HorizontalDivider()

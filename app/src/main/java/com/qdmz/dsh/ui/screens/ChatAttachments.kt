@@ -100,9 +100,9 @@ fun saveToDownloads(ctx: Context, fileName: String, bytes: ByteArray, mime: Stri
             put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/DSH")
         }
         val uri = ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw IllegalStateException(L.t("无法写入下载目录", "Can't write to the Download folder"))
-        ctx.contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
+        (ctx.contentResolver.openOutputStream(uri) ?: throw IllegalStateException(L.t("无法写入下载目录", "Can't write to the Download folder"))).use { it.write(bytes) }
     } else {
-        val dir = ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)!!
+        val dir = ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: throw IllegalStateException(L.t("无法写入下载目录", "Can't write to the Download folder"))
         java.io.File(dir, fileName).writeBytes(bytes)
     }
 }

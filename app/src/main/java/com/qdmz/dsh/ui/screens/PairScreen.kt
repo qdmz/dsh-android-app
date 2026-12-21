@@ -2,7 +2,12 @@ package com.qdmz.dsh.ui.screens
 
 import com.qdmz.dsh.ui.L
 
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -26,7 +31,9 @@ import com.qdmz.dsh.notify.HostWatcher
 import com.qdmz.dsh.ui.Nav
 import com.qdmz.dsh.ui.Route
 import com.qdmz.dsh.ui.components.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun PairScreen(initialText: String?) {
@@ -61,6 +68,15 @@ fun PairScreen(initialText: String?) {
         if (c != null) { text = c; doPair(c) }
     }
 
+    // 相册导入：配对二维码截图存相册时不用对着另一块屏扫
+    val pickQr = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            val c = decodeQrFromImage(ctx, uri)
+            if (c.isNullOrBlank()) error = L.t("这张图里没识别到二维码，换一张清晰的配对码截图试试", "No QR code found in that image — try a clearer screenshot of the pairing code")
+            else { text = c; doPair(c) }
+        }
+    }
+
     Column(
         Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -82,6 +98,11 @@ fun PairScreen(initialText: String?) {
             },
             enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp),
         ) { Icon(Icons.Default.QrCodeScanner, null); Spacer(Modifier.width(8.dp)); Text(L.t("扫码配对", "Scan to pair")) }
+        Spacer(Modifier.height(12.dp))
+        OutlinedButton(
+            onClick = { pickQr.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            enabled = !busy, modifier = Modifier.fillMaxWidth().height(48.dp),
+        ) { Icon(Icons.Default.PhotoLibrary, null); Spacer(Modifier.width(8.dp)); Text(L.t("从相册导入配对码", "Import pairing code from album")) }
         Spacer(Modifier.height(20.dp))
         OutlinedTextField(
             value = text, onValueChange = { text = it }, label = { Text(L.t("或粘贴配对邀请文本（dshpair://…）", "Or paste the pairing invite text (dshpair://…)")) },
@@ -114,4 +135,41 @@ fun PairScreen(initialText: String?) {
             }
         }
     }
+}
+
+/**
+ * 从相册图片里识别二维码（配对码截图/保存的二维码图）。ZXing core 随
+ * zxing-android-embedded 传递引入。先按最长边 2048 采样解码防大图 OOM，
+ * 正常与反色各试一次；识别不到返回 null。
+ */
+internal suspend fun decodeQrFromImage(ctx: Context, uri: Uri): String? = withContext(Dispatchers.IO) {
+    try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 1024) sample *= 2
+        val bmp = ctx.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+        } ?: return@withContext null
+        val w = bmp.width; val h = bmp.height
+        val pixels = IntArray(w * h)
+        bmp.getPixels(pixels, 0, w, 0, 0, w, h)
+        bmp.recycle()
+        val hints = mapOf(
+            com.google.zxing.DecodeHintType.POSSIBLE_FORMATS to listOf(com.google.zxing.BarcodeFormat.QR_CODE),
+            com.google.zxing.DecodeHintType.TRY_HARDER to true,
+            com.google.zxing.DecodeHintType.CHARACTER_SET to "UTF-8",
+        )
+        val reader = com.google.zxing.MultiFormatReader()
+        for (invert in listOf(false, true)) {
+            val src = com.google.zxing.RGBLuminanceSource(w, h, pixels)
+            val lum = if (invert) src.invert() else src
+            try {
+                return@withContext reader.decode(
+                    com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(lum)), hints).text
+            } catch (_: com.google.zxing.NotFoundException) { /* 换反色再试 */ }
+        }
+        null
+    } catch (_: Exception) { null }
 }

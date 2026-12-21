@@ -1,0 +1,78 @@
+# Beginner guide (zero to paired phone)
+
+[简体中文](beginner-guide.md)
+
+DSH Mobile = the Android app + DeepSeek Harness (DSH) running on your own
+computer/server. The phone never talks to a model directly; it connects,
+end-to-end encrypted, to your DSH. All addresses/keys below are placeholders.
+**Never share your pairing code or API keys.**
+
+## What you need
+
+- An always-on Linux (Debian/Ubuntu easiest) or Windows 10/11 machine, ≥1 GB RAM for core features
+- Node.js ≥ 22 (the one-click scripts install it)
+- Android 8.0+ phone
+- An API key for any OpenAI-compatible provider (configured in DSH, never sent through the phone)
+
+## 1. Deploy the host
+
+**Linux (Debian/Ubuntu)**, as a normal user:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/qdmz/dsh-android-app/main/scripts/install-linux.sh
+bash install-linux.sh   # options: --port 3080 --systemd --with-companion
+```
+
+**Windows**, regular PowerShell (no admin needed):
+
+```powershell
+Invoke-WebRequest https://raw.githubusercontent.com/qdmz/dsh-android-app/main/scripts/install-windows.ps1 -OutFile install-windows.ps1
+powershell -ExecutionPolicy Bypass -File .\install-windows.ps1
+```
+
+Both scripts are idempotent: install Node 22 if missing, `npm i -g @deepseek-ai/dsh`,
+add `dsh-mobile-plugin` to the `web` profile, and generate a start script
+(`~/start-dsh-mobile.sh` / `%USERPROFILE%\start-dsh-mobile.ps1`). Read the script before running it.
+
+Manual equivalent:
+
+```bash
+npm i -g @deepseek-ai/dsh
+dsh plugin --profile web add dsh-mobile-plugin
+dsh web --no-open --port 3080 \
+  --patch ~/.dsh/profiles/web/node_modules/dsh-mobile-plugin/cordis.patch.yml \
+  --patch ~/.dsh/profiles/web/node_modules/dsh-mobile-plugin/cordis.mobile-host.yml
+```
+
+> Always start with a profile (`dsh web …`). Headless `node host.js` disables
+> settings/plugin-manager/hot-reload, and the app's host management stops working.
+
+Provider API keys go in `~/.dsh/.env` (`OFM_<CHANNEL_ID_UPPER>_KEY=sk-…`), then restart DSH.
+Optional Linux-only extras: Companion (credentials/terminal/agents) and server browser —
+see `host-tools/`. Their ports bind 127.0.0.1 only; never expose them (or port 3080) to the internet.
+
+## 2. Install the app
+
+Download the latest APK from [GitHub Releases](https://github.com/qdmz/dsh-android-app/releases/latest),
+allow "install unknown apps", Android 8.0+. Later upgrades work in-app (Settings → Check for updates).
+
+## 3. Pair
+
+1. Open DSH in a browser → Mobile plugin panel → enable remote control, set a relay
+   address or LAN direct; a pairing QR code appears. Headless server: run
+   `dsh-mobile-plugin-pair` in a terminal.
+2. In the app: **Scan to pair**, or **Import pairing code from album** (v1.1.2+, for
+   QR screenshots already on the phone), or paste the `dshpair://v1?data=…` invite text.
+3. Each code works once; the host rotates it after pairing. Treat codes like keys.
+
+LAN/direct routes are tried first, relay is the fallback; everything is protocol-v2
+end-to-end encrypted. Manage routes under Devices & connections in the app.
+
+## FAQ
+
+- **Host settings/plugin pages unavailable?** DSH wasn't started with a profile — restart with the command above.
+- **QR won't scan?** Enlarge it, import the screenshot from your album, or paste the invite text. Expired/used codes: refresh in the panel.
+- **Paired but can't connect?** Check DSH is running, AP isolation on Wi-Fi, relay config; probe each route in Devices & connections.
+- **Terminal/credentials say extension not installed?** That's the optional Linux Companion; after switching phones run `sudo dsh-companion reset-pairing` once.
+- **Lost hosts after reinstalling the app?** Pairing credentials live in app-private storage; just re-pair. In-place upgrades keep them.
+- **Upgrade the host?** Re-run the one-click script (keeps pairing), then restart DSH.

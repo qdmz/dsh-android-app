@@ -1,0 +1,130 @@
+# 新手使用指南（从零到手机配对）
+
+[English](beginner-guide.en.md)
+
+DSH 移动端 = 手机 App + 你自己电脑/服务器上的 DeepSeek Harness（DSH）。
+手机不直连大模型，而是加密连到你的 DSH：聊天、审批、文件、Git 都在你的机器上跑。
+本文带你从零装好：**服务器部署 → 手机装 App → 配对 → 常见问题**。
+文中地址、Key 都是占位符，换成你自己的；**配对码和 API Key 不要发给任何人、不要截图外传**。
+
+## 你需要什么
+
+| 东西 | 要求 |
+|---|---|
+| 一台常开的电脑/服务器 | Linux（Debian/Ubuntu 最省事）或 Windows 10/11；内存 ≥1GB 能跑核心功能 |
+| Node.js | ≥ 22（一键脚本会自动装） |
+| 手机 | Android 8.0+ |
+| 模型渠道 | 任一 OpenAI 兼容渠道的 API Key（在 DSH 里配，不经过手机） |
+| 网络 | 手机与服务器同 Wi-Fi 可局域网直连；异地用插件面板里的中转线路 |
+
+## 第一步：部署服务器端
+
+### 方式 A：一键脚本（推荐新手）
+
+**Linux（Debian/Ubuntu）**，以普通用户执行（不要 sudo 整脚本）：
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/qdmz/dsh-android-app/main/scripts/install-linux.sh
+bash install-linux.sh            # 可选：--port 3080 --systemd（常驻）--with-companion（扩展包）
+```
+
+脚本会：装 Node 22（如缺）→ `npm i -g @deepseek-ai/dsh` → 把 `dsh-mobile-plugin`
+装进 `web` profile → 生成 `~/start-dsh-mobile.sh`。重复运行是安全的（幂等，不动已有配对）。
+跑之前建议先打开脚本看一遍——这是好习惯，脚本不长。
+
+**Windows**，普通 PowerShell（不需要管理员）：
+
+```powershell
+Invoke-WebRequest https://raw.githubusercontent.com/qdmz/dsh-android-app/main/scripts/install-windows.ps1 -OutFile install-windows.ps1
+powershell -ExecutionPolicy Bypass -File .\install-windows.ps1
+```
+
+脚本会：经 winget 装 Node 22 LTS（如缺）→ 同上装 DSH 与插件 → 生成
+`%USERPROFILE%\start-dsh-mobile.ps1`。
+
+### 方式 B：手动（理解每一步）
+
+```bash
+npm i -g @deepseek-ai/dsh                          # DSH 本体，与插件同一代
+dsh plugin --profile web add dsh-mobile-plugin     # 移动端插件装进 web profile
+dsh web --no-open --port 3080 \
+  --patch ~/.dsh/profiles/web/node_modules/dsh-mobile-plugin/cordis.patch.yml \
+  --patch ~/.dsh/profiles/web/node_modules/dsh-mobile-plugin/cordis.mobile-host.yml
+```
+
+> ⚠️ 必须用 profile 方式（`dsh web …`）启动。无头 `node host.js` 启动没有 profile 上下文，
+> 设置服务、插件管理器、热重载会被停用，App 里宿主设置/渠道/插件管理都用不了。
+
+启动后浏览器打开 `http://127.0.0.1:3080` 能看到 DSH 界面即成功。
+服务器常驻：Linux 用脚本的 `--systemd`（systemd --user 服务）或 tmux/screen；
+Windows 把启动脚本快捷方式放进 `shell:startup` 或建任务计划。
+
+### 配模型渠道
+
+在 DSH 网页版里添加你的渠道（服务商地址 + 模型），API Key 写到服务器
+`~/.dsh/.env`（Windows：`%USERPROFILE%\.dsh\.env`）后重启 DSH：
+
+```ini
+OFM_<渠道ID大写>_KEY=sk-你的key
+```
+
+### 可选扩展（按需再装）
+
+- **Companion 扩展包**（仅 Linux）：凭据库、终端、Agent 管理/多 Agent 协作群。
+  `curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | sudo bash -s -- --agents`
+  详见 [host-tools/companion](../host-tools/companion/README.md)。端口只绑 127.0.0.1，不要对公网开放。
+- **服务器浏览器**（仅 Linux）：手机上看/操作服务器 Chromium。见 [host-tools/server-browser](../host-tools/server-browser/README.md)。
+- **消息通道**（微信/QQ/飞书/钉钉/Telegram 进 DSH）：见 README「消息通道插件」一节。
+
+## 第二步：手机装 App
+
+1. 到 [GitHub Releases](https://github.com/qdmz/dsh-android-app/releases/latest) 下载最新 APK。
+2. 安装时允许「安装未知来源应用」。要求 Android 8.0+。
+3. 之后升级可在 App「设置 → 检查更新」里完成（同签名可覆盖安装）。
+
+## 第三步：配对
+
+1. 电脑浏览器打开 DSH →「移动端」插件面板 → 打开远程控制，
+   配好**中转地址**或打开**局域网直连**，面板显示配对二维码。
+   无图形界面的服务器：终端运行 `dsh-mobile-plugin-pair` 打印二维码与邀请文本。
+2. 手机打开 App，配对页三选一：
+   - **扫码配对**：对准电脑上的二维码；
+   - **从相册导入配对码**：二维码截图已在手机相册时选图识别（v1.1.2+）；
+   - **粘贴邀请文本**：复制 `dshpair://v1?data=…` 粘进输入框。
+3. 配对成功自动进会话列表。**一张码只能用一次**，配好后电脑自动换票据；
+   二维码/邀请文本等于钥匙，不要转发、不要发群里。
+4. 多台服务器：App 里可再添加配对，左抽屉切换。换手机：新机重新配对即可；
+   Companion 扩展包只认一台手机，换机后在服务器跑 `sudo dsh-companion reset-pairing` 再打开终端/凭据页认领。
+
+连接方式：局域网/直连优先（同 Wi-Fi 最快），中转兜底；配对与每条请求都是
+协议 v2 端到端加密，中转看不到内容。线路可在 App「设备与连接」里刷新/切换/探活。
+
+## 常见问题
+
+**App 里宿主设置/插件管理不可用，提示缺模块？**
+DSH 不是 profile 方式启动的。按上面方式 B 的命令重启（或重跑一键脚本生成的启动脚本）。
+
+**扫码没反应 / 识别不到？**
+二维码载荷大时小屏难扫：放大电脑上的码、或改用「从相册导入」（先把码截图发到手机）、
+或复制邀请文本粘贴。码过期/已用过就回面板刷新一张新的。
+
+**配对成功但连不上 / 一直转圈？**
+先确认服务器 DSH 还在跑（浏览器能打开 `http://127.0.0.1:3080`）；
+同 Wi-Fi 检查路由器 AP 隔离；异地确认面板中转地址已配好；
+App「设备与连接」里对每条线路点探活看哪条通。
+
+**终端/凭据页提示没安装扩展包？**
+那是 Companion（可选，Linux 专用）没装，按上面命令装；装过但换了手机，
+先 `sudo dsh-companion reset-pairing` 再打开页面认领。
+
+**卸载重装 App 后绑定的服务器没了？**
+配对凭据在 App 私有存储里，卸载即清除。逐台重新配对即可，服务器侧数据不受影响；
+覆盖升级（不卸载）不会丢。
+
+**端口要开防火墙吗？**
+核心功能不需要对公网开端口：局域网直连走内网，异地走中转。
+不要把 DSH 端口（3080）或 Companion 端口（8932/8933/8934）直接暴露公网。
+
+**升级服务器端？**
+重跑一键脚本即可（升级本体、保留配对）；插件升级后重启 DSH。
+App 与插件版本差太多时 App 会给出可复制的升级命令，照做即可。

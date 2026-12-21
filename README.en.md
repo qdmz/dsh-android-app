@@ -5,6 +5,18 @@ English | [简体中文](README.md)
 A native Android client for [DeepSeek Harness (DSH)](https://github.com/WNLUO/dsh-mobile-plugin), built with Kotlin, Jetpack Compose and Material 3.
 Pair your phone with DSH running on your computer or server over an end-to-end encrypted channel, then chat, approve tool calls, and manage plugins, model channels, messaging channels, MCP servers, skills, host settings, schedules, workspaces and Git, and **start a group** of agents (Claude Code, Codex, Gemini CLI, Qwen Code, OpenCode, Pi and DSH) working on one goal — all from the app.
 
+## New here?
+
+Start with the **[beginner guide](docs/beginner-guide.en.md)**: deploy the host
+([Linux one-click script](scripts/install-linux.sh) / [Windows one-click script](scripts/install-windows.ps1))
+→ install the app → pair by scan or album import → FAQ.
+
+## v1.1.2 Album pairing import + beginner guide
+
+- **Import pairing code from album**: pick a QR screenshot from your album on the pairing screen (sampled decode, normal/inverted); device-sync screen likewise imports sync codes from album.
+- Favorites export/import and save-to-Downloads now report a clear error instead of an NPE when a file can't be opened.
+- Beginner guide (zh/en) and idempotent Linux/Windows one-click deploy scripts (see "New here?" above).
+
 ## v1.1.1 Navigation unification
 
 - Drawer now includes Artifacts and Process-text entry, unified with Extensions / Favorites / Device sync; new screens got menu buttons in their top bars.
