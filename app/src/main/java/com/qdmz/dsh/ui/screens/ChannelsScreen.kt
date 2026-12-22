@@ -320,7 +320,7 @@ private fun DeepSeekAccountTab() {
                 val all = bal.objs("wallets").map { it to L.t("充值余额", "Topped-up balance") } + bal.objs("bonusWallets").map { it to L.t("赠送余额", "Granted balance") }
                 if (all.isEmpty()) EmptyBox(L.t("没有可显示的钱包", "No wallet to show"))
                 Row(Modifier.padding(horizontal = 8.dp)) {
-                    all.forEach { (w, kind) -> StatCard(kind, (if (w.str("currency") == "CNY") "¥" else "$") + w.str("balance"), Modifier.weight(1f).padding(4.dp), icon = Icons.Default.AccountBalanceWallet) }
+                    all.forEach { (w, kind) -> StatCard(kind, (if (w.str("currency") == "CNY") "¥" else "$") + formatBalance(w.str("balance")), Modifier.weight(1f).padding(4.dp), icon = Icons.Default.AccountBalanceWallet) }
                 }
             } else if (signedIn) InfoBanner(L.t("余额暂时读不到（宿主返回 ${bal.str("status").ifBlank { "unavailable" }}）", "Balance unavailable right now (host returned ${bal.str("status").ifBlank { "unavailable" }})"), "warn")
             SectionHeader(L.t("链接", "Link"))
@@ -330,6 +330,10 @@ private fun DeepSeekAccountTab() {
         }
     }
 }
+
+/** 宿主余额是原始十进制字符串（可能是 0E-16、1.00000000 这类），统一成保留 2 位的货币格式；解析不了原样返回。 */
+private fun formatBalance(raw: String): String =
+    try { java.math.BigDecimal(raw.trim()).setScale(2, java.math.RoundingMode.HALF_UP).toPlainString() } catch (_: Exception) { raw }
 
 private fun openUrl(ctx: android.content.Context, url: String) {
     try { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { toast(ctx, L.t("没有可打开链接的应用", "No app can open this link")) }

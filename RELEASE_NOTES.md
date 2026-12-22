@@ -1,3 +1,13 @@
+## DSH 移动端 v1.1.10（versionCode: 29）· DeepSeek 账号余额显示修复
+
+**中文**
+
+- 「模型与渠道 → DeepSeek 账号」充值/赠送余额此前直接显示宿主原始十进制字符串（`¥0E-16`、`¥1.00000000`），现统一格式化为保留 2 位的货币金额（`¥0.00`、`¥1.00`）。
+
+**English**
+
+- Topped-up / granted balances on "Models & channels → DeepSeek account" showed the host's raw decimal string (`¥0E-16`, `¥1.00000000`); now formatted as currency with 2 decimals (`¥0.00`, `¥1.00`).
+
 ## DSH 移动端 v1.1.9（versionCode: 28）· 抽屉新增「关于」入口
 
 **中文**

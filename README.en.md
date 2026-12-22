@@ -11,6 +11,10 @@ Start with the **[beginner guide](docs/beginner-guide.en.md)**: deploy the host
 ([Linux one-click script](scripts/install-linux.sh) / [Windows one-click script](scripts/install-windows.ps1))
 → install the app → pair by scan or album import → FAQ.
 
+## v1.1.10 DeepSeek account balance display fix
+
+- Topped-up / granted balances on "Models & channels → DeepSeek account" used to show the host's raw decimal string after the ¥ sign (`¥0E-16`, `¥1.00000000`). They are now formatted as currency with 2 decimals (`¥0.00`, `¥1.00`).
+
 ## v1.1.9 "About" in the drawer
 
 - The drawer's "More" group now has an "About" entry after "App settings" (same spot as the HarmonyOS drawer), opening a dedicated About screen: version / protocol, replay the getting-started guide, GitHub star, server companion guide, channels plugin, complaints & reports and the AI-content-label notice. The About group in Settings stays; both share the same content.
