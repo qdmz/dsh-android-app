@@ -125,6 +125,7 @@ private val drawerItems = listOf(
     DrawerItem("换机同步", "Device sync", Icons.Default.QrCode2, Route.DeviceSync, 2),
     DrawerItem("划词入口", "Clip to DSH", Icons.Default.ContentCut, Route.ClipHelp, 2),
     DrawerItem("App 设置", "App settings", Icons.Default.Settings, Route.Settings, 2),
+    DrawerItem("关于", "About", Icons.Default.Info, Route.About, 2),
 )
 
 @Composable
@@ -261,6 +262,7 @@ private fun RouteContent(r: Route) {
         Route.Devices -> DevicesScreen()
         Route.Console -> ConsoleScreen()
         Route.Settings -> SettingsScreen()
+        Route.About -> com.qdmz.dsh.ui.screens.AboutScreen()
         Route.SelfTest -> SelfTestScreen()
         Route.Stats -> StatsScreen()
         Route.Pair -> PairScreen(null)

@@ -11,6 +11,10 @@ Start with the **[beginner guide](docs/beginner-guide.en.md)**: deploy the host
 ([Linux one-click script](scripts/install-linux.sh) / [Windows one-click script](scripts/install-windows.ps1))
 → install the app → pair by scan or album import → FAQ.
 
+## v1.1.9 "About" in the drawer
+
+- The drawer's "More" group now has an "About" entry after "App settings" (same spot as the HarmonyOS drawer), opening a dedicated About screen: version / protocol, replay the getting-started guide, GitHub star, server companion guide, channels plugin, complaints & reports and the AI-content-label notice. The About group in Settings stays; both share the same content.
+
 ## v1.1.4 Getting-started guide + release signing
 
 > ⚠️ From this version the APK is signed with the release key (cert SHA-256 `DF:C4:62:C0:…:A0:13`). Upgrading from 1.1.x requires **uninstalling once** and **pairing again**; later versions upgrade in place.

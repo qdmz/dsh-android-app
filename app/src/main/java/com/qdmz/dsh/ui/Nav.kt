@@ -30,6 +30,7 @@ sealed interface Route {
     data object Devices : Route
     data object Console : Route
     data object Settings : Route
+    data object About : Route
     data object SelfTest : Route
     data object Pair : Route
     data object Stats : Route

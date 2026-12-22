@@ -1,3 +1,13 @@
+## DSH 移动端 v1.1.9（versionCode: 28）· 抽屉新增「关于」入口
+
+**中文**
+
+- 左侧抽屉「其它」组在「App 设置」之后新增「关于」（与鸿蒙抽屉同位置），点开是独立关于页：版本 / 协议、新手引导重看、GitHub Star、服务器扩展包说明、渠道插件、投诉举报与 AI 内容标识说明。此前关于内容只在设置页里。设置页「关于」组保留，两处共用同一份内容。
+
+**English**
+
+- The drawer's "More" group now has an "About" entry after "App settings" (same spot as the HarmonyOS drawer), opening a dedicated About screen (version / protocol, getting-started replay, GitHub star, companion guide, channels plugin, complaints & reports, AI-content-label notice). Previously this only lived inside Settings; the Settings group stays and both share the same content.
+
 ## DSH 移动端 v1.1.8（versionCode: 27）· 扩展包服务没运行时自动唤醒（配合扩展包 companion 1.0.9）
 
 **中文**

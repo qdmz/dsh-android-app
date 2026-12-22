@@ -149,44 +149,7 @@ fun SettingsScreen() {
                 ListItem(colors = cardListItemColors(), modifier = Modifier.clickable { Nav.push(Route.Devices) }, leadingContent = { Icon(Icons.Default.Devices, null) },
                     headlineContent = { Text(L.t("连接线路、已配对设备、解除配对", "Routes, paired devices, unpair")) })
             }
-            SettingsGroup(L.t("关于", "About")) {
-                // v1.1.6（与鸿蒙 1.1.1 对齐）：版本一行、协议另起一行小字，长说明精简为一行提示
-                ListItem(colors = cardListItemColors(), leadingContent = { Icon(Icons.Default.Info, null) },
-                    headlineContent = { Text(L.t("DSH 移动端", "DSH Mobile") + " v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · " + L.t("安卓版", "Android")) },
-                    supportingContent = {
-                        Column {
-                            Text(L.t("协议 dsh-mobile v2（端到端加密信封）· 更新经 GitHub Releases", "Protocol dsh-mobile v2 (end-to-end encrypted envelope) · updates via GitHub Releases"),
-                                style = MaterialTheme.typography.bodySmall)
-                            Text(L.t("AI 生成内容已标注，请自行甄别；本应用为第三方开源客户端，与深度求索无隶属关系。",
-                                "AI-generated content is labeled; please judge it yourself. This is an independent open-source client, not affiliated with DeepSeek."),
-                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
-                        }
-                    })
-                RowDivider()
-                ListItem(colors = cardListItemColors(), modifier = Modifier.clickable { Nav.push(Route.Guide) }, leadingContent = { Icon(Icons.Default.School, null) },
-                    headlineContent = { Text(L.t("新手引导", "Getting started")) },
-                    supportingContent = { Text(L.t("重看：安装 DSH、配对、可选扩展", "Replay: install DSH, pairing, optional add-ons")) })
-                RowDivider()
-                LinkRow(Icons.Default.Star, L.t("觉得好用？去 GitHub 点个 Star ⭐", "Like it? Star it on GitHub ⭐"), PROJECT_URL, highlight = true)
-                RowDivider()
-                LinkRow(Icons.Default.Dns, L.t("服务器扩展包说明（凭据 / 连接器 / 终端 / Agent 协作群 / 服务器浏览器）", "Server companion guide (credentials, connectors, terminal, agent groups, server browser)"), com.qdmz.dsh.core.DshCompanion.DOCS_URL)
-                RowDivider()
-                LinkRow(Icons.Default.Forum, L.t("渠道插件 dsh-mobile-channels（飞书 / 企业微信等）", "Channels plugin dsh-mobile-channels (Feishu, WeCom, …)"), CHANNELS_URL)
-            }
-            // v1.1.7 合规：投诉举报渠道与 AI 内容标识说明（与 AI 安全评估报告 2.5 / 2.7 一致）
-            SettingsGroup(L.t("投诉举报", "Complaints & reports")) {
-                ListItem(colors = cardListItemColors(), modifier = Modifier.clickable { copyText(ctx, "email", REPORT_EMAIL); toast(ctx, L.t("举报邮箱已复制", "Email address copied")) },
-                    leadingContent = { Icon(Icons.Default.Email, null) },
-                    headlineContent = { Text(L.t("举报邮箱", "Report by email")) }, supportingContent = { Text(REPORT_EMAIL) },
-                    trailingContent = { Icon(Icons.Default.ContentCopy, L.t("复制", "Copy"), Modifier.size(18.dp)) })
-                RowDivider()
-                LinkRow(Icons.Default.Flag, L.t("GitHub Issues 反馈", "Report on GitHub Issues"), REPORT_ISSUES_URL)
-                RowDivider()
-                ListItem(colors = cardListItemColors(), leadingContent = { Icon(Icons.Default.AutoAwesome, null) },
-                    headlineContent = { Row(verticalAlignment = Alignment.CenterVertically) { Text(L.t("AI 内容标识说明", "AI content labels")); Spacer(Modifier.width(6.dp)); AiLabel() } },
-                    supportingContent = { Text(L.t("AI 回复、摘要、结论等旁持续显示「AI 生成」标签；复制时末尾自动附「（内容由 AI 生成）」，保存 / 分享的文本文件开头加 AI 生成声明。请勿删除或篡改标识。发现违法有害信息或其它问题，请通过上面的方式联系：1 个工作日内响应，15 个工作日内处理完毕。",
-                        "AI replies, summaries and conclusions always show an \"AI-generated\" label; copied text ends with \"(AI-generated)\" and saved or shared text files start with an AI-generated notice. Please don't remove or alter these labels. To report illegal or harmful content or other problems, contact us above: we respond within 1 business day and resolve within 15 business days.")) })
-            }
+            AboutGroups()
         }
     }
     if (langDialog) ChoiceDialog("语言 / Language", listOf("system", "zh", "en").map { it to langLabel(it) }, com.qdmz.dsh.ui.L.lang, { langDialog = false }) { com.qdmz.dsh.ui.L.set(ctx, it) }
@@ -201,6 +164,60 @@ fun SettingsScreen() {
     if (proxyPortDialog) InputDialog(L.t("宿主代理端口", "Host proxy port"), hostProxyPort, L.t("如 7890 / 8888；留空 = 不用", "e.g. 7890 / 8888; empty = off"), number = true, onDismiss = { proxyPortDialog = false }) { v ->
         val p = v.filter(Char::isDigit).take(5)
         if (p.isNotBlank() && (p.toIntOrNull() ?: 0) !in 1..65535) toast(ctx, L.t("端口无效", "Invalid port")) else { hostProxyPort = p; AppState.store.browserHostProxyPort = p }
+    }
+}
+
+/** 关于内容（版本 / 引导 / 外链 / 投诉举报）：设置页与抽屉「关于」页共用，与鸿蒙抽屉关于入口对齐。 */
+@Composable
+fun AboutGroups() {
+    val ctx = LocalContext.current
+        SettingsGroup(L.t("关于", "About")) {
+            // v1.1.6（与鸿蒙 1.1.1 对齐）：版本一行、协议另起一行小字，长说明精简为一行提示
+            ListItem(colors = cardListItemColors(), leadingContent = { Icon(Icons.Default.Info, null) },
+                headlineContent = { Text(L.t("DSH 移动端", "DSH Mobile") + " v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · " + L.t("安卓版", "Android")) },
+                supportingContent = {
+                    Column {
+                        Text(L.t("协议 dsh-mobile v2（端到端加密信封）· 更新经 GitHub Releases", "Protocol dsh-mobile v2 (end-to-end encrypted envelope) · updates via GitHub Releases"),
+                            style = MaterialTheme.typography.bodySmall)
+                        Text(L.t("AI 生成内容已标注，请自行甄别；本应用为第三方开源客户端，与深度求索无隶属关系。",
+                            "AI-generated content is labeled; please judge it yourself. This is an independent open-source client, not affiliated with DeepSeek."),
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
+                    }
+                })
+            RowDivider()
+            ListItem(colors = cardListItemColors(), modifier = Modifier.clickable { Nav.push(Route.Guide) }, leadingContent = { Icon(Icons.Default.School, null) },
+                headlineContent = { Text(L.t("新手引导", "Getting started")) },
+                supportingContent = { Text(L.t("重看：安装 DSH、配对、可选扩展", "Replay: install DSH, pairing, optional add-ons")) })
+            RowDivider()
+            LinkRow(Icons.Default.Star, L.t("觉得好用？去 GitHub 点个 Star ⭐", "Like it? Star it on GitHub ⭐"), PROJECT_URL, highlight = true)
+            RowDivider()
+            LinkRow(Icons.Default.Dns, L.t("服务器扩展包说明（凭据 / 连接器 / 终端 / Agent 协作群 / 服务器浏览器）", "Server companion guide (credentials, connectors, terminal, agent groups, server browser)"), com.qdmz.dsh.core.DshCompanion.DOCS_URL)
+            RowDivider()
+            LinkRow(Icons.Default.Forum, L.t("渠道插件 dsh-mobile-channels（飞书 / 企业微信等）", "Channels plugin dsh-mobile-channels (Feishu, WeCom, …)"), CHANNELS_URL)
+        }
+        // v1.1.7 合规：投诉举报渠道与 AI 内容标识说明（与 AI 安全评估报告 2.5 / 2.7 一致）
+        SettingsGroup(L.t("投诉举报", "Complaints & reports")) {
+            ListItem(colors = cardListItemColors(), modifier = Modifier.clickable { copyText(ctx, "email", REPORT_EMAIL); toast(ctx, L.t("举报邮箱已复制", "Email address copied")) },
+                leadingContent = { Icon(Icons.Default.Email, null) },
+                headlineContent = { Text(L.t("举报邮箱", "Report by email")) }, supportingContent = { Text(REPORT_EMAIL) },
+                trailingContent = { Icon(Icons.Default.ContentCopy, L.t("复制", "Copy"), Modifier.size(18.dp)) })
+            RowDivider()
+            LinkRow(Icons.Default.Flag, L.t("GitHub Issues 反馈", "Report on GitHub Issues"), REPORT_ISSUES_URL)
+            RowDivider()
+            ListItem(colors = cardListItemColors(), leadingContent = { Icon(Icons.Default.AutoAwesome, null) },
+                headlineContent = { Row(verticalAlignment = Alignment.CenterVertically) { Text(L.t("AI 内容标识说明", "AI content labels")); Spacer(Modifier.width(6.dp)); AiLabel() } },
+                supportingContent = { Text(L.t("AI 回复、摘要、结论等旁持续显示「AI 生成」标签；复制时末尾自动附「（内容由 AI 生成）」，保存 / 分享的文本文件开头加 AI 生成声明。请勿删除或篡改标识。发现违法有害信息或其它问题，请通过上面的方式联系：1 个工作日内响应，15 个工作日内处理完毕。",
+                    "AI replies, summaries and conclusions always show an \"AI-generated\" label; copied text ends with \"(AI-generated)\" and saved or shared text files start with an AI-generated notice. Please don't remove or alter these labels. To report illegal or harmful content or other problems, contact us above: we respond within 1 business day and resolve within 15 business days.")) })
+        }
+}
+
+/** 抽屉「关于」页（其它组，App 设置之后，与鸿蒙 1.0.9 抽屉同位置）。 */
+@Composable
+fun AboutScreen() {
+    ScreenScaffold(L.t("关于", "About"), navigationIcon = { DrawerButton() }) { pad ->
+        Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+            AboutGroups()
+        }
     }
 }
 
