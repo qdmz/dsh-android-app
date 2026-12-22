@@ -83,7 +83,7 @@ private fun PageDots(page: Int, count: Int) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         repeat(count) { i ->
             val sel = i == page
-            Surface(color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape = CircleShape,
+            Surface(color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f), shape = CircleShape,
                 modifier = Modifier.height(8.dp).width(if (sel) 22.dp else 8.dp)) {}
         }
     }
