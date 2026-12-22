@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# DSH 移动端 · Linux 服务器一键部署
+# DSH 移动端 · Linux / macOS 一键部署
+# 一行：curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/scripts/install-linux.sh | bash
+#      （带参数：… | bash -s -- --systemd --port 3080）
 # 装：Node.js 22（如缺）→ DeepSeek Harness (@deepseek-ai/dsh) → dsh-mobile-plugin
 #     → 生成启动脚本（可选 systemd --user 服务 / Companion 扩展包）
 # 幂等：重复运行只补缺、升级，不删已有配对与会话（都在 ~/.dsh）。
@@ -25,7 +27,11 @@ say()  { printf '\n==> %s\n' "$*"; }
 warn() { printf '!! %s\n' "$*" >&2; }
 die()  { printf '失败：%s\n' "$*" >&2; exit 1; }
 
-[ "$(uname -s)" = "Linux" ] || die "这是 Linux 脚本；Windows 请用 install-windows.ps1"
+OS="$(uname -s)"
+case "$OS" in
+  Linux|Darwin) ;;
+  *) die "这是 Linux / macOS 脚本；Windows 请用 install-windows.ps1" ;;
+esac
 if [ "$(id -u)" = "0" ]; then
   warn "你正以 root 运行：DSH 的配对/会话会落在 /root/.dsh。长期使用建议用普通用户跑本脚本。"
 fi
@@ -36,7 +42,12 @@ if [ "$(node_major)" -ge 22 ]; then
   say "Node.js 已满足：$(node -v)"
 else
   say "安装 Node.js 22（当前：$(node -v 2>/dev/null || echo 未安装)）"
-  if command -v apt-get >/dev/null 2>&1; then
+  if [ "$OS" = "Darwin" ]; then
+    command -v brew >/dev/null 2>&1 || die "macOS 请先装 Homebrew（https://brew.sh）或从 https://nodejs.org 装 Node.js >= 22，再重跑本脚本"
+    brew install node@22 || die "brew install node@22 失败"
+    PATH="$(brew --prefix node@22)/bin:$PATH"; export PATH
+    warn "node@22 是 keg-only：长期使用请把 $(brew --prefix node@22)/bin 加进 PATH（brew info node@22 有说明）"
+  elif command -v apt-get >/dev/null 2>&1; then
     # Debian/Ubuntu：NodeSource 官方源
     SUDO=""; [ "$(id -u)" != "0" ] && SUDO="sudo"
     curl -fsSL https://deb.nodesource.com/setup_22.x | $SUDO -E bash - \
@@ -78,7 +89,9 @@ EOF
 chmod +x "$START_SH"
 
 # ---------- 4. 可选：systemd --user 常驻 ----------
-if [ "$WITH_SYSTEMD" = "1" ]; then
+if [ "$WITH_SYSTEMD" = "1" ] && [ "$OS" = "Darwin" ]; then
+  warn "macOS 没有 systemd，跳过常驻服务；可用 tmux/screen，或自建 launchd plist 指向 $START_SH"
+elif [ "$WITH_SYSTEMD" = "1" ]; then
   if command -v systemctl >/dev/null 2>&1; then
     say "安装 systemd --user 服务 dsh-mobile.service"
     UNIT_DIR="$HOME/.config/systemd/user"; mkdir -p "$UNIT_DIR"
@@ -105,7 +118,9 @@ EOF
 fi
 
 # ---------- 5. 可选：Companion 扩展包（凭据/终端/Agent 群，Linux 专用） ----------
-if [ "$WITH_COMPANION" = "1" ]; then
+if [ "$WITH_COMPANION" = "1" ] && [ "$OS" = "Darwin" ]; then
+  warn "Companion 扩展包是 Linux 服务器服务，macOS 跳过（不影响核心配对聊天）"
+elif [ "$WITH_COMPANION" = "1" ]; then
   say "安装 Companion 扩展包（会以 sudo 运行官方 install.sh，先自己看一眼脚本更稳妥）"
   curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh \
     | sudo bash -s -- --agents \

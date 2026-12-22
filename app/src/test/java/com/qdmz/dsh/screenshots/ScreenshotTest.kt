@@ -399,4 +399,27 @@ class ScreenshotTest {
         }
         L.set(ctx, "zh")
     }
+
+    // ---------- v1.1.4 新手引导 ----------
+    private fun guide(name: String, page: Int, modes: List<String> = listOf("light", "dark")) =
+        shot(name, modes) { WelcomeGuideContent(page, {}, {}, {}) { m -> Box(m) { GuidePage(page) } } }
+
+    @Test fun guideIntro() = guide("27-guide-intro", 0)
+
+    @Test @Config(sdk = [35], qualifiers = "w400dp-h1250dp-xhdpi", application = android.app.Application::class)
+    fun guideInstall() = guide("28-guide-install", 1)
+
+    @Test @Config(sdk = [35], qualifiers = "w400dp-h1650dp-xhdpi", application = android.app.Application::class)
+    fun guidePair() = guide("29-guide-pair", 2)
+
+    @Test @Config(sdk = [35], qualifiers = "w400dp-h1300dp-xhdpi", application = android.app.Application::class)
+    fun guideExtras() = guide("30-guide-extras", 3)
+
+    @Test @Config(sdk = [35], qualifiers = "w400dp-h1250dp-xhdpi", application = android.app.Application::class)
+    fun guideEnglish() {
+        L.set(ctx, "en")
+        guide("31-guide-install-en", 1, listOf("light"))
+        guide("32-guide-intro-en", 0, listOf("dark"))
+        L.set(ctx, "zh")
+    }
 }

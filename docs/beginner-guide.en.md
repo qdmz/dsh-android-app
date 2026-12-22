@@ -16,14 +16,29 @@ end-to-end encrypted, to your DSH. All addresses/keys below are placeholders.
 
 ## 1. Deploy the host
 
-**Linux (Debian/Ubuntu)**, as a normal user:
+> On first launch the app shows a 4-screen "Getting started" guide with copy buttons for every command; reopen it from Settings → About → Getting started.
+
+**Linux (Debian/Ubuntu) / macOS**, as a normal user. One line:
+
+```bash
+curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/scripts/install-linux.sh | bash
+# if jsDelivr is blocked: curl -fsSL https://raw.githubusercontent.com/qdmz/dsh-android-app/main/scripts/install-linux.sh | bash
+```
+
+Or download and read it first (macOS needs Homebrew or Node ≥ 22; systemd/companion are Linux-only):
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/qdmz/dsh-android-app/main/scripts/install-linux.sh
 bash install-linux.sh   # options: --port 3080 --systemd --with-companion
 ```
 
-**Windows**, regular PowerShell (no admin needed):
+**Windows**, regular PowerShell (no admin needed). One line:
+
+```powershell
+irm https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/scripts/install-windows.ps1 -OutFile $env:TEMP\dsh-install.ps1; powershell -ExecutionPolicy Bypass -File $env:TEMP\dsh-install.ps1
+```
+
+Or in two steps:
 
 ```powershell
 Invoke-WebRequest https://raw.githubusercontent.com/qdmz/dsh-android-app/main/scripts/install-windows.ps1 -OutFile install-windows.ps1

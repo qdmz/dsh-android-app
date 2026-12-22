@@ -1,0 +1,265 @@
+package com.qdmz.dsh.ui.screens
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.qdmz.dsh.core.Onboarding
+import com.qdmz.dsh.ui.L
+import com.qdmz.dsh.ui.components.*
+import kotlinx.coroutines.launch
+
+/*
+ * 新用户欢迎引导（v1.1.4）：4 屏，可跳过，底部圆点 + 下一步；最后一屏「开始配对」。
+ *  1 DSH 是什么 / 手机端能做什么   2 在电脑或服务器安装 DSH + 移动端插件
+ *  3 连接配对（扫码 / 相册导入，局域网 / 中转，常见报错）   4 可选：扩展包与消息通道插件
+ * 首次启动（未配对且没看过）自动显示；设置 → 关于「新手引导」与配对页可重看。
+ */
+
+/** onDone(startPairing)：true = 点了「开始配对」，false = 跳过 / 关闭。 */
+@Composable
+fun WelcomeGuideScreen(onDone: (Boolean) -> Unit) {
+    val pager = rememberPagerState(pageCount = { Onboarding.PAGE_COUNT })
+    val scope = rememberCoroutineScope()
+    WelcomeGuideContent(
+        page = pager.currentPage,
+        onSkip = { onDone(false) },
+        onBack = { scope.launch { pager.animateScrollToPage((pager.currentPage - 1).coerceAtLeast(0)) } },
+        onNext = {
+            if (pager.currentPage >= Onboarding.PAGE_COUNT - 1) onDone(true)
+            else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
+        },
+    ) { mod ->
+        HorizontalPager(pager, mod, beyondViewportPageCount = 0) { p -> GuidePage(p) }
+    }
+}
+
+/** 外框（顶栏跳过 + 底部圆点/按钮），中间内容由调用方放（实际用 Pager，截图测试直接放某一屏）。 */
+@Composable
+internal fun WelcomeGuideContent(page: Int, onSkip: () -> Unit, onBack: () -> Unit, onNext: () -> Unit, body: @Composable (Modifier) -> Unit) {
+    val last = page >= Onboarding.PAGE_COUNT - 1
+    Column(Modifier.fillMaxSize().systemBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(L.t("新手引导", "Getting started") + "  ${page + 1}/${Onboarding.PAGE_COUNT}", style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            TextButton(onClick = onSkip) { Text(if (last) L.t("关闭", "Close") else L.t("跳过", "Skip")) }
+        }
+        body(Modifier.weight(1f).fillMaxWidth())
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            PageDots(page, Onboarding.PAGE_COUNT)
+            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (page > 0) {
+                    OutlinedButton(onClick = onBack, modifier = Modifier.height(56.dp), shape = CircleShape) { Text(L.t("上一步", "Back")) }
+                    Spacer(Modifier.width(12.dp))
+                }
+                PrimaryButton(if (last) L.t("开始配对", "Start pairing") else L.t("下一步", "Next"), onNext, Modifier.weight(1f),
+                    icon = if (last) Icons.Default.QrCodeScanner else null)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PageDots(page: Int, count: Int) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        repeat(count) { i ->
+            val sel = i == page
+            Surface(color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape = CircleShape,
+                modifier = Modifier.height(8.dp).width(if (sel) 22.dp else 8.dp)) {}
+        }
+    }
+}
+
+/** 单屏内容（可滚动）。 */
+@Composable
+internal fun GuidePage(p: Int) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
+        when (p) {
+            0 -> GuideIntro()
+            1 -> GuideInstall()
+            2 -> GuidePair()
+            else -> GuideExtras()
+        }
+    }
+}
+
+@Composable
+private fun GuideHero(icon: ImageVector, title: String, subtitle: String) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Surface(color = MaterialTheme.colorScheme.primary, shape = MaterialTheme.shapes.large, modifier = Modifier.size(64.dp)) {
+            Box(contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(34.dp), tint = MaterialTheme.colorScheme.onPrimary) }
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(6.dp))
+        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun FeatureRow(icon: ImageVector, title: String, desc: String) {
+    ListItem(colors = cardListItemColors(),
+        leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) },
+        headlineContent = { Text(title, fontWeight = FontWeight.Medium) },
+        supportingContent = { Text(desc) })
+}
+
+@Composable
+private fun StepRow(n: Int, title: String, desc: String) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = CircleShape, modifier = Modifier.size(26.dp)) {
+            Box(contentAlignment = Alignment.Center) { Text("$n", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer) }
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            if (desc.isNotBlank()) Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun CmdLabel(text: String) {
+    Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 2.dp))
+}
+
+private fun openUrl(ctx: Context, url: String) { try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: Exception) { toast(ctx, url) } }
+
+// ---------- 1. DSH 是什么 ----------
+@Composable
+private fun GuideIntro() {
+    GuideHero(Icons.Default.Hub, L.t("欢迎使用 DSH 移动端", "Welcome to DSH Mobile"),
+        L.t("DSH（DeepSeek Harness）是跑在你自己电脑或服务器上的 AI 编程助手。手机不直连大模型，而是加密连到你的 DSH：对话、审批、文件和 Git 都在你的机器上执行。",
+            "DSH (DeepSeek Harness) is an AI coding agent that runs on your own computer or server. The phone never talks to the model directly — it connects to your DSH over an encrypted channel, and chats, approvals, files and Git all run on your machine."))
+    SettingsGroup(L.t("手机上可以做", "On your phone you can")) {
+        FeatureRow(Icons.Default.Forum, L.t("随时对话与审批", "Chat and approve anywhere"), L.t("发任务、看进度、批准工具调用、语音输入、分享到 App", "Send tasks, watch progress, approve tool calls, voice input, share into the app"))
+        RowDivider()
+        FeatureRow(Icons.Default.Folder, L.t("文件、Git 与产物", "Files, Git and artifacts"), L.t("浏览工作区、预览与下载产物、查看提交和改动", "Browse workspaces, preview and download artifacts, review commits and diffs"))
+        RowDivider()
+        FeatureRow(Icons.Default.Tune, L.t("管理电脑上的 DSH", "Manage DSH on the computer"), L.t("插件、模型渠道、MCP、技能、定时任务、宿主设置", "Plugins, model channels, MCP, skills, schedules, host settings"))
+        RowDivider()
+        FeatureRow(Icons.Default.Lock, L.t("端到端加密", "End-to-end encrypted"), L.t("配对与每条请求都加密签名，中转服务器看不到内容", "Pairing and every request are encrypted and signed; relays can't read them"))
+    }
+    Spacer(Modifier.height(12.dp))
+    InfoBanner(L.t("接下来三步：在电脑装好 DSH → 打开配对二维码 → 用手机扫码。大约 5 分钟。", "Next: install DSH on the computer → open the pairing QR code → scan it with your phone. About 5 minutes."), "info",
+        Modifier.padding(horizontal = 16.dp))
+}
+
+// ---------- 2. 安装 ----------
+@Composable
+private fun GuideInstall() {
+    val ctx = LocalContext.current
+    var os by rememberSaveable { mutableStateOf("unix") }
+    GuideHero(Icons.Default.Computer, L.t("在电脑 / 服务器上安装 DSH", "Install DSH on your computer or server"),
+        L.t("一键脚本会装 Node.js 22（如缺）、DSH 本体和移动端插件，并生成启动脚本。重复运行是安全的，不会动已有配对。",
+            "The one-line script installs Node.js 22 (if missing), DSH and the mobile plugin, and writes a start script. Safe to re-run; existing pairings are kept."))
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PillChip("Linux / macOS", os == "unix", { os = "unix" }, leading = { Icon(Icons.Default.Terminal, null, Modifier.size(16.dp)) })
+        PillChip("Windows", os == "win", { os = "win" }, leading = { Icon(Icons.Default.DesktopWindows, null, Modifier.size(16.dp)) })
+    }
+    if (os == "unix") {
+        CmdLabel(L.t("终端里以普通用户运行（不要 sudo 整个脚本）：", "Run in a terminal as a normal user (don't sudo the whole script):"))
+        CompanionCmdBox(ctx, Onboarding.unixInstall())
+        CmdLabel(L.t("jsDelivr 打不开时用 GitHub：", "If jsDelivr is unreachable, use GitHub:"))
+        CompanionCmdBox(ctx, Onboarding.unixInstall(github = true))
+        CmdLabel(L.t("可选参数：-s -- --systemd（Linux 常驻）、--port 3080", "Options: -s -- --systemd (Linux, keep running), --port 3080"))
+    } else {
+        CmdLabel(L.t("普通 PowerShell 运行（不需要管理员）：", "Run in a normal PowerShell (no admin needed):"))
+        CompanionCmdBox(ctx, Onboarding.windowsInstall())
+        CmdLabel(L.t("jsDelivr 打不开时用 GitHub：", "If jsDelivr is unreachable, use GitHub:"))
+        CompanionCmdBox(ctx, Onboarding.windowsInstall(github = true))
+    }
+    Spacer(Modifier.height(8.dp))
+    InfoBanner(L.t("必须用 profile 方式启动（dsh web …，一键脚本生成的 start-dsh-mobile 脚本就是）。用无头 node host.js 启动时，宿主设置、模型渠道、插件管理在手机上都用不了。",
+        "DSH must run with a profile (dsh web …, which is what the generated start-dsh-mobile script does). Started headless (node host.js), host settings, model channels and plugin management won't work from the phone."), "warn",
+        Modifier.padding(horizontal = 16.dp))
+    CollapsibleSection(L.t("手动启动命令", "Manual start command")) {
+        CompanionCmdBox(ctx, Onboarding.startCommand())
+        CmdLabel(L.t("启动后电脑浏览器打开 http://127.0.0.1:3080 能看到 DSH 界面即成功。模型渠道的 API Key 写在电脑的 ~/.dsh/.env（OFM_<渠道ID>_KEY=…），不经过手机。",
+            "Then open http://127.0.0.1:3080 in the computer's browser to check. Model API keys go in ~/.dsh/.env on the computer (OFM_<CHANNEL_ID>_KEY=…), never through the phone."))
+    }
+    TextButton(onClick = { openUrl(ctx, if (L.isEn) Onboarding.GUIDE_URL_EN else Onboarding.GUIDE_URL) }, modifier = Modifier.padding(horizontal = 8.dp)) {
+        Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(L.t("完整新手指南（GitHub）", "Full beginner guide (GitHub)"))
+    }
+}
+
+// ---------- 3. 配对 ----------
+@Composable
+private fun GuidePair() {
+    val ctx = LocalContext.current
+    GuideHero(Icons.Default.QrCode2, L.t("连接配对", "Pair your phone"),
+        L.t("电脑上打开配对二维码，手机扫一下就连上了。", "Open the pairing QR code on the computer and scan it with the phone."))
+    SettingsGroup(L.t("步骤", "Steps")) {
+        StepRow(1, L.t("电脑打开配对二维码", "Open the QR code on the computer"),
+            L.t("浏览器打开 DSH（http://127.0.0.1:3080）→「移动端」插件面板 → 打开远程控制，配好中转地址或局域网直连，面板会显示二维码。", "Open DSH in a browser (http://127.0.0.1:3080) → Mobile plugin panel → turn on remote control, set a relay or LAN direct; the panel shows a QR code."))
+        StepRow(2, L.t("没有图形界面的服务器", "Headless server"), L.t("在终端运行下面的命令，打印二维码和 dshpair:// 邀请文本：", "Run this in a terminal to print the QR code and the dshpair:// invite text:"))
+        CompanionCmdBox(ctx, Onboarding.PAIR_CLI)
+        StepRow(3, L.t("手机扫码，或从相册导入截图", "Scan, or import a screenshot"),
+            L.t("配对页点「扫码配对」；二维码截图已在相册里就点「从相册导入配对码」；也可以粘贴邀请文本。", "Tap \"Scan to pair\"; if the QR screenshot is in your album, tap \"Import pairing code from album\"; or paste the invite text."))
+    }
+    SettingsGroup(L.t("局域网与中转", "LAN and relay")) {
+        FeatureRow(Icons.Default.Wifi, L.t("局域网直连", "LAN direct"), L.t("手机与电脑在同一 Wi-Fi 时最快；连不上先查路由器的 AP 隔离。", "Fastest when phone and computer share Wi-Fi; if it fails, check the router's AP/client isolation."))
+        RowDivider()
+        FeatureRow(Icons.Default.Public, L.t("中转", "Relay"), L.t("不在同一网络时经中转连接，内容端到端加密，中转看不到。二维码里两种地址都有，App 自动优先直连。", "Used when you're on different networks; end-to-end encrypted so the relay can't read it. The QR code carries both; the app prefers direct."))
+    }
+    SettingsGroup(L.t("常见报错", "Common errors")) {
+        FeatureRow(Icons.Default.Refresh, L.t("配对码错误 / 已过期", "Invalid or expired code"), L.t("一张码只能用一次，过期或用过就回面板刷新二维码再扫。", "Each code works once; if it expired or was used, refresh the QR code in the panel and scan again."))
+        RowDivider()
+        FeatureRow(Icons.Default.QrCodeScanner, L.t("扫不出来", "Won't scan"), L.t("放大电脑上的二维码，或截图发到手机后用「从相册导入」。", "Enlarge the QR code, or screenshot it to the phone and use album import."))
+        RowDivider()
+        FeatureRow(Icons.Default.CloudOff, L.t("配对成功但连不上", "Paired but can't connect"), L.t("确认电脑上 DSH 还在运行；之后可在「设备与连接」里对每条线路探活。", "Make sure DSH is still running; later you can probe each route in Devices & links."))
+    }
+}
+
+// ---------- 4. 可选扩展 ----------
+@Composable
+private fun GuideExtras() {
+    val ctx = LocalContext.current
+    GuideHero(Icons.Default.Extension, L.t("可选：服务器扩展", "Optional: server add-ons"),
+        L.t("核心功能只需要 DSH + 移动端插件。下面两个按需再装，App 会自动探测，没装时相关页面只显示安装说明。",
+            "The core only needs DSH + the mobile plugin. These two are optional; the app detects them and shows install steps when they're missing."))
+    SettingsGroup(L.t("DSH Mobile Companion 扩展包（Linux）", "DSH Mobile Companion (Linux)")) {
+        FeatureRow(Icons.Default.Key, L.t("凭据库", "Credential vault"), L.t("加密保存网站登录，agent 只能代填、读不到密码", "Encrypted site logins; the agent can fill them but never read them"))
+        RowDivider()
+        FeatureRow(Icons.Default.Terminal, L.t("终端与服务器浏览器", "Terminal and server browser"), L.t("手机上开服务器终端、操作服务器上的 Chromium", "Open a server terminal and drive the server's Chromium from the phone"))
+        RowDivider()
+        FeatureRow(Icons.Default.Link, L.t("连接器", "Connectors"), L.t("GitHub、Gmail、Google Drive、阿里云盘接给 agent", "GitHub, Gmail, Google Drive and Aliyun Drive for the agent"))
+        RowDivider()
+        FeatureRow(Icons.Default.Groups, L.t("Agent 管理与协作群", "Agents and agent groups"), L.t("让 Claude Code、Codex、Gemini 等一起分工或各自作答", "Have Claude Code, Codex, Gemini and others split work or answer side by side"))
+        CollapsibleSection(L.t("安装命令", "Install command")) {
+            CompanionCmdBox(ctx, Onboarding.companionInstall())
+            CmdLabel(L.t("jsDelivr 打不开时用 GitHub：", "If jsDelivr is unreachable, use GitHub:"))
+            CompanionCmdBox(ctx, Onboarding.companionInstall(github = true))
+        }
+    }
+    SettingsGroup(L.t("消息通道插件 dsh-mobile-channels", "Message channels plugin")) {
+        FeatureRow(Icons.Default.Sms, L.t("在 IM 里用 DSH", "Use DSH from chat apps"), L.t("微信、QQ、飞书、钉钉、Telegram 里直接给 DSH 发任务；在 App「消息通道」里配置", "Send tasks to DSH from WeChat, QQ, Feishu, DingTalk or Telegram; set up in Message channels"))
+        CollapsibleSection(L.t("安装命令", "Install command")) {
+            CompanionCmdBox(ctx, Onboarding.channelsInstall)
+            CmdLabel(L.t("装完重启 DSH。", "Restart DSH afterwards."))
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    InfoBanner(L.t("准备好了？点下面「开始配对」。之后可在 设置 → 关于 →「新手引导」重看本页。", "Ready? Tap \"Start pairing\" below. You can reopen this guide from Settings → About → Getting started."), "ok",
+        Modifier.padding(horizontal = 16.dp))
+}

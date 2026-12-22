@@ -106,6 +106,11 @@ class Store(context: Context) {
         get() = prefs.getString("updateMirror", "") ?: ""
         set(v) { prefs.edit().putString("updateMirror", v).apply() }
 
+    /** 看过（或跳过）新手引导（v1.1.4）。 */
+    var guideSeen: Boolean
+        get() = prefs.getBoolean("guideSeen", false)
+        set(v) { prefs.edit().putBoolean("guideSeen", v).apply() }
+
     var skippedVersion: String
         get() = prefs.getString("skippedVersion", "") ?: ""
         set(v) { prefs.edit().putString("skippedVersion", v).apply() }

@@ -50,6 +50,8 @@ sealed interface Route {
     data class SessionArtifacts(val sessionId: String) : Route
     data object Artifacts : Route
     data object ClipHelp : Route
+    /** 新手引导（设置 / 关于里重看）。v1.1.4 */
+    data object Guide : Route
 }
 
 object Nav {

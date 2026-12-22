@@ -21,7 +21,16 @@ DSH 移动端 = 手机 App + 你自己电脑/服务器上的 DeepSeek Harness（
 
 ### 方式 A：一键脚本（推荐新手）
 
-**Linux（Debian/Ubuntu）**，以普通用户执行（不要 sudo 整脚本）：
+> App 首次启动会显示 4 屏「新手引导」，里面的命令都带复制按钮；之后可在 设置 → 关于 →「新手引导」重看。
+
+**Linux（Debian/Ubuntu）/ macOS**，以普通用户执行（不要 sudo 整脚本）。一行：
+
+```bash
+curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/scripts/install-linux.sh | bash
+# jsDelivr 不通时：curl -fsSL https://raw.githubusercontent.com/qdmz/dsh-android-app/main/scripts/install-linux.sh | bash
+```
+
+或者先下载看一遍再跑（macOS 需已装 Homebrew 或 Node ≥ 22；systemd/扩展包仅 Linux）：
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/qdmz/dsh-android-app/main/scripts/install-linux.sh
@@ -32,7 +41,13 @@ bash install-linux.sh            # 可选：--port 3080 --systemd（常驻）--w
 装进 `web` profile → 生成 `~/start-dsh-mobile.sh`。重复运行是安全的（幂等，不动已有配对）。
 跑之前建议先打开脚本看一遍——这是好习惯，脚本不长。
 
-**Windows**，普通 PowerShell（不需要管理员）：
+**Windows**，普通 PowerShell（不需要管理员）。一行：
+
+```powershell
+irm https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/scripts/install-windows.ps1 -OutFile $env:TEMP\dsh-install.ps1; powershell -ExecutionPolicy Bypass -File $env:TEMP\dsh-install.ps1
+```
+
+或分两步：
 
 ```powershell
 Invoke-WebRequest https://raw.githubusercontent.com/qdmz/dsh-android-app/main/scripts/install-windows.ps1 -OutFile install-windows.ps1

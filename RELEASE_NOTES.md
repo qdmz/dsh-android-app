@@ -1,3 +1,21 @@
+## DSH 移动端 v1.1.4（versionCode: 23）· 新用户欢迎引导 + 改为正式签名
+
+> ⚠️ **本版起改为正式签名**（证书 SHA-256 DF:C4:62:C0:…:A0:13）。从 1.1.x 升级需要**先卸载旧版再安装一次**，之后**需要重新配对**电脑（电脑端数据不受影响）；此后的版本都能直接覆盖升级。
+
+**中文**
+
+- **新手引导**：首次启动（还没配对、也没看过）显示 4 屏引导，可跳过，底部圆点 + 下一步：① DSH 是什么、手机端能做什么；② 在电脑/服务器安装 DSH 与移动端插件——Linux/macOS 与 Windows 一键命令（带复制按钮，jsDelivr / GitHub 备用），说明必须用 profile 方式运行（dsh web）；③ 连接配对：电脑打开配对二维码 → 手机扫码或从相册导入截图，局域网/中转说明，常见报错（配对码过期就刷新二维码）；④ 可选：服务器扩展包 DSH Mobile Companion 与消息通道插件能多出什么，安装命令折叠。最后一屏「开始配对」直接进配对页。
+- 设置 → 关于、配对页都能重看「新手引导」。中英双语，亮暗模式。
+- 一键部署脚本 install-linux.sh 支持 macOS（Homebrew 装 Node 22；systemd/扩展包仅 Linux），支持 `curl … | bash` 一行运行；Windows 给出一行命令。
+
+**English**
+
+> ⚠️ **Release signing from this version** (cert SHA-256 DF:C4:62:C0:…:A0:13). Upgrading from 1.1.x requires **uninstalling the old app once** and **pairing again** (host data is untouched); later versions upgrade in place.
+
+- **Getting started guide**: on first launch (not paired, not seen before) a skippable 4-screen guide with page dots + Next: what DSH is; installing DSH + the mobile plugin (one-line Linux/macOS and Windows commands with copy buttons, jsDelivr/GitHub fallback, run with a profile via `dsh web`); pairing (QR scan or album import, LAN vs relay, common errors); optional server companion and message-channels plugin. The last screen's "Start pairing" opens the pairing page.
+- Replay it from Settings → About or the pairing page. Chinese/English, light/dark.
+- install-linux.sh now supports macOS and `curl … | bash`; a one-line Windows command is provided.
+
 ## DSH 移动端 v1.1.3（versionCode: 22）· 扩展包「未安装」与「线路故障」分开提示 + 导航回概览
 
 **中文**

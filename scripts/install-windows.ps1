@@ -2,6 +2,8 @@
 # 装：Node.js 22 LTS（如缺，经 winget）→ DeepSeek Harness (@deepseek-ai/dsh)
 #     → dsh-mobile-plugin → 生成启动脚本 start-dsh-mobile.ps1
 # 幂等：重复运行只补缺、升级，不删已有配对与会话（都在 %USERPROFILE%\.dsh）。
+# 一行（普通 PowerShell，不需要管理员）：
+#   irm https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/scripts/install-windows.ps1 -OutFile $env:TEMP\dsh-install.ps1; powershell -ExecutionPolicy Bypass -File $env:TEMP\dsh-install.ps1
 # 用法（普通 PowerShell 即可，不需要管理员）：
 #   powershell -ExecutionPolicy Bypass -File .\install-windows.ps1 [-Profile web] [-Port 3080]
 # 说明：Companion 扩展包（凭据/终端/Agent 群）是 Linux 服务器服务，Windows 桌面版装不了；

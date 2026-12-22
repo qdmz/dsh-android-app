@@ -43,6 +43,11 @@ object AppState {
     /** 外部分享进来的待处理内容（文本或文件 Uri）。 */
     val pendingShare = MutableStateFlow<android.content.Intent?>(null)
     val pendingPairText = MutableStateFlow<String?>(null)
+    /** 未配对时显示新手引导（首次启动自动；配对页「新手引导」也可打开）。v1.1.4 */
+    val showGuide = MutableStateFlow(false)
+
+    /** 引导看完或跳过：记住，之后不再自动弹。 */
+    fun finishGuide() { store.guideSeen = true; showGuide.value = false }
 
     fun init(context: Context) {
         store = Store(context)
@@ -55,6 +60,7 @@ object AppState {
         _hosts.value = list
         val active = list.firstOrNull { it.instanceId == store.activeInstance } ?: list.firstOrNull()
         activate(active)
+        showGuide.value = com.qdmz.dsh.core.Onboarding.shouldAutoShow(list.size, store.guideSeen)
     }
 
     /** 只装偏好、不读宿主凭据（截图测试 / 预览用；Robolectric 里没有 Android Keystore）。 */

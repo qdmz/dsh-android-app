@@ -154,6 +154,10 @@ fun SettingsScreen() {
                     supportingContent = { Text(L.t("DeepSeek Harness 的 Android 原生客户端（${BuildConfig.APPLICATION_ID}），对接 dsh-mobile-plugin 协议 v2（端到端加密信封）。更新经 GitHub Releases 发布。AI 生成的内容均带「AI 生成」标识，请自行甄别。",
                         "Native Android client for DeepSeek Harness (${BuildConfig.APPLICATION_ID}), dsh-mobile-plugin protocol v2 (end-to-end encrypted envelopes). Updates ship via GitHub Releases. AI-generated content is labelled.")) })
                 RowDivider()
+                ListItem(colors = cardListItemColors(), modifier = Modifier.clickable { Nav.push(Route.Guide) }, leadingContent = { Icon(Icons.Default.School, null) },
+                    headlineContent = { Text(L.t("新手引导", "Getting started")) },
+                    supportingContent = { Text(L.t("重看：安装 DSH、配对、可选扩展", "Replay: install DSH, pairing, optional add-ons")) })
+                RowDivider()
                 LinkRow(Icons.Default.Star, L.t("觉得好用？去 GitHub 点个 Star ⭐", "Like it? Star it on GitHub ⭐"), PROJECT_URL, highlight = true)
                 RowDivider()
                 LinkRow(Icons.Default.Dns, L.t("服务器扩展包说明（凭据 / 连接器 / 终端 / Agent 协作群 / 服务器浏览器）", "Server companion guide (credentials, connectors, terminal, agent groups, server browser)"), com.qdmz.dsh.core.DshCompanion.DOCS_URL)

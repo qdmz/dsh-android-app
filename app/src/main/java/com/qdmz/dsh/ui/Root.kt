@@ -65,7 +65,15 @@ fun DshRoot() {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
           Box(Modifier.fillMaxSize().background(com.qdmz.dsh.ui.theme.DshBg.brush())) {
             val pendingPair by AppState.pendingPairText.collectAsState()
-            if (host == null || pendingPair != null || Nav.top == Route.Pair) {
+            val showGuide by AppState.showGuide.collectAsState()
+            if (Nav.top == Route.Guide || (host == null && showGuide && pendingPair == null)) {
+                // 新手引导（v1.1.4）：首次启动未配对时自动显示；已配对时从设置 → 关于重看
+                WelcomeGuideScreen(onDone = { startPairing ->
+                    AppState.finishGuide()
+                    if (Nav.top == Route.Guide) { Nav.pop(); if (startPairing && host != null) Nav.push(Route.Pair) }
+                })
+                BackHandler { if (Nav.top == Route.Guide) Nav.pop() else AppState.finishGuide() }
+            } else if (host == null || pendingPair != null || Nav.top == Route.Pair) {
                 if (Nav.top == Route.SelfTest) SelfTestScreen() else PairScreen(initialText = pendingPair)
                 BackHandler(enabled = host != null) { AppState.pendingPairText.value = null; if (Nav.top == Route.Pair) Nav.pop() }
             } else {
@@ -267,6 +275,7 @@ private fun RouteContent(r: Route) {
         is Route.SessionArtifacts -> SessionArtifactsScreen(r)
         Route.Artifacts -> ArtifactsHomeScreen()
         Route.ClipHelp -> ClipHelpScreen()
+        Route.Guide -> WelcomeGuideScreen(onDone = { _ -> AppState.finishGuide(); Nav.pop() })
     }
 }
 

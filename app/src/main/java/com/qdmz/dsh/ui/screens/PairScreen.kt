@@ -128,6 +128,9 @@ fun PairScreen(initialText: String?) {
         }
         }
         Spacer(Modifier.height(12.dp))
+        TextButton(onClick = { if (AppState.host.value == null) AppState.showGuide.value = true else Nav.push(Route.Guide) }) {
+            Icon(Icons.Default.School, null); Spacer(Modifier.width(4.dp)); Text(L.t("新手引导：还没装 DSH？", "Getting started: no DSH yet?"))
+        }
         TextButton(onClick = { Nav.push(Route.SelfTest) }) { Icon(Icons.Default.VerifiedUser, null); Spacer(Modifier.width(4.dp)); Text(L.t("运行加密协议自检", "Run crypto self-test")) }
         if (hosts.isNotEmpty()) {
             TextButton(onClick = { AppState.pendingPairText.value = null; if (Nav.top == Route.Pair) Nav.pop() else Nav.root(Route.Home) }) {
