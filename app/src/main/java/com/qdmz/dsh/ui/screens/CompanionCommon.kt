@@ -71,11 +71,8 @@ class CompanionHandle {
                     "eof" -> {
                         // 管道通了但 8932 没回任何 HTTP：用对照端口判断是线路截断还是 8932 上的进程不回话
                         step = L.t("正在核对线路…", "Checking the route…")
-                        when (withContext(Dispatchers.IO) { DshCompanion.diagnoseEof(api) }) {
-                            "route-ok" -> { kind = "noanswer"; phase = CompPhase.Failed }
-                            "pipe" -> { kind = "pipe"; phase = CompPhase.Failed }
-                            else -> { kind = "uncertain"; phase = CompPhase.NotInstalled }
-                        }
+                        kind = DshCompanion.eofKind(withContext(Dispatchers.IO) { DshCompanion.diagnoseEof(api) })
+                        phase = if (kind == "uncertain") CompPhase.NotInstalled else CompPhase.Failed
                     }
                     "pipe" -> { kind = "pipe"; phase = CompPhase.Failed }
                     "foreign" -> { kind = "foreign"; phase = CompPhase.Failed }
@@ -150,12 +147,28 @@ fun CompanionGate(h: CompanionHandle, feature: String, modules: List<String>, mo
             CircularProgressIndicator(); Spacer(Modifier.height(12.dp)); Text(h.step, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 24.dp))
         }
         // v1.1.3：未安装是正常状态（纯 DSH），用中性说明 + 可折叠安装命令，不再满屏红错
-        CompPhase.NotInstalled -> Column(modifier.fillMaxSize().verticalScrollCompat()) {
+        // v1.1.6：零字节关闭且对照无法证明线路有问题 → 「可能未安装或未运行」优先：主安装命令 → 已安装查状态 → 最后才提中转截断
+        CompPhase.NotInstalled -> if (h.kind == "uncertain") Column(modifier.fillMaxSize().verticalScrollCompat()) {
+            EmptyBox(L.t("宿主去连电脑上的 localhost:${DshCompanion.HUB_PORT} 时没有拿到任何回应。最常见的原因是这台服务器还没装扩展包（dsh-mobile-companion），或它的服务没在运行。会话、文件、插件、模型等核心功能照常可用。",
+                "The host got no response at all from localhost:${DshCompanion.HUB_PORT}. Most often the extension (dsh-mobile-companion) isn't installed on this server yet, or its service isn't running. Sessions, files, plugins, models and other core features keep working."),
+                icon = Icons.Default.Extension, title = L.t("服务器扩展包可能未安装或未运行", "The server extension may not be installed or running"))
+            Text(L.t("在 DSH 所在服务器上执行：", "Run on the DSH server:"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            CompanionCmdBox(ctx, DshCompanion.installCommand(listOf("all")))
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                Button(onClick = onRetry) { Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(L.t("装好了，重新检测", "Installed — check again")) }
+                Spacer(Modifier.width(8.dp))
+                OutlinedButton(onClick = { copyText(ctx, "diagnostics", h.diagnostics()); toast(ctx, L.t("已复制诊断", "Diagnostics copied")) }) { Text(L.t("复制诊断", "Copy diagnostics")) }
+            }
+            Text(L.t("已经安装？在服务器上看服务状态（没在运行就 sudo systemctl restart dsh-companion）：", "Already installed? Check the service on the server (if it isn't running: sudo systemctl restart dsh-companion):"),
+                style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            CompanionCmdBox(ctx, "systemctl status dsh-companion")
+            Text(L.t("服务确认在运行却仍然这样，才可能是中转截断了加密通道里的数据——点「复制诊断」把原文发给我们。", "Only if the service is definitely running and this persists might the relay be truncating data in the encrypted pipe — tap Copy diagnostics and send us the text."),
+                style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            CollapsibleSection(L.t("更多安装方式（GitHub 源 / 无 root / 插件形态）", "More install options (GitHub / no root / plugin form)"), initiallyExpanded = false) { CompanionInstallGuide(ctx, modules, header = false) }
+        } else Column(modifier.fillMaxSize().verticalScrollCompat()) {
             EmptyBox(L.t("「$feature」需要服务器扩展包 DSH Mobile Companion。只装 DSH 和移动端插件时，会话、文件、插件、模型、MCP、定时任务、内置浏览器等核心功能照常可用。",
                 "\"$feature\" needs the DSH Mobile Companion server package. With only DSH + the mobile plugin, the core features (sessions, files, plugins, models, MCP, schedules, built-in browser) work as usual."),
                 icon = Icons.Default.Extension, title = L.t("服务器上还没有扩展包", "Companion not installed on the server"))
-            if (h.kind == "uncertain") InfoBanner(L.t("当前线路没能确认 ${DshCompanion.HUB_PORT} 端口的状态（宿主没有回任何响应）。多数情况是扩展包还没装；如果已经装了，在服务器上运行 dsh-companion status 看看是否在线。",
-                "This route couldn't confirm port ${DshCompanion.HUB_PORT} (the host sent no response). Usually the companion just isn't installed; if it is, run dsh-companion status on the server."), "info")
             CollapsibleSection(L.t("安装命令", "Install commands"), initiallyExpanded = false) { CompanionInstallGuide(ctx, modules, header = false) }
             Box(Modifier.fillMaxWidth().padding(16.dp)) { OutlinedButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(L.t("装好了，重新检测", "Installed — check again")) } }
         }
@@ -169,11 +182,11 @@ fun CompanionGate(h: CompanionHandle, feature: String, modules: List<String>, mo
         CompPhase.Failed -> Column(modifier.fillMaxSize().verticalScrollCompat()) {
             val (title, hint) = when (h.kind) {
                 "pipe" -> L.t("加密预览管道没有建立", "The encrypted preview pipe didn't open") to
-                    L.t("这是线路问题，不是扩展包的问题：扩展包页、终端、服务器浏览器都经宿主插件的 /preview（WebSocket）访问。走中转时请确认中转放行 WebSocket 升级（nginx 需 proxy_http_version 1.1 + Upgrade/Connection 头），或电脑是否在线。会话、文件等普通功能不受影响。",
-                        "This is a route problem, not the companion: companion pages, the terminal and the server browser go through the host plugin's /preview (WebSocket). On a relay, make sure it forwards WebSocket upgrades (nginx: proxy_http_version 1.1 + Upgrade/Connection headers), and that the computer is online. Sessions, files etc. are unaffected.")
+                    L.t("手机到宿主的加密通道没打通：扩展包页、终端、服务器浏览器都经宿主插件的 /preview（WebSocket）访问。走中转时请确认中转放行 WebSocket 升级（nginx 需 proxy_http_version 1.1 + Upgrade/Connection 头），或电脑是否在线。会话、文件等普通功能不受影响。",
+                        "The encrypted pipe from the phone to the host didn't open: companion pages, the terminal and the server browser go through the host plugin's /preview (WebSocket). On a relay, make sure it forwards WebSocket upgrades (nginx: proxy_http_version 1.1 + Upgrade/Connection headers), and that the computer is online. Sessions, files etc. are unaffected.")
                 "noanswer" -> L.t("扩展包没有响应", "The companion isn't responding") to
-                    L.t("${DshCompanion.HUB_PORT} 端口上有进程，但没有回 HTTP。在服务器上运行 dsh-companion status 查看，必要时 sudo dsh-companion restart。",
-                        "Something is on port ${DshCompanion.HUB_PORT} but it doesn't answer HTTP. Run dsh-companion status on the server, and sudo dsh-companion restart if needed.")
+                    L.t("对照检测显示线路正常：${DshCompanion.HUB_PORT} 端口接受了连接却一个字节都没回。在服务器上运行 systemctl status dsh-companion 查看，必要时 sudo systemctl restart dsh-companion。",
+                        "A control check shows the line is fine: port ${DshCompanion.HUB_PORT} accepted the connection but sent nothing back. Run systemctl status dsh-companion on the server, and sudo systemctl restart dsh-companion if needed.")
                 "foreign" -> L.t("${DshCompanion.HUB_PORT} 端口被别的服务占用", "Port ${DshCompanion.HUB_PORT} is used by another service") to
                     L.t("扩展包固定使用 127.0.0.1:${DshCompanion.HUB_PORT}，请停掉占用它的程序后重新安装扩展包。", "The companion always uses 127.0.0.1:${DshCompanion.HUB_PORT}; stop whatever uses it and reinstall the companion.")
                 else -> L.t("连不上宿主的扩展包", "Couldn't reach the host's companion") to ""

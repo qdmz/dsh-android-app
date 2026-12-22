@@ -1,3 +1,19 @@
+## DSH 移动端 v1.1.6（versionCode: 25）· 扩展包「可能未安装」提示、换机同步、关于页精简
+
+**中文**
+
+- **扩展包各页零字节关闭时优先提示「可能未安装或未运行」**：凭据、连接器、终端、Agent 管理、服务器浏览器在部分中转线路上，目标端口没服务时宿主的 502 失败页会被中转丢掉，表现为管道建立后零字节关闭。现在（经对照端口 1 确认线路送不回失败页时）显示「服务器扩展包可能未安装或未运行」+ 安装命令（`--all`；服务器浏览器页 `--browser`）+「已安装？systemctl status dsh-companion / dsh-browser.target」+ 最后才提中转截断，并带复制诊断；对照证明线路正常时提示「在运行但没有回应」+ status / restart 命令；对照管道建不起来仍按线路故障。管道故障文案不再写「不是扩展包的问题」。
+- **换机同步**：配对页扫到（或从相册导入）旧手机的换机同步码时，不再报「这不是 DSH 配对二维码」，直接转到「换机同步」并提示一键导入；未配对的新手机也能进换机同步（配对页新增入口）；页面写清只迁移偏好、不迁移配对和凭据，新手机仍需扫电脑上的配对码。导出格式 v2，导入兼容鸿蒙 1.1.0（带重复顶层字段）与更早的扁平格式。
+- **关于**：版本一行（`v1.1.6 (25) · 安卓版`），协议另起一行小字；长说明精简为一行提示。
+- **一台电脑可配对多部手机**：新手引导配对屏与新手指南写明，可在电脑端设备列表单独解绑。
+
+**English**
+
+- **Extension pages: zero-byte closes now say "may not be installed or running" first.** On some relays the host's 502 "no service" page is dropped, so a missing service shows up as a pipe that opens and closes with no bytes. When a control pipe to port 1 confirms the route can't deliver the failure page, the app shows "The server extension may not be installed or running" with the install command (`--all`; `--browser` on the server browser page), then "Already installed? systemctl status dsh-companion / dsh-browser.target", and only then the relay-truncation note, with Copy diagnostics. If the control proves the route works it shows "running but not answering" with status/restart commands; if the control pipe fails it stays a channel fault.
+- **Device sync**: scanning (or album-importing) an old phone's device-sync code on the pairing page opens Device sync with a one-tap import instead of "not a DSH pairing QR code"; unpaired phones can open Device sync (new link on the pairing page); the page explains it moves preferences only, not pairings or credentials. Export format v2; import accepts HarmonyOS 1.1.0 (duplicated top-level fields) and older flat formats.
+- **About**: version on one line (`v1.1.6 (25) · Android`), protocol on a smaller second line; the long blurb is now one short notice.
+- **One computer can pair several phones** — stated in the guide's pairing screen and the beginner guide.
+
 ## DSH 移动端 v1.1.5（versionCode: 24）· 新手引导写明「必须先装移动端插件」
 
 **中文**

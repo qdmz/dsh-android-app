@@ -260,6 +260,9 @@ private fun GuidePair() {
         CompanionCmdBox(ctx, Onboarding.pairCommand())
         StepRow(3, L.t("手机扫码，或从相册导入截图", "Scan, or import a screenshot"),
             L.t("配对页点「扫码配对」；二维码截图已在相册里就点「从相册导入配对码」；也可以粘贴邀请文本。", "Tap \"Scan to pair\"; if the QR screenshot is in your album, tap \"Import pairing code from album\"; or paste the invite text."))
+        // v1.1.6：一台电脑可以配多部手机（插件有设备列表）
+        FeatureRow(Icons.Default.Devices, L.t("一台电脑可以配对多部手机", "One computer can pair several phones"),
+            L.t("每部手机各扫一次电脑上的配对码（码用过会自动换新）；在电脑端插件面板的设备列表里可以单独解绑某一部。", "Each phone scans the computer's pairing code once (the code refreshes after use); unpair any single phone from the device list in the computer's plugin panel."))
     }
     SettingsGroup(L.t("局域网与中转", "LAN and relay")) {
         FeatureRow(Icons.Default.Wifi, L.t("局域网直连", "LAN direct"), L.t("手机与电脑在同一 Wi-Fi 时最快；连不上先查路由器的 AP 隔离。", "Fastest when phone and computer share Wi-Fi; if it fails, check the router's AP/client isolation."))

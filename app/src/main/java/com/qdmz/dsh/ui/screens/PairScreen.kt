@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import com.qdmz.dsh.core.userText
+import com.qdmz.dsh.core.DeviceSync
 import com.qdmz.dsh.data.AppState
 import com.qdmz.dsh.notify.HostWatcher
 import com.qdmz.dsh.ui.Nav
@@ -47,6 +48,15 @@ fun PairScreen(initialText: String?) {
 
     fun doPair(raw: String) {
         if (raw.isBlank() || busy) return
+        // v1.1.6：扫到旧手机导出的换机同步码 → 不报「不是配对二维码」，转去换机同步并预填
+        if (DeviceSync.isSyncText(raw)) {
+            AppState.pendingPairText.value = null
+            AppState.pendingSyncText.value = raw.trim()
+            text = ""
+            toast(ctx, L.t("这是旧手机导出的换机同步码，已转到「换机同步」导入。配对仍需扫电脑上的配对码。", "That's a device-sync code from your old phone — opened Device sync to import it. Pairing still needs the computer's pairing code."))
+            Nav.push(Route.DeviceSync)
+            return
+        }
         busy = true; error = null
         scope.launch {
             try {
@@ -128,6 +138,9 @@ fun PairScreen(initialText: String?) {
         }
         }
         Spacer(Modifier.height(12.dp))
+        TextButton(onClick = { Nav.push(Route.DeviceSync) }) {
+            Icon(Icons.Default.QrCode2, null); Spacer(Modifier.width(4.dp)); Text(L.t("从旧手机导入偏好（换机同步）", "Import preferences from the old phone (Device sync)"))
+        }
         TextButton(onClick = { if (AppState.host.value == null) AppState.showGuide.value = true else Nav.push(Route.Guide) }) {
             Icon(Icons.Default.School, null); Spacer(Modifier.width(4.dp)); Text(L.t("新手引导：还没装 DSH？", "Getting started: no DSH yet?"))
         }

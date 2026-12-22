@@ -207,6 +207,12 @@ object DshCompanion {
         } finally { try { p.close() } catch (_: Exception) {} }
     }
 
+    /**
+     * 对照结果 → 页面分类（v1.1.6，鸿蒙 1.1.1 classifySilentClose 同口径）：零字节关闭时「可能未安装或未运行」优先，
+     * 只有对照证明线路能送回失败页（route-ok）才判为「在运行但不回应」，对照管道建不起来才算线路故障。
+     */
+    fun eofKind(diagnosis: String): String = when (diagnosis) { "route-ok" -> "noanswer"; "pipe" -> "pipe"; else -> "uncertain" }
+
     /** 当前设置里 mcp-manager 的 servers.<name>。null = 没有 mcp-manager。 */
     fun findMcp(settings: JsonObject?, name: String): Pair<JsonObject?, Long?>? {
         val ns = settings.objs("namespaces").firstOrNull { it.str("ns") == ServerBrowser.MCP_NS } ?: return null

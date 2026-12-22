@@ -100,6 +100,7 @@ allow "install unknown apps", Android 8.0+. Later upgrades work in-app (Settings
 2. In the app: **Scan to pair**, or **Import pairing code from album** (v1.1.2+, for
    QR screenshots already on the phone), or paste the `dshpair://v1?data=…` invite text.
 3. Each code works once; the host rotates it after pairing. Treat codes like keys.
+   **One computer can pair several phones**: each phone scans a code once; unpair any single phone from the device list in the plugin panel. (The Linux Companion extension still serves one phone at a time.)
 
 LAN/direct routes are tried first, relay is the fallback; everything is protocol-v2
 end-to-end encrypted. Manage routes under Devices & connections in the app.

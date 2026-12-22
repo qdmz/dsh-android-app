@@ -74,8 +74,14 @@ fun DshRoot() {
                 })
                 BackHandler { if (Nav.top == Route.Guide) Nav.pop() else AppState.finishGuide() }
             } else if (host == null || pendingPair != null || Nav.top == Route.Pair) {
-                if (Nav.top == Route.SelfTest) SelfTestScreen() else PairScreen(initialText = pendingPair)
-                BackHandler(enabled = host != null) { AppState.pendingPairText.value = null; if (Nav.top == Route.Pair) Nav.pop() }
+                // 未配对的新手机也能进换机同步导入偏好（v1.1.6：配对页扫到同步码会转到这里）
+                if (Nav.top == Route.SelfTest) SelfTestScreen()
+                else if (Nav.top == Route.DeviceSync && pendingPair == null) DeviceSyncScreen()
+                else PairScreen(initialText = pendingPair)
+                BackHandler(enabled = host != null || Nav.top == Route.DeviceSync || Nav.top == Route.SelfTest) {
+                    AppState.pendingPairText.value = null
+                    if (Nav.top == Route.Pair || Nav.top == Route.DeviceSync || Nav.top == Route.SelfTest) Nav.pop()
+                }
             } else {
                 MainWithDrawer()
                 ShareTargetDialog()

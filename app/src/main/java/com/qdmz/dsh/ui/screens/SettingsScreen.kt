@@ -150,9 +150,18 @@ fun SettingsScreen() {
                     headlineContent = { Text(L.t("连接线路、已配对设备、解除配对", "Routes, paired devices, unpair")) })
             }
             SettingsGroup(L.t("关于", "About")) {
-                ListItem(colors = cardListItemColors(), leadingContent = { Icon(Icons.Default.Info, null) }, headlineContent = { Text(L.t("DSH 移动端", "DSH Mobile") + " v${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）") },
-                    supportingContent = { Text(L.t("DeepSeek Harness 的 Android 原生客户端（${BuildConfig.APPLICATION_ID}），对接 dsh-mobile-plugin 协议 v2（端到端加密信封）。更新经 GitHub Releases 发布。AI 生成的内容均带「AI 生成」标识，请自行甄别。",
-                        "Native Android client for DeepSeek Harness (${BuildConfig.APPLICATION_ID}), dsh-mobile-plugin protocol v2 (end-to-end encrypted envelopes). Updates ship via GitHub Releases. AI-generated content is labelled.")) })
+                // v1.1.6（与鸿蒙 1.1.1 对齐）：版本一行、协议另起一行小字，长说明精简为一行提示
+                ListItem(colors = cardListItemColors(), leadingContent = { Icon(Icons.Default.Info, null) },
+                    headlineContent = { Text(L.t("DSH 移动端", "DSH Mobile") + " v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · " + L.t("安卓版", "Android")) },
+                    supportingContent = {
+                        Column {
+                            Text(L.t("协议 dsh-mobile v2（端到端加密信封）· 更新经 GitHub Releases", "Protocol dsh-mobile v2 (end-to-end encrypted envelope) · updates via GitHub Releases"),
+                                style = MaterialTheme.typography.bodySmall)
+                            Text(L.t("AI 生成内容已标注，请自行甄别；本应用为第三方开源客户端，与深度求索无隶属关系。",
+                                "AI-generated content is labeled; please judge it yourself. This is an independent open-source client, not affiliated with DeepSeek."),
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
+                        }
+                    })
                 RowDivider()
                 ListItem(colors = cardListItemColors(), modifier = Modifier.clickable { Nav.push(Route.Guide) }, leadingContent = { Icon(Icons.Default.School, null) },
                     headlineContent = { Text(L.t("新手引导", "Getting started")) },

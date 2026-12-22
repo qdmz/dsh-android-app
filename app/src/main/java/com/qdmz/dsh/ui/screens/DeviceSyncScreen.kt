@@ -45,7 +45,7 @@ fun DeviceSyncScreen() {
     fun exportPayload(): String {
         val p = AppState.store.prefs
         val payload = jsonOf(
-            "type" to "dsh-device-sync", "v" to 1,
+            "type" to DeviceSync.TYPE, "v" to DeviceSync.VERSION,
             "prefs" to jsonOf(
                 "theme" to AppState.store.theme,
                 "dynamicColor" to AppState.store.dynamicColor,
@@ -63,11 +63,15 @@ fun DeviceSyncScreen() {
     }
 
     fun importPayload(text: String) {
-        val root = parseJsonOrNull(text)?.obj()
-        if (root == null || root.str("type") != "dsh-device-sync") {
-            toast(ctx, L.t("这不是 DSH 换机同步码", "Not a DSH device-sync code")); return
+        val root = parseJsonOrNull(text.trim())?.obj()
+        if (root == null || root.str("type") != DeviceSync.TYPE) {
+            if (text.trim().startsWith("dshpair://")) toast(ctx, L.t("这是电脑的配对二维码，请到配对页扫码；本页只导入换机同步码。", "That's the computer's pairing code — scan it on the pairing page; this page only imports device-sync codes."))
+            else toast(ctx, L.t("这不是 DSH 换机同步码", "Not a DSH device-sync code"))
+            return
         }
-        val prefs = root.o("prefs") ?: JsonObject(emptyMap())
+        AppState.pendingSyncText.value = null
+        // v1.1.6：新旧格式归一（鸿蒙 1.1.0 顶层重复字段、早期扁平字段、安卓 v1）
+        val prefs = DeviceSync.prefsOf(root)
         prefs.strOrNull("theme")?.let { AppState.setTheme(it) }
         prefs.boolOrNull("dynamicColor")?.let { AppState.setDynamicColor(it) }
         prefs.strOrNull("orientation")?.let { AppState.setOrientation(it) }
@@ -76,9 +80,10 @@ fun DeviceSyncScreen() {
         prefs.double("fontScale")?.let { AppState.store.fontScale = it.toFloat() }
         prefs.strOrNull("defaultCwd")?.let { AppState.store.defaultCwd = it }
         prefs.boolOrNull("notify")?.let { AppState.store.notifyEnabled = it }
-        val hostNames = root.objs("hosts").map { it.str("name").ifBlank { it.str("instanceId").take(12) } }
-        toast(ctx, L.t("偏好已导入。宿主（${hostNames.joinToString("、")}）需在新机重新配对，收藏请用收藏页导入备份。",
-            "Preferences imported. Re-pair hosts (${hostNames.joinToString(", ")}) on the new phone; import favorites from the Favorites page."))
+        val hostNames = DeviceSync.hostLabels(root)
+        if (hostNames.isEmpty()) toast(ctx, L.t("偏好已导入。配对与凭据不随同步迁移，请扫电脑上的配对码。", "Preferences imported. Pairings and credentials don't transfer — scan the computer's pairing code."))
+        else toast(ctx, L.t("偏好已导入。宿主（${hostNames.joinToString("、")}）需在本机扫电脑上的配对码重新配对；收藏请用收藏页导入备份。",
+            "Preferences imported. Re-pair host(s) (${hostNames.joinToString(", ")}) on this phone by scanning the computer's pairing code; import favorites from the Favorites page."))
     }
 
     val scan = rememberLauncherForActivityResult(ScanContract()) { r -> r.contents?.let { importPayload(it) } }
@@ -89,12 +94,25 @@ fun DeviceSyncScreen() {
         }
     }
     val payload = remember(hosts) { exportPayload() }
+    // 配对页扫到换机同步码时转来（v1.1.6）
+    val prefill by AppState.pendingSyncText.collectAsState()
 
     ScreenScaffold(L.t("换机同步", "Device sync"), L.t("偏好二维码 · 一次性同步券", "Preference QR · one-time sync ticket"), navigationIcon = { DrawerButton() }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(L.t("旧机：让新机扫这个码，导入外观/语言/布局等偏好。二维码不含任何凭据，宿主配对不会跟着过去。",
-                "Old phone: scan this on the new phone to import appearance/language/layout preferences. No credentials are in the code; host pairing does not transfer."),
+            InfoBanner(L.t("在新手机：换机同步 → 扫码导入（或从相册导入）。它只迁移主题、通知、语言、布局、宿主名称等偏好，不迁移配对和凭据——新手机仍需扫电脑上的配对码（一台电脑可配对多部手机）。",
+                "On the new phone: Device sync → Scan to import (or import from album). It only moves preferences such as theme, notifications, language, layout and host names — not pairings or credentials. The new phone still needs to scan the computer's pairing code (one computer can pair several phones)."), "info")
+            prefill?.let { pre ->
+                Spacer(Modifier.height(8.dp))
+                InfoBanner(L.t("已识别旧手机的换机同步码，点「导入偏好」应用。", "Recognized a device-sync code from your old phone — tap Import preferences to apply it."), "ok")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { importPayload(pre) }) { Text(L.t("导入偏好", "Import preferences")) }
+                    TextButton(onClick = { AppState.pendingSyncText.value = null }) { Text(L.t("忽略", "Dismiss")) }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(L.t("旧手机：让新手机扫这个码。二维码不含任何凭据，宿主配对不会跟着过去。",
+                "Old phone: let the new phone scan this code. No credentials are in it; host pairing does not transfer."),
                 style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(16.dp))
             QrImage(payload, 240)

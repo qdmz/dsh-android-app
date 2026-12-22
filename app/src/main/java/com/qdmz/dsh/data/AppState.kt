@@ -43,6 +43,8 @@ object AppState {
     /** 外部分享进来的待处理内容（文本或文件 Uri）。 */
     val pendingShare = MutableStateFlow<android.content.Intent?>(null)
     val pendingPairText = MutableStateFlow<String?>(null)
+    /** 配对页扫到的换机同步码，转给换机同步页预填（v1.1.6）。 */
+    val pendingSyncText = MutableStateFlow<String?>(null)
     /** 未配对时显示新手引导（首次启动自动；配对页「新手引导」也可打开）。v1.1.4 */
     val showGuide = MutableStateFlow(false)
 

@@ -100,9 +100,7 @@ fun ServerBrowserScreen() {
                 val st = withContext(Dispatchers.IO) { ServerBrowser.fetchStatus(p) }
                 status = st
                 // v1.1.3：只有宿主确认「端口没服务」才算未安装；eof 先用对照端口分清线路截断还是 6080 不回话
-                val reason = if (st.reachable) "" else if (st.reason == "eof") when (withContext(Dispatchers.IO) { DshCompanion.diagnoseEof(api) }) {
-                    "route-ok" -> "noanswer"; "pipe" -> "pipe"; else -> "uncertain"
-                } else st.reason
+                val reason = if (st.reachable) "" else if (st.reason == "eof") DshCompanion.eofKind(withContext(Dispatchers.IO) { DshCompanion.diagnoseEof(api) }) else st.reason
                 sbKind = reason
                 phase = when {
                     !st.reachable && (reason == "absent" || reason == "uncertain") -> SbPhase.NotInstalled
@@ -195,7 +193,7 @@ fun ServerBrowserScreen() {
                 SbPhase.Failed -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
                     if (sbKind == "noanswer") InfoBanner(L.t("6080 端口上有进程，但没有回 HTTP：在服务器上运行 sudo dsh-browser status / restart。", "Something is on port 6080 but it doesn't answer HTTP: run sudo dsh-browser status / restart on the server.") + "\n" + error, "error")
                     else if (sbKind == "foreign") InfoBanner(error, "error")
-                    else InfoBanner(L.t("加密预览管道没有建立（线路问题，不是服务器浏览器的问题）：", "The encrypted preview pipe didn't open (a route problem, not the server browser): ") + error, "warn")
+                    else InfoBanner(L.t("加密预览管道没有建立（手机到宿主的通道没打通）：", "The encrypted preview pipe didn't open (the phone-to-host channel isn't through): ") + error, "warn")
                     InfoBanner(L.t("服务器浏览器走的是和「内置浏览器」相同的预览管道（宿主插件 /preview）。如果内置浏览器打开电脑端口也失败，请先按那里的诊断处理（经中转时 nginx 需放行 WebSocket 升级）。",
                         "The server browser uses the same preview pipe as the Browser page (host plugin /preview). If opening computer ports in the Browser page also fails, fix that first (behind a relay, nginx must allow the WebSocket upgrade)."), "info")
                     Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -203,12 +201,27 @@ fun ServerBrowserScreen() {
                         OutlinedButton(onClick = { showInstall = true }) { Text(L.t("安装说明", "Install guide")) }
                     }
                 }
-                SbPhase.NotInstalled -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
+                SbPhase.NotInstalled -> if (sbKind == "uncertain") Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
+                    // v1.1.6：零字节关闭 → 「可能未安装或未运行」优先
+                    EmptyBox(L.t("宿主去连电脑上的 localhost:6080 时没有拿到任何回应，最常见的原因是服务器浏览器还没装或没在运行。没装不影响其它功能。",
+                        "The host got no response at all from localhost:6080; most often the server browser isn't installed or isn't running. Everything else works without it."),
+                        icon = Icons.Default.Language, title = L.t("服务器浏览器可能未安装或未运行", "The server browser may not be installed or running"))
+                    Text(L.t("在 DSH 所在服务器上执行：", "Run on the DSH server:"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    CompanionCmdBox(ctx, DshCompanion.installCommand(listOf("browser")))
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { connect() }) { Icon(Icons.Default.Refresh, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(L.t("装好了，重新检测", "Installed — check again")) }
+                        OutlinedButton(onClick = { copyText(ctx, "diagnostics", "server-browser 6080 kind=$sbKind\n$error"); toast(ctx, L.t("已复制诊断", "Diagnostics copied")) }) { Text(L.t("复制诊断", "Copy diagnostics")) }
+                    }
+                    Text(L.t("已经安装？在服务器上看服务状态（没在运行就 sudo dsh-browser restart）：", "Already installed? Check the services on the server (if not running: sudo dsh-browser restart):"),
+                        style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    CompanionCmdBox(ctx, "systemctl status dsh-browser.target")
+                    Text(L.t("服务确认在运行却仍然这样，才可能是中转截断了加密通道里的数据——点「复制诊断」把原文发给我们。", "Only if the service is definitely running and this persists might the relay be truncating data in the encrypted pipe — tap Copy diagnostics and send us the text."),
+                        style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    CollapsibleSection(L.t("更多安装方式", "More install options")) { InstallGuide(ctx) }
+                } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
                     EmptyBox(L.t("服务器浏览器是可选组件：在 DSH 所在服务器上跑一个有界面的 Chromium，手机可看画面、agent 可经 MCP 操作。没装不影响其它功能。",
                         "The server browser is optional: a headed Chromium on the DSH server that you can watch from the phone and the agent can drive over MCP. Everything else works without it."),
                         icon = Icons.Default.Language, title = L.t("服务器上还没有服务器浏览器", "Server browser not installed"))
-                    if (sbKind == "uncertain") InfoBanner(L.t("当前线路没能确认 6080 端口的状态（宿主没有回任何响应）。多数情况是还没装；已经装了的话请在服务器上运行 sudo dsh-browser status。",
-                        "This route couldn't confirm port 6080 (no response from the host). Usually it just isn't installed; if it is, run sudo dsh-browser status on the server."), "info")
                     CollapsibleSection(L.t("安装命令", "Install commands")) { InstallGuide(ctx) }
                     Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { connect() }) { Icon(Icons.Default.Refresh, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(L.t("装好了，重新检测", "Installed — check again")) }
