@@ -1,3 +1,17 @@
+## DSH 移动端 v1.1.5（versionCode: 24）· 新手引导写明「必须先装移动端插件」
+
+**中文**
+
+- 新手引导第 2 屏明确写出：手机要连接，电脑上的 DSH 必须装 DSH 官方移动端插件 **dsh-mobile-plugin**（作者 WNLUO，[github.com/WNLUO/dsh-mobile-plugin](https://github.com/WNLUO/dsh-mobile-plugin)），一键脚本会自动装好；可直接打开插件主页。
+- 新增「已经装好 DSH？只需装插件」：`dsh plugin --profile web add dsh-mobile-plugin` → 停掉旧进程后 `dsh web` 以 profile 方式重启（插件作为 profile bundle 自动加载）；无图形界面服务器用 `~/.dsh/profiles/web/node_modules/.bin/dsh-mobile-plugin-pair` 打印配对二维码（插件装在 profile 里，短命令默认不在 PATH）。每条命令带复制按钮。
+- 新手指南 docs/beginner-guide（中英）与一键脚本结束提示同步更新。
+
+**English**
+
+- Getting-started screen 2 now states that DSH on the computer must have the official DSH mobile plugin **dsh-mobile-plugin** (by WNLUO, [github.com/WNLUO/dsh-mobile-plugin](https://github.com/WNLUO/dsh-mobile-plugin)) for the phone to connect; the one-line scripts install it automatically.
+- New "Already have DSH? Just add the plugin" section: `dsh plugin --profile web add dsh-mobile-plugin`, then restart with `dsh web` (the plugin loads as a profile bundle); on headless servers print the pairing QR with `~/.dsh/profiles/web/node_modules/.bin/dsh-mobile-plugin-pair` (not on PATH by default). Every command has a copy button.
+- Beginner guide (zh/en) and the install script's closing hints updated to match.
+
 ## DSH 移动端 v1.1.4（versionCode: 23）· 新用户欢迎引导 + 改为正式签名
 
 > ⚠️ **本版起改为正式签名**（证书 SHA-256 DF:C4:62:C0:…:A0:13）。从 1.1.x 升级需要**先卸载旧版再安装一次**，之后**需要重新配对**电脑（电脑端数据不受影响）；此后的版本都能直接覆盖升级。

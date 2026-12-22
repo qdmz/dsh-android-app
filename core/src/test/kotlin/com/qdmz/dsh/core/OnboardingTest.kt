@@ -22,6 +22,11 @@ class OnboardingTest {
         assertTrue(w.contains("-ExecutionPolicy Bypass -File \$env:TEMP\\dsh-install.ps1"))
         assertTrue(Onboarding.windowsInstall(true).contains("raw.githubusercontent.com"))
         assertTrue(Onboarding.startCommand().startsWith("dsh web --no-open --port 3080 --patch ~/.dsh/profiles/web/node_modules/dsh-mobile-plugin/cordis.patch.yml"))
+        assertEquals("dsh plugin --profile web add dsh-mobile-plugin", Onboarding.pluginAdd())
+        assertEquals("dsh web", Onboarding.restartCommand())
+        assertEquals("dsh --profile mobile", Onboarding.restartCommand("mobile"))
+        assertEquals("~/.dsh/profiles/web/node_modules/.bin/dsh-mobile-plugin-pair", Onboarding.pairCommand())
+        assertEquals("https://github.com/WNLUO/dsh-mobile-plugin", Onboarding.PLUGIN_REPO)
         assertTrue(Onboarding.companionInstall().endsWith("| sudo bash -s -- --all"))
         assertTrue(Onboarding.channelsInstall.contains("dsh-mobile-channels"))
     }
@@ -32,5 +37,10 @@ class OnboardingTest {
             ?: return // 不在仓库里跑（如打包后的产物）时跳过
         assertTrue(File(root, "scripts/install-windows.ps1").exists())
         assertTrue(File(root, "host-tools/companion/install.sh").exists())
+        // 「只装插件」命令必须与一键脚本实际执行的一致
+        assertTrue(File(root, "scripts/install-linux.sh").readText().contains("dsh plugin --profile \"\$PROFILE\" add dsh-mobile-plugin"))
+        assertTrue(File(root, "scripts/install-windows.ps1").readText().contains("dsh plugin --profile \$Profile add dsh-mobile-plugin"))
+        assertTrue(File(root, "docs/beginner-guide.md").readText().contains(Onboarding.pluginAdd()))
+        assertTrue(File(root, "docs/beginner-guide.en.md").readText().contains(Onboarding.pluginAdd()))
     }
 }

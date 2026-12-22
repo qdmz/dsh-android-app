@@ -30,8 +30,22 @@ object Onboarding {
         return "dsh web --no-open --port $port --patch $dir/cordis.patch.yml --patch $dir/cordis.mobile-host.yml"
     }
 
+    /** 手机连接必需：DSH 官方移动端插件（作者 WNLUO），一键脚本会自动装进 profile。 */
+    const val PLUGIN_NAME = "dsh-mobile-plugin"
+    const val PLUGIN_AUTHOR = "WNLUO"
+    const val PLUGIN_REPO = "https://github.com/WNLUO/dsh-mobile-plugin"
+
+    /** 已经装好 DSH 的用户只需装插件（与 install-linux.sh / install-windows.ps1 同一条）。 */
+    fun pluginAdd(profile: String = "web"): String = "dsh plugin --profile $profile add $PLUGIN_NAME"
+
+    /** 装完插件后以 profile 方式重启 DSH（`dsh web` 即 `dsh --profile web`；插件作为 profile bundle 自动加载）。 */
+    fun restartCommand(profile: String = "web"): String = if (profile == "web") "dsh web" else "dsh --profile $profile"
+
     /** 无图形界面的服务器：终端打印配对二维码与邀请文本。 */
     const val PAIR_CLI = "dsh-mobile-plugin-pair"
+
+    /** 插件装在 profile 的 node_modules 里，PAIR_CLI 默认不在全局 PATH，用完整路径最稳。 */
+    fun pairCommand(profile: String = "web"): String = "~/.dsh/profiles/$profile/node_modules/.bin/$PAIR_CLI"
 
     /** 服务器扩展包（凭据 / 连接器 / 终端 / 服务器浏览器 / Agent 协作群）。 */
     fun companionInstall(github: Boolean = false): String = DshCompanion.installCommand(listOf("all"), github = github)

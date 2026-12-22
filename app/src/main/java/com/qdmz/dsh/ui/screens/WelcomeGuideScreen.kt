@@ -171,8 +171,10 @@ private fun GuideInstall() {
     val ctx = LocalContext.current
     var os by rememberSaveable { mutableStateOf("unix") }
     GuideHero(Icons.Default.Computer, L.t("在电脑 / 服务器上安装 DSH", "Install DSH on your computer or server"),
-        L.t("一键脚本会装 Node.js 22（如缺）、DSH 本体和移动端插件，并生成启动脚本。重复运行是安全的，不会动已有配对。",
-            "The one-line script installs Node.js 22 (if missing), DSH and the mobile plugin, and writes a start script. Safe to re-run; existing pairings are kept."))
+        L.t("一键脚本会装 Node.js 22（如缺）、DSH 本体和移动端插件 dsh-mobile-plugin，并生成启动脚本。重复运行是安全的，不会动已有配对。",
+            "The one-line script installs Node.js 22 (if missing), DSH and the mobile plugin dsh-mobile-plugin, and writes a start script. Safe to re-run; existing pairings are kept."))
+    PluginRequiredCard(ctx)
+    Spacer(Modifier.height(4.dp))
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PillChip("Linux / macOS", os == "unix", { os = "unix" }, leading = { Icon(Icons.Default.Terminal, null, Modifier.size(16.dp)) })
         PillChip("Windows", os == "win", { os = "win" }, leading = { Icon(Icons.Default.DesktopWindows, null, Modifier.size(16.dp)) })
@@ -189,6 +191,7 @@ private fun GuideInstall() {
         CmdLabel(L.t("jsDelivr 打不开时用 GitHub：", "If jsDelivr is unreachable, use GitHub:"))
         CompanionCmdBox(ctx, Onboarding.windowsInstall(github = true))
     }
+    PluginOnlySection(ctx)
     Spacer(Modifier.height(8.dp))
     InfoBanner(L.t("必须用 profile 方式启动（dsh web …，一键脚本生成的 start-dsh-mobile 脚本就是）。用无头 node host.js 启动时，宿主设置、模型渠道、插件管理在手机上都用不了。",
         "DSH must run with a profile (dsh web …, which is what the generated start-dsh-mobile script does). Started headless (node host.js), host settings, model channels and plugin management won't work from the phone."), "warn",
@@ -203,6 +206,47 @@ private fun GuideInstall() {
     }
 }
 
+/** 手机连接的硬前提：电脑上的 DSH 装了官方移动端插件。 */
+@Composable
+private fun PluginRequiredCard(ctx: Context) {
+    DshCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
+            Icon(Icons.Default.Extension, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(L.t("必须先装移动端插件", "The mobile plugin is required"), style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(4.dp))
+                Text(L.t("手机要连上，电脑上的 DSH 必须装 DSH 官方移动端插件 ${Onboarding.PLUGIN_NAME}（作者 ${Onboarding.PLUGIN_AUTHOR}）。没装它，手机扫码也连不上。下面的一键脚本会自动装好，不用另外操作。",
+                    "To connect the phone, DSH on the computer must have the official DSH mobile plugin ${Onboarding.PLUGIN_NAME} (by ${Onboarding.PLUGIN_AUTHOR}). Without it the phone can't connect, even after scanning. The one-line script below installs it for you."),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = { openUrl(ctx, Onboarding.PLUGIN_REPO) }, contentPadding = PaddingValues(0.dp)) {
+                    Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp))
+                    Text("github.com/WNLUO/dsh-mobile-plugin")
+                }
+            }
+        }
+    }
+}
+
+/** 已经装好 DSH 的用户：只补装插件 + profile 方式重启；无界面服务器打印配对码。 */
+@Composable
+private fun PluginOnlySection(ctx: Context) {
+    SettingsGroup(L.t("已经装好 DSH？只需装插件", "Already have DSH? Just add the plugin")) {
+        StepRow(1, L.t("把插件装进 web profile", "Add the plugin to the web profile"),
+            L.t("用的是别的 profile，就把 web 换成它的名字。", "If you use another profile, replace web with its name."))
+        CompanionCmdBox(ctx, Onboarding.pluginAdd())
+        StepRow(2, L.t("用 profile 方式重启 DSH", "Restart DSH with the profile"),
+            L.t("先停掉正在运行的 DSH，再运行下面的命令；插件会随 profile 自动加载。不要用 node host.js 启动。",
+                "Stop the running DSH first, then run this; the plugin loads with the profile. Don't start it with node host.js."))
+        CompanionCmdBox(ctx, Onboarding.restartCommand())
+        StepRow(3, L.t("没有图形界面的服务器：打印配对二维码", "Headless server: print the pairing QR code"),
+            L.t("先在插件面板或配置接口里打开远程控制。插件装在 profile 里，命令不一定在 PATH 中，用完整路径：",
+                "Turn on remote control first. The plugin lives inside the profile, so the command may not be on PATH; use the full path:"))
+        CompanionCmdBox(ctx, Onboarding.pairCommand())
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
 // ---------- 3. 配对 ----------
 @Composable
 private fun GuidePair() {
@@ -213,7 +257,7 @@ private fun GuidePair() {
         StepRow(1, L.t("电脑打开配对二维码", "Open the QR code on the computer"),
             L.t("浏览器打开 DSH（http://127.0.0.1:3080）→「移动端」插件面板 → 打开远程控制，配好中转地址或局域网直连，面板会显示二维码。", "Open DSH in a browser (http://127.0.0.1:3080) → Mobile plugin panel → turn on remote control, set a relay or LAN direct; the panel shows a QR code."))
         StepRow(2, L.t("没有图形界面的服务器", "Headless server"), L.t("在终端运行下面的命令，打印二维码和 dshpair:// 邀请文本：", "Run this in a terminal to print the QR code and the dshpair:// invite text:"))
-        CompanionCmdBox(ctx, Onboarding.PAIR_CLI)
+        CompanionCmdBox(ctx, Onboarding.pairCommand())
         StepRow(3, L.t("手机扫码，或从相册导入截图", "Scan, or import a screenshot"),
             L.t("配对页点「扫码配对」；二维码截图已在相册里就点「从相册导入配对码」；也可以粘贴邀请文本。", "Tap \"Scan to pair\"; if the QR screenshot is in your album, tap \"Import pairing code from album\"; or paste the invite text."))
     }

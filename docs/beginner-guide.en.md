@@ -16,6 +16,11 @@ end-to-end encrypted, to your DSH. All addresses/keys below are placeholders.
 
 ## 1. Deploy the host
 
+> **To connect the phone, DSH on the computer must have the official DSH mobile plugin
+> `dsh-mobile-plugin`** (by WNLUO, <https://github.com/WNLUO/dsh-mobile-plugin>). Without it
+> the phone can't connect. The one-click scripts install it for you; if DSH is already
+> installed, see "Already have DSH? Just add the plugin" below.
+
 > On first launch the app shows a 4-screen "Getting started" guide with copy buttons for every command; reopen it from Settings → About → Getting started.
 
 **Linux (Debian/Ubuntu) / macOS**, as a normal user. One line:
@@ -62,6 +67,22 @@ dsh web --no-open --port 3080 \
 > Always start with a profile (`dsh web …`). Headless `node host.js` disables
 > settings/plugin-manager/hot-reload, and the app's host management stops working.
 
+### Already have DSH? Just add the plugin
+
+```bash
+dsh plugin --profile web add dsh-mobile-plugin     # replace web if you use another profile
+dsh web                                            # stop the running DSH first, then restart with the profile
+```
+
+The plugin is registered as a profile bundle, so `dsh web` (= `dsh --profile web`) loads it
+with no extra flags. Desktop users can also install `dsh-mobile-plugin` from DSH Settings → Plugins.
+On a headless server, after enabling remote control, print the pairing QR code with the full path
+(the plugin lives inside the profile, so `dsh-mobile-plugin-pair` is usually not on PATH):
+
+```bash
+~/.dsh/profiles/web/node_modules/.bin/dsh-mobile-plugin-pair
+```
+
 Provider API keys go in `~/.dsh/.env` (`OFM_<CHANNEL_ID_UPPER>_KEY=sk-…`), then restart DSH.
 Optional Linux-only extras: Companion (credentials/terminal/agents) and server browser —
 see `host-tools/`. Their ports bind 127.0.0.1 only; never expose them (or port 3080) to the internet.
@@ -75,7 +96,7 @@ allow "install unknown apps", Android 8.0+. Later upgrades work in-app (Settings
 
 1. Open DSH in a browser → Mobile plugin panel → enable remote control, set a relay
    address or LAN direct; a pairing QR code appears. Headless server: run
-   `dsh-mobile-plugin-pair` in a terminal.
+   `~/.dsh/profiles/web/node_modules/.bin/dsh-mobile-plugin-pair` in a terminal.
 2. In the app: **Scan to pair**, or **Import pairing code from album** (v1.1.2+, for
    QR screenshots already on the phone), or paste the `dshpair://v1?data=…` invite text.
 3. Each code works once; the host rotates it after pairing. Treat codes like keys.

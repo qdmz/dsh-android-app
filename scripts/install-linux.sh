@@ -135,7 +135,8 @@ cat <<EOF
    （已装 systemd 服务则它已在运行：systemctl --user status dsh-mobile）
 2. 浏览器打开 http://127.0.0.1:$PORT ，在「移动端」插件面板打开远程控制，
    配好中转地址或局域网直连，面板会显示配对二维码。
-   无图形界面的服务器：终端运行 dsh-mobile-plugin-pair 打印二维码与邀请文本。
+   无图形界面的服务器：终端运行 $HOME/.dsh/profiles/$PROFILE/node_modules/.bin/dsh-mobile-plugin-pair
+   打印二维码与邀请文本（插件装在 profile 里，短命令默认不在 PATH）。
 3. 手机装「DSH 移动端」App（GitHub Releases），扫码配对；
    二维码截图在相册里时，App 配对页点「从相册导入配对码」；
    也可复制 dshpair:// 邀请文本粘贴配对。一张码只能用一次。

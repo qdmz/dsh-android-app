@@ -19,6 +19,10 @@ DSH 移动端 = 手机 App + 你自己电脑/服务器上的 DeepSeek Harness（
 
 ## 第一步：部署服务器端
 
+> **手机要连接，电脑上的 DSH 必须装 DSH 官方移动端插件 `dsh-mobile-plugin`**
+> （作者 WNLUO，<https://github.com/WNLUO/dsh-mobile-plugin>）。没装它手机扫码也连不上。
+> 下面的一键脚本会自动装好；已经装好 DSH 的看「方式 C」只补装插件。
+
 ### 方式 A：一键脚本（推荐新手）
 
 > App 首次启动会显示 4 屏「新手引导」，里面的命令都带复制按钮；之后可在 设置 → 关于 →「新手引导」重看。
@@ -74,6 +78,22 @@ dsh web --no-open --port 3080 \
 服务器常驻：Linux 用脚本的 `--systemd`（systemd --user 服务）或 tmux/screen；
 Windows 把启动脚本快捷方式放进 `shell:startup` 或建任务计划。
 
+### 方式 C：已经装好 DSH，只需装插件
+
+```bash
+dsh plugin --profile web add dsh-mobile-plugin     # 用别的 profile 就把 web 换成它的名字
+dsh web                                            # 先停掉正在运行的 DSH，再以 profile 方式重启
+```
+
+插件登记为 profile 的 bundle，`dsh web`（即 `dsh --profile web`）启动时自动加载，无需额外参数；
+桌面版也可以在 DSH「设置 → 插件」里搜索 `dsh-mobile-plugin` 安装。
+无图形界面的服务器打开远程控制后，用下面的命令在终端打印配对二维码（插件装在 profile 里，
+`dsh-mobile-plugin-pair` 默认不在 PATH，用完整路径）：
+
+```bash
+~/.dsh/profiles/web/node_modules/.bin/dsh-mobile-plugin-pair
+```
+
 ### 配模型渠道
 
 在 DSH 网页版里添加你的渠道（服务商地址 + 模型），API Key 写到服务器
@@ -101,7 +121,7 @@ OFM_<渠道ID大写>_KEY=sk-你的key
 
 1. 电脑浏览器打开 DSH →「移动端」插件面板 → 打开远程控制，
    配好**中转地址**或打开**局域网直连**，面板显示配对二维码。
-   无图形界面的服务器：终端运行 `dsh-mobile-plugin-pair` 打印二维码与邀请文本。
+   无图形界面的服务器：终端运行 `~/.dsh/profiles/web/node_modules/.bin/dsh-mobile-plugin-pair` 打印二维码与邀请文本。
 2. 手机打开 App，配对页三选一：
    - **扫码配对**：对准电脑上的二维码；
    - **从相册导入配对码**：二维码截图已在手机相册时选图识别（v1.1.2+）；

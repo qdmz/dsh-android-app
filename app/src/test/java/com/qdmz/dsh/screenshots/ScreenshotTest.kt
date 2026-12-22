@@ -406,7 +406,7 @@ class ScreenshotTest {
 
     @Test fun guideIntro() = guide("27-guide-intro", 0)
 
-    @Test @Config(sdk = [35], qualifiers = "w400dp-h1250dp-xhdpi", application = android.app.Application::class)
+    @Test @Config(sdk = [35], qualifiers = "w400dp-h2050dp-xhdpi", application = android.app.Application::class)
     fun guideInstall() = guide("28-guide-install", 1)
 
     @Test @Config(sdk = [35], qualifiers = "w400dp-h1650dp-xhdpi", application = android.app.Application::class)
@@ -415,7 +415,7 @@ class ScreenshotTest {
     @Test @Config(sdk = [35], qualifiers = "w400dp-h1300dp-xhdpi", application = android.app.Application::class)
     fun guideExtras() = guide("30-guide-extras", 3)
 
-    @Test @Config(sdk = [35], qualifiers = "w400dp-h1250dp-xhdpi", application = android.app.Application::class)
+    @Test @Config(sdk = [35], qualifiers = "w400dp-h2150dp-xhdpi", application = android.app.Application::class)
     fun guideEnglish() {
         L.set(ctx, "en")
         guide("31-guide-install-en", 1, listOf("light"))
