@@ -12,6 +12,16 @@
 
 第一次用？看 **[新手使用指南](docs/beginner-guide.md)**：服务器部署（[Linux 一键脚本](scripts/install-linux.sh) / [Windows 一键脚本](scripts/install-windows.ps1)）→ 手机装 App → 扫码/相册导入配对 → 常见问题。
 
+## v1.1.4 新用户欢迎引导 + 正式签名
+
+> ⚠️ 本版起 APK 改为正式签名（证书 SHA-256 `DF:C4:62:C0:…:A0:13`）。从 1.1.x 升级需**卸载旧版后重装一次**，之后**重新配对**电脑；以后的版本可直接覆盖升级。
+
+- 首次启动（还没配对、没看过）显示 4 屏「新手引导」，可跳过：DSH 是什么 → 在电脑/服务器一键安装（Linux/macOS、Windows 命令带复制按钮，jsDelivr/GitHub 备用，说明须 `dsh web` profile 方式运行）→ 打开配对二维码并扫码/相册导入（局域网与中转、常见报错）→ 可选扩展包与消息通道插件。最后一屏「开始配对」直达配对页；设置 → 关于、配对页可重看。
+- 一键脚本 `install-linux.sh` 支持 macOS 与 `curl … | bash` 一行运行。
+
+| <img src="docs/screenshots/v1.1.4/27-guide-intro-light.png" width="200" alt="引导 1"> | <img src="docs/screenshots/v1.1.4/28-guide-install-light.png" width="200" alt="引导 2 安装"> | <img src="docs/screenshots/v1.1.4/29-guide-pair-dark.png" width="200" alt="引导 3 配对（深色）"> | <img src="docs/screenshots/v1.1.4/30-guide-extras-dark.png" width="200" alt="引导 4 可选扩展（深色）"> |
+|---|---|---|---|
+
 ## v1.1.3 扩展包提示分类 + 导航回概览
 
 - 扩展包相关页面（终端 / 凭据 / 连接器 / 服务器浏览器 / Agent 管理 / 协作群）：服务器没装扩展包时显示中性说明 + 可折叠安装命令；加密预览管道（中转不放行 WebSocket 等）故障单独提示，不再与「未安装」混为一谈；空响应时用对照端口自动判断是线路截断还是扩展包卡住。

@@ -11,6 +11,16 @@ Start with the **[beginner guide](docs/beginner-guide.en.md)**: deploy the host
 ([Linux one-click script](scripts/install-linux.sh) / [Windows one-click script](scripts/install-windows.ps1))
 → install the app → pair by scan or album import → FAQ.
 
+## v1.1.4 Getting-started guide + release signing
+
+> ⚠️ From this version the APK is signed with the release key (cert SHA-256 `DF:C4:62:C0:…:A0:13`). Upgrading from 1.1.x requires **uninstalling once** and **pairing again**; later versions upgrade in place.
+
+- First launch (not paired, not seen) shows a skippable 4-screen guide: what DSH is → one-line install on Linux/macOS or Windows (copy buttons, jsDelivr/GitHub fallback, run with a profile via `dsh web`) → open the pairing QR and scan or import from the album (LAN vs relay, common errors) → optional companion and message-channels plugin. "Start pairing" on the last screen opens pairing; replay from Settings → About or the pairing page.
+- `install-linux.sh` now supports macOS and `curl … | bash`.
+
+| <img src="docs/screenshots/v1.1.4/32-guide-intro-en-dark.png" width="200" alt="Guide 1 (dark)"> | <img src="docs/screenshots/v1.1.4/31-guide-install-en-light.png" width="200" alt="Guide 2 install"> |
+|---|---|
+
 ## v1.1.3 Companion states + back to Overview
 
 - Companion pages show a neutral "not installed" state with collapsible install commands; preview-pipe/relay failures are reported separately, and empty pipe replies are cross-checked against a control port.
