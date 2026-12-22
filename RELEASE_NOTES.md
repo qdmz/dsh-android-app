@@ -1,3 +1,21 @@
+## DSH 移动端 v1.1.8（versionCode: 27）· 扩展包服务没运行时自动唤醒（配合扩展包 companion 1.0.9）
+
+**中文**
+
+- **进入依赖服务器扩展包的页面先探测、没回应先唤醒**：Agent 管理、协作群（列表 / 新建 / 详情）、凭据、连接器、终端、服务器浏览器统一在共享探测层处理——连 localhost:8932（服务器浏览器 6080）遇到「端口没服务 / 零字节关闭 / 在跑但不回话」时，不再直接提示未安装，而是显示「正在唤醒服务…」，先调宿主上的唤醒接口（装了扩展包插件形态时，经移动端插件的 extension/data），并按 0.5→3 秒退避重试约 13 秒（扩展包 1.0.9 的 systemd socket 激活 / 冷启动需要一点时间）；等待时可点「不等了」。
+- **文案按判断来**：唤醒器确认这台宿主既没有一键安装包、插件形态也没在跑，才说「未安装」；这台手机认领过扩展包（或唤醒器看到了安装配置）则说「服务器扩展包没有在运行」；判断不了的说「可能未安装或未运行」。
+- **说明页新增「尝试拉起」按钮**与服务器端命令：`dsh-companion up`（不需要 root）、`sudo systemctl start dsh-companion.socket dsh-companion.service`、`dsh-companion doctor`，以及升级到会自动拉起的扩展包的命令（重新运行安装命令，保留模块、数据与手机配对）。服务器浏览器页对应 `sudo systemctl start dsh-browser-web.socket dsh-browser.target`。「在跑但不回话」页也有「尝试拉起」。复制诊断里带上重试次数与唤醒结果。
+- 后台的凭据审批轮询不触发唤醒（只在你打开这些页面时才唤醒）。
+- **服务器端（扩展包 1.0.9，重新运行安装命令即可升级）**：systemd socket 激活（8932 / 8933 / 8934 / 6080，连上即拉起）、`Restart=always`、看门狗定时器（挂死自动重启）、非 root 时 linger / cron 兜底、新命令 `dsh-companion up | doctor`、插件形态兼作唤醒器。详见 host-tools/companion/CHANGELOG.md。
+
+**English**
+
+- **Extension pages probe first and wake the service instead of saying "not installed"**: Agents, Groups (list / new / detail), Credentials, Connectors, Terminal and Server browser share one probe layer. When localhost:8932 (6080 for the server browser) has no service, closes with zero bytes, or accepts but never answers, the app shows "Waking the service…", calls the host's wake endpoint (when the companion plugin form is installed, through the mobile plugin's extension/data) and retries with 0.5→3 s back-off for about 13 seconds (companion 1.0.9 socket activation / cold start needs a moment). "Stop waiting" skips the wait.
+- **Wording follows what is known**: "not installed" only when the waker confirms there is neither a one-line install nor a running plugin form; "isn't running" when this phone has claimed the companion before (or the waker sees an install); otherwise "may not be installed or running".
+- **"Try to start it" button** on the help page plus server commands: `dsh-companion up` (no root), `sudo systemctl start dsh-companion.socket dsh-companion.service`, `dsh-companion doctor`, and the upgrade command (re-run the installer; modules, data and phone pairing are kept). Server browser: `sudo systemctl start dsh-browser-web.socket dsh-browser.target`. The "running but not answering" page has the button too. Copy diagnostics now includes retries and the wake result.
+- The background credential-approval poller never triggers a wake-up.
+- **Server side (companion 1.0.9 — re-run the installer to upgrade)**: systemd socket activation (8932 / 8933 / 8934 / 6080), `Restart=always`, watchdog timer, linger / cron fallback for non-root, new `dsh-companion up | doctor`, plugin form doubles as a waker. See host-tools/companion/CHANGELOG.md.
+
 ## DSH 移动端 v1.1.7（versionCode: 26）· AI 生成内容标识与投诉举报（上架合规，与鸿蒙 1.1.1 对齐）
 
 **中文**

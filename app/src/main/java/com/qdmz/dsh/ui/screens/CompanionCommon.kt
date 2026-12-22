@@ -23,6 +23,8 @@ import com.qdmz.dsh.data.LocalVault
 import com.qdmz.dsh.ui.L
 import com.qdmz.dsh.ui.components.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -37,7 +39,8 @@ class CompanionHandle {
     var error by mutableStateOf("")
     /**
      * Failed / NotInstalled 的细分（v1.1.3）：
-     *  - "absent"     宿主确认 8932 没服务（NotInstalled）
+     *  - "absent"     确定未安装：唤醒器确认宿主上既没有一键安装包、插件形态也没跑（v1.1.8 起；NotInstalled）
+     *  - "notrunning" 装过（这台手机认领过 / 唤醒器看到了安装配置），唤醒 + 重试后仍不回应（v1.1.8，NotInstalled 画面，不说「未安装」）
      *  - "uncertain"  8932 没回 HTTP，且当前线路连对照端口的失败页也送不回来（NotInstalled，但说明无法确认）
      *  - "pipe"       加密预览管道本身没建立（中转/网络故障，Failed）
      *  - "noanswer"   线路正常，8932 上有进程却不回 HTTP（扩展包卡住，Failed）
@@ -49,9 +52,52 @@ class CompanionHandle {
     var client: DshCompanion.Client? = null
     var proxy: PreviewProxy? = null
     var version by mutableIntStateOf(0)
+    /** 正在唤醒 / 退避重试（Connecting 画面显示「不等了」）。 */
+    var waking by mutableStateOf(false)
+    /** 用户点了「不等了」。 */
+    var skipWait by mutableStateOf(false)
+    /** 最近一次唤醒器的结果（诊断用）。 */
+    var wake: CompanionWake.Result? = null
+    var retries = 0
 
-    suspend fun connect(api: DshApi, instanceId: String) {
-        phase = CompPhase.Connecting; error = ""; kind = ""
+    /**
+     * 扩展包没回应时：调唤醒器（有的话）+ 按 CompanionWake.BACKOFF_MS 退避重读状态，约 13 秒（v1.1.8）。
+     * 返回成功读到的状态，或最后一次失败的状态。
+     */
+    private suspend fun wakeAndRetry(api: DshApi, c: DshCompanion.Client, first: DshCompanion.Status): DshCompanion.Status {
+        waking = true; skipWait = false; retries = 0
+        step = L.t("扩展包没有回应，正在唤醒服务…", "The companion isn't answering — waking it up…")
+        var last = first
+        try {
+            return kotlinx.coroutines.coroutineScope {
+                var got: CompanionWake.Result? = null
+                val w = async(Dispatchers.IO) { CompanionWake.wake(api).also { got = it } }
+                val ok = CompanionWake.retry(cancelled = { skipWait }, onWait = { n, _ ->
+                    retries = n
+                    step = L.t("正在唤醒服务…（第 $n 次重试，最多约 ${CompanionWake.BUDGET_MS / 1000} 秒；socket 激活 / 冷启动需要一点时间）",
+                        "Waking the service… (retry $n, up to ~${CompanionWake.BUDGET_MS / 1000}s; socket activation / cold start takes a moment)")
+                }) { i ->
+                    if (i == 0) null else withContext(Dispatchers.IO) { c.status() }.let { s -> if (s.installed) s else { last = s; null } }
+                }
+                if (ok != null) { w.cancel(); wake = got ?: wake; return@coroutineScope ok }
+                // 唤醒器可能还在等 dsh-companion up（最多约 15 秒）：没点「不等了」就再等它一会儿，然后最后读一次
+                val wr = if (skipWait) { w.cancel(); got } else (kotlinx.coroutines.withTimeoutOrNull(12_000) { w.await() } ?: got)
+                wake = wr
+                if (wr?.available == true && !skipWait) {
+                    step = L.t("唤醒器已执行，正在确认…", "Wake-up done, checking…")
+                    val s = withContext(Dispatchers.IO) { c.status() }
+                    if (s.installed) return@coroutineScope s
+                    last = s
+                }
+                last
+            }
+        } finally { waking = false }
+    }
+
+    suspend fun connect(api: DshApi, instanceId: String, allowWake: Boolean = true, forceWake: Boolean = false) {
+        phase = CompPhase.Connecting; error = ""; kind = ""; retries = 0
+        if (forceWake) close()
+
         step = L.t("正在经加密预览管道连接宿主 localhost:${DshCompanion.HUB_PORT}…", "Connecting to host localhost:${DshCompanion.HUB_PORT} over the encrypted preview channel…")
         try {
             val p = proxy ?: withContext(Dispatchers.IO) {
@@ -62,17 +108,23 @@ class CompanionHandle {
             proxy = p
             val c = client ?: DshCompanion.Client("http://127.0.0.1:${p.localPort}", LocalVault.token(instanceId)).also { client = it }
             step = L.t("正在读取扩展包状态…", "Reading companion status…")
-            val st = withContext(Dispatchers.IO) { c.status() }
+            var st = withContext(Dispatchers.IO) { c.status() }
+            // v1.1.8：没回应先唤醒 + 退避重试（「可能没运行」的几种），仍不行才进说明页
+            if (!st.installed && allowWake && (forceWake || CompanionWake.retryable(st.reason))) st = wakeAndRetry(api, c, st)
             status = st
             if (!st.installed) {
                 error = st.error
+                // 装过（这台手机认领过令牌）或唤醒器看到了安装配置 / 插件形态 → 「没在运行」；唤醒器确认没装 → 「未安装」；其它 → 「可能未安装或未运行」
+                val seen = c.token != null || wake?.standaloneInstalled == true || wake?.role == "plugin"
+                val notRunning = if (CompanionWake.confirmsNotInstalled(wake)) "absent" else if (seen) "notrunning" else "uncertain"
                 when (st.reason) {
-                    "absent" -> { kind = "absent"; phase = CompPhase.NotInstalled }
+                    "absent" -> { kind = notRunning; phase = CompPhase.NotInstalled }
                     "eof" -> {
                         // 管道通了但 8932 没回任何 HTTP：用对照端口判断是线路截断还是 8932 上的进程不回话
                         step = L.t("正在核对线路…", "Checking the route…")
                         kind = DshCompanion.eofKind(withContext(Dispatchers.IO) { DshCompanion.diagnoseEof(api) })
-                        phase = if (kind == "uncertain") CompPhase.NotInstalled else CompPhase.Failed
+                        if (kind == "uncertain") kind = notRunning
+                        phase = if (kind == "uncertain" || kind == "notrunning" || kind == "absent") CompPhase.NotInstalled else CompPhase.Failed
                     }
                     "pipe" -> { kind = "pipe"; phase = CompPhase.Failed }
                     "foreign" -> { kind = "foreign"; phase = CompPhase.Failed }
@@ -115,7 +167,8 @@ class CompanionHandle {
     /** 给「复制诊断」的一段纯文本。 */
     fun diagnostics(): String = buildString {
         appendLine("DSH Mobile Companion ${DshCompanion.HUB_PORT}")
-        appendLine("phase=$phase kind=$kind")
+        appendLine("phase=$phase kind=$kind retries=$retries")
+        wake?.let { appendLine(it.summary()) }
         appendLine("error=$error")
         status?.let { appendLine("status installed=${it.installed} reason=${it.reason} version=${it.version}") }
         proxy?.let { append(it.diagnostics()) }
@@ -141,27 +194,37 @@ fun rememberCompanion(): CompanionHandle {
 @Composable
 fun CompanionGate(h: CompanionHandle, feature: String, modules: List<String>, modifier: Modifier = Modifier, onRetry: () -> Unit): Boolean {
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    // v1.1.8「尝试拉起」：重新建通道 → 调唤醒器 + 退避重试
+    val onWake: () -> Unit = { val api = AppState.api; val host = AppState.host.value; if (api != null && host != null) scope.launch { h.connect(api, host.instanceId, forceWake = true) } }
     when (h.phase) {
         CompPhase.Ready -> return false
         CompPhase.Connecting -> Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             CircularProgressIndicator(); Spacer(Modifier.height(12.dp)); Text(h.step, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 24.dp))
+            if (h.waking) TextButton(onClick = { h.skipWait = true }, enabled = !h.skipWait) { Text(L.t("不等了", "Stop waiting")) }
         }
         // v1.1.3：未安装是正常状态（纯 DSH），用中性说明 + 可折叠安装命令，不再满屏红错
         // v1.1.6：零字节关闭且对照无法证明线路有问题 → 「可能未安装或未运行」优先：主安装命令 → 已安装查状态 → 最后才提中转截断
-        CompPhase.NotInstalled -> if (h.kind == "uncertain") Column(modifier.fillMaxSize().verticalScrollCompat()) {
-            EmptyBox(L.t("宿主去连电脑上的 localhost:${DshCompanion.HUB_PORT} 时没有拿到任何回应。最常见的原因是这台服务器还没装扩展包（dsh-mobile-companion），或它的服务没在运行。会话、文件、插件、模型等核心功能照常可用。",
-                "The host got no response at all from localhost:${DshCompanion.HUB_PORT}. Most often the extension (dsh-mobile-companion) isn't installed on this server yet, or its service isn't running. Sessions, files, plugins, models and other core features keep working."),
+        // v1.1.8：notrunning = 装过但唤醒 + 重试后仍不回应；uncertain = 判断不了装没装。两者都给「尝试拉起」与服务器上的拉起命令
+        CompPhase.NotInstalled -> if (h.kind == "notrunning" || h.kind == "uncertain") Column(modifier.fillMaxSize().verticalScrollCompat()) {
+            val waited = if (h.retries > 0) L.t("已尝试唤醒并重试 ${h.retries} 次。", "Tried to wake it and retried ${h.retries} times. ") else ""
+            if (h.kind == "notrunning") EmptyBox(waited + L.t("这台服务器装过扩展包（dsh-mobile-companion），但它的服务现在没有回应（没启动、被停或挂起）。会话、文件、插件、模型等核心功能照常可用。",
+                "The extension (dsh-mobile-companion) has been installed on this server, but its service isn't answering now (not started, stopped or hung). Sessions, files, plugins, models and other core features keep working."),
+                icon = Icons.Default.Extension, title = L.t("服务器扩展包没有在运行", "The server extension isn't running"))
+            else EmptyBox(waited + L.t("宿主去连电脑上的 localhost:${DshCompanion.HUB_PORT} 时没有拿到任何回应：扩展包（dsh-mobile-companion）可能还没装，也可能装了但服务没在运行。会话、文件、插件、模型等核心功能照常可用。",
+                "The host got no response from localhost:${DshCompanion.HUB_PORT}: the extension (dsh-mobile-companion) may not be installed yet, or it's installed but its service isn't running. Sessions, files, plugins, models and other core features keep working."),
                 icon = Icons.Default.Extension, title = L.t("服务器扩展包可能未安装或未运行", "The server extension may not be installed or running"))
-            Text(L.t("在 DSH 所在服务器上执行：", "Run on the DSH server:"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            CompanionCmdBox(ctx, DshCompanion.installCommand(listOf("all")))
             Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-                Button(onClick = onRetry) { Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(L.t("装好了，重新检测", "Installed — check again")) }
+                Button(onClick = onWake) { Icon(Icons.Default.PlayArrow, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(L.t("尝试拉起", "Try to start it")) }
                 Spacer(Modifier.width(8.dp))
                 OutlinedButton(onClick = { copyText(ctx, "diagnostics", h.diagnostics()); toast(ctx, L.t("已复制诊断", "Diagnostics copied")) }) { Text(L.t("复制诊断", "Copy diagnostics")) }
             }
-            Text(L.t("已经安装？在服务器上看服务状态（没在运行就 sudo systemctl restart dsh-companion）：", "Already installed? Check the service on the server (if it isn't running: sudo systemctl restart dsh-companion):"),
-                style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            CompanionCmdBox(ctx, "systemctl status dsh-companion")
+            CompanionStartCommands(ctx)
+            if (h.kind == "uncertain") {
+                Text(L.t("还没装？在 DSH 所在服务器上执行：", "Not installed yet? Run on the DSH server:"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                CompanionCmdBox(ctx, DshCompanion.installCommand(listOf("all")))
+                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) { OutlinedButton(onClick = onRetry) { Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(L.t("装好了，重新检测", "Installed — check again")) } }
+            }
             Text(L.t("服务确认在运行却仍然这样，才可能是中转截断了加密通道里的数据——点「复制诊断」把原文发给我们。", "Only if the service is definitely running and this persists might the relay be truncating data in the encrypted pipe — tap Copy diagnostics and send us the text."),
                 style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             CollapsibleSection(L.t("更多安装方式（GitHub 源 / 无 root / 插件形态）", "More install options (GitHub / no root / plugin form)"), initiallyExpanded = false) { CompanionInstallGuide(ctx, modules, header = false) }
@@ -194,6 +257,7 @@ fun CompanionGate(h: CompanionHandle, feature: String, modules: List<String>, mo
             InfoBanner(title + if (hint.isNotBlank()) "\n" + hint else "", if (h.kind == "pipe") "warn" else "error")
             Text(h.error, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                if (h.kind == "noanswer") { Button(onClick = onWake) { Text(L.t("尝试拉起", "Try to start it")) }; Spacer(Modifier.width(8.dp)) }
                 Button(onClick = onRetry) { Text(L.t("重试", "Retry")) }
                 Spacer(Modifier.width(8.dp))
                 OutlinedButton(onClick = { copyText(ctx, "diagnostics", h.diagnostics()); toast(ctx, L.t("已复制诊断", "Diagnostics copied")) }) { Text(L.t("复制诊断", "Copy diagnostics")) }
@@ -202,6 +266,21 @@ fun CompanionGate(h: CompanionHandle, feature: String, modules: List<String>, mo
         }
     }
     return true
+}
+
+/** 服务器上拉起扩展包的命令（v1.1.8）。 */
+@Composable
+fun CompanionStartCommands(ctx: Context) {
+    Text(L.t("在服务器上拉起（不用 root；1.0.9+ 的扩展包也会在 App 连接时自动拉起）：", "Start it on the server (no root needed; companion 1.0.9+ also starts automatically when the app connects):"),
+        style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    CompanionCmdBox(ctx, CompanionWake.UP_COMMAND)
+    Text(L.t("或用 systemd（root 安装）：", "Or with systemd (root install):"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    CompanionCmdBox(ctx, CompanionWake.SYSTEMD_START)
+    Text(L.t("查原因：", "Find out why:"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    CompanionCmdBox(ctx, CompanionWake.DOCTOR_COMMAND)
+    Text(L.t("升级到会自动拉起的扩展包 1.0.9+（重新运行安装命令，保留已装模块、数据与手机配对）：", "Upgrade to companion 1.0.9+ which starts itself (re-run the installer; modules, data and phone pairing are kept):"),
+        style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    CompanionCmdBox(ctx, CompanionWake.upgradeCommand())
 }
 
 /** 可折叠段落（v1.1.3：安装命令默认收起）。 */

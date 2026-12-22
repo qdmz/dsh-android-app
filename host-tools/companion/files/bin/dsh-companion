@@ -1,6 +1,8 @@
 #!/bin/bash
 # dsh-companion —— DSH Mobile Companion 管理命令
-#   dsh-companion status                  各模块是否在线（凭据/连接器、终端、Agent/协作群、服务器浏览器）
+#   dsh-companion status                  各模块是否在线（凭据/连接器、终端、Agent/协作群、服务器浏览器）+ 自动拉起方式
+#   dsh-companion up [--wait 秒]          拉起所有已装模块并等到健康（不需要 root：系统服务靠 socket 激活，连一下就起）
+#   dsh-companion doctor                  逐项体检（配置、Node、单元/套接字、端口、linger、cron、最近日志）并给出修法
 #   dsh-companion start|stop|restart      启停服务
 #   dsh-companion logs [-f]               查看日志
 #   dsh-companion reset-pairing           清除与手机的配对（换手机后用；下次打开 App 会重新配对）
@@ -10,6 +12,7 @@
 #   dsh-companion add-module --terminal|--browser|...   追加模块（重新运行安装器）
 #   dsh-companion uninstall [--purge]     卸载（--purge 连同凭据库一起删）
 #   dsh-companion version
+#   （dsh-companion watchdog 由定时器 / cron 调用：模块挂死或没在跑就重启）
 set -u
 SELF="$(readlink -f "$0")"; PREFIX="$(cd "$(dirname "$SELF")/.." && pwd)"
 if [ -f /etc/dsh-companion/config.env ] && [ "$PREFIX" = /opt/dsh-companion ]; then CONF_DIR=/etc/dsh-companion; else CONF_DIR="${COMPANION_CONF_DIR:-$HOME/.config/dsh-companion}"; fi
@@ -17,21 +20,126 @@ if [ -f /etc/dsh-companion/config.env ] && [ "$PREFIX" = /opt/dsh-companion ]; t
 set -a; . "$CONF_DIR/config.env"; set +a
 SYSTEM="${COMPANION_SYSTEM:-0}"
 SC="systemctl"; [ "$SYSTEM" = 1 ] || SC="systemctl --user"
+[ -n "${COMPANION_SYSTEMCTL:-}" ] && SC="$COMPANION_SYSTEMCTL"   # 测试用
+NOSD="${COMPANION_NOSYSTEMD:-0}"
 UNITS=""; [ -n "${COMPANION_MODULES:-}" ] && UNITS="dsh-companion"; [ "${COMPANION_TERMINAL:-0}" = 1 ] && UNITS="$UNITS dsh-companion-terminal"
 [ "${COMPANION_AGENTS:-0}" = 1 ] && [ "$SYSTEM" = 1 ] && UNITS="$UNITS dsh-companion-agents"
-need_root() { [ "$SYSTEM" = 0 ] || [ "$(id -u)" = 0 ] || { echo "需要 root：sudo dsh-companion $*" >&2; exit 1; }; }
-api() { curl -fsS -m 5 --noproxy '*' "$@"; }
+UNITS="${UNITS# }"
+IS_ROOT=0; [ "$(id -u)" = 0 ] && IS_ROOT=1
+need_root() { [ "$SYSTEM" = 0 ] || [ "$IS_ROOT" = 1 ] || { echo "需要 root：sudo dsh-companion $*" >&2; exit 1; }; }
+api() { curl -fsS -m "${API_TIMEOUT:-5}" --noproxy '*' "$@"; }
+QUIET=0
+log() { [ "$QUIET" = 1 ] || echo "$@"; }
+note() { echo "$@"; command -v logger >/dev/null && logger -t dsh-companion -- "$*" 2>/dev/null; true; }
 
-nosd_start() { # 无 systemd 时的后台进程
-  local run="$COMPANION_DATA_DIR/run"; mkdir -p "$run"
-  if [ -n "${COMPANION_MODULES:-}" ]; then
-    ( set -a; [ -f "$CONF_DIR/terminal.env" ] && . "$CONF_DIR/terminal.env"; COMPANION_MODE=user nohup "$COMPANION_NODE" "$PREFIX/hub/companion.cjs" serve --modules "$COMPANION_MODULES" >> "$run/hub.log" 2>&1 & echo $! > "$run/hub.pid" )
-  fi
-  if [ "${COMPANION_TERMINAL:-0}" = 1 ]; then
-    ( set -a; . "$CONF_DIR/terminal.env"; nohup "$COMPANION_NODE" "$PREFIX/hub/companion.cjs" serve --modules terminal >> "$run/terminal.log" 2>&1 & echo $! > "$run/terminal.pid" )
-  fi
+port_of() { case "$1" in dsh-companion) echo "${COMPANION_PORT:-8932}" ;; dsh-companion-terminal) echo "${COMPANION_TERM_PORT:-8933}" ;; dsh-companion-agents) echo "${COMPANION_AGENTS_PORT:-8934}" ;; esac; }
+label_of() { case "$1" in dsh-companion) echo "凭据/连接器/Agent（hub）" ;; dsh-companion-terminal) echo "终端" ;; dsh-companion-agents) echo "Agent / 协作群" ;; esac; }
+# 健康：/healthz 回 ok（1.0.9 起每个端口都有；旧进程没有 /healthz 时退回 hub 的 /api/status、终端的 /term/）
+healthy() {
+  local p; p=$(port_of "$1")
+  api -o /dev/null "http://127.0.0.1:$p/healthz" 2>/dev/null && return 0
+  case "$1" in
+    dsh-companion) api -o /dev/null "http://127.0.0.1:$p/api/status" 2>/dev/null ;;
+    dsh-companion-terminal) api -o /dev/null "http://127.0.0.1:$p/term/" 2>/dev/null ;;
+    *) return 1 ;;
+  esac
 }
-nosd_stop() { for f in "$COMPANION_DATA_DIR"/run/*.pid; do [ -f "$f" ] && kill "$(cat "$f")" 2>/dev/null; rm -f "$f"; done; }
+have_user_sd() { [ "$SYSTEM" = 1 ] && return 0; [ "$NOSD" = 1 ] && return 1; systemctl --user show-environment >/dev/null 2>&1; }
+
+# ---------- 无 systemd（或 systemd --user 不在）时的后台进程 ----------
+RUN="${COMPANION_DATA_DIR:-/nonexistent}/run"
+# 脱离调用者的会话（例如由 DSH 插件唤醒时，DSH 重启不连带杀掉扩展包）
+SETSID=""; command -v setsid >/dev/null && SETSID=setsid
+pid_alive() { [ -f "$RUN/$1.pid" ] && kill -0 "$(cat "$RUN/$1.pid")" 2>/dev/null; }
+bg_start() { # bg_start dsh-companion|dsh-companion-terminal
+  mkdir -p "$RUN"
+  case "$1" in
+    dsh-companion)
+      [ -n "${COMPANION_MODULES:-}" ] || return 0
+      ( set -a; [ -f "$CONF_DIR/terminal.env" ] && . "$CONF_DIR/terminal.env"; COMPANION_MODE=user $SETSID nohup "$COMPANION_NODE" "$PREFIX/hub/companion.cjs" serve --modules "$COMPANION_MODULES" >> "$RUN/hub.log" 2>&1 & echo $! > "$RUN/hub.pid" ) ;;
+    dsh-companion-terminal)
+      ( set -a; . "$CONF_DIR/terminal.env"; $SETSID nohup "$COMPANION_NODE" "$PREFIX/hub/companion.cjs" serve --modules terminal >> "$RUN/terminal.log" 2>&1 & echo $! > "$RUN/terminal.pid" ) ;;
+  esac
+}
+bg_name() { case "$1" in dsh-companion) echo hub ;; dsh-companion-terminal) echo terminal ;; *) echo "$1" ;; esac; }
+bg_stop() { local f="$RUN/$(bg_name "$1").pid"; [ -f "$f" ] && kill "$(cat "$f")" 2>/dev/null; rm -f "$f"; }
+nosd_start() { for u in $UNITS; do bg_start "$u"; done; }
+nosd_stop() { for f in "$RUN"/*.pid; do [ -f "$f" ] && kill "$(cat "$f")" 2>/dev/null; rm -f "$f"; done; }
+
+# 拉起一个模块（不等）：系统服务 root 用 systemctl，非 root 连一下端口触发 socket 激活；用户服务 systemctl --user；都不行就后台进程
+kick() {
+  local u="$1"
+  if [ "$NOSD" = 1 ] || ! have_user_sd; then
+    pid_alive "$(bg_name "$u")" || bg_start "$u"; return 0
+  fi
+  if [ "$SYSTEM" = 1 ] && [ "$IS_ROOT" = 0 ]; then
+    API_TIMEOUT=15 api -o /dev/null "http://127.0.0.1:$(port_of "$u")/healthz" 2>/dev/null || true; return 0
+  fi
+  $SC reset-failed "$u.service" >/dev/null 2>&1
+  [ -f "$(unit_dir)/$u.socket" ] && $SC start "$u.socket" >/dev/null 2>&1
+  $SC start "$u.service" >/dev/null 2>&1 || true
+}
+unit_dir() { if [ "$SYSTEM" = 1 ]; then echo "${COMPANION_UNIT_DIR:-/etc/systemd/system}"; else echo "${COMPANION_UNIT_DIR:-$HOME/.config/systemd/user}"; fi; }
+restart_one() {
+  local u="$1"
+  if [ "$NOSD" = 1 ] || ! have_user_sd; then bg_stop "$u"; bg_start "$u"; return 0; fi
+  if [ "$SYSTEM" = 1 ] && [ "$IS_ROOT" = 0 ]; then return 1; fi
+  $SC reset-failed "$u.service" >/dev/null 2>&1; $SC restart "$u.service" >/dev/null 2>&1
+}
+
+can_ctl() { [ "$NOSD" = 0 ] && have_user_sd && { [ "$SYSTEM" = 0 ] || [ "$IS_ROOT" = 1 ]; }; }
+browser_installed() { command -v dsh-browser >/dev/null || [ -x /opt/dsh-browser/bin/dsh-browser ]; }
+browser_healthy() { api -o /dev/null "http://127.0.0.1:6080/api/status" 2>/dev/null; }
+
+do_up() { # do_up WAIT
+  local wait="${1:-15}" u bad="" t
+  [ -n "$UNITS" ] || { log "没有已安装的模块"; return 0; }
+  # 不健康的：服务在跑却不回话（挂死）就重启，没在跑就拉起
+  for u in $UNITS; do
+    healthy "$u" || { if can_ctl && [ "$(state "$u.service")" = active ]; then restart_one "$u"; else kick "$u"; fi; } &
+  done; wait
+  if browser_installed && ! browser_healthy; then
+    if [ "$IS_ROOT" = 1 ]; then systemctl start dsh-browser-web.socket >/dev/null 2>&1; systemctl start dsh-browser.target >/dev/null 2>&1 || true
+    else API_TIMEOUT=20 api -o /dev/null "http://127.0.0.1:6080/api/status" 2>/dev/null || true; fi
+  fi
+  t=0
+  while :; do
+    bad=""; for u in $UNITS; do healthy "$u" || bad="$bad $u"; done
+    [ -z "$bad" ] && break
+    [ "$t" -ge "$wait" ] && break
+    sleep 1; t=$((t + 1))
+  done
+  for u in $UNITS; do
+    if healthy "$u"; then log "  ✓ $(label_of "$u") 127.0.0.1:$(port_of "$u") 在线"
+    else log "  ✗ $(label_of "$u") 127.0.0.1:$(port_of "$u") 没起来（dsh-companion doctor 看原因）"; fi
+  done
+  if browser_installed; then browser_healthy && log "  ✓ 服务器浏览器 127.0.0.1:6080 在线" || log "  ✗ 服务器浏览器 127.0.0.1:6080 没起来（sudo dsh-browser status）"; fi
+  [ -z "$bad" ]
+}
+
+do_watchdog() {
+  local u
+  # 用户 dsh-companion stop 停掉的，看门狗不再拉起（start / restart / up 解除）
+  [ -f "$CONF_DIR/stopped" ] && return 0
+  for u in $UNITS; do
+    healthy "$u" && continue
+    # 可能刚好在冷启动：等 5 秒再看一次
+    sleep 5; healthy "$u" && continue
+    note "dsh-companion watchdog: $(label_of "$u") 127.0.0.1:$(port_of "$u") 无响应，重启 $u"
+    restart_one "$u" || kick "$u"
+  done
+  if browser_installed && [ "$IS_ROOT" = 1 ] && ! browser_healthy; then
+    sleep 5; browser_healthy || { note "dsh-companion watchdog: 服务器浏览器 6080 无响应，重启"; systemctl restart dsh-browser-web.service >/dev/null 2>&1 || systemctl start dsh-browser.target >/dev/null 2>&1; }
+  fi
+  return 0
+}
+
+state() { $SC is-active "$1" 2>/dev/null | head -1; }
+enabled() { $SC is-enabled "$1" 2>/dev/null | head -1; }
+mode_text() {
+  if [ "$NOSD" = 1 ]; then echo "后台进程（无 systemd）"
+  elif [ "$SYSTEM" = 1 ]; then echo "系统服务"; else echo "用户服务（systemd --user）"; fi
+}
 
 patch_files() {
   local h
@@ -73,29 +181,88 @@ register() {
   echo "已写入 MCP：${names[*]} → $f（重启 DSH 后生效；agent 工具名 mcp__<名称>__*）"
 }
 
+do_doctor() {
+  local u p ok=1 fix=()
+  echo "DSH Mobile Companion ${COMPANION_VERSION:-?} 体检（$PREFIX，$(mode_text)，配置 $CONF_DIR）"
+  if [ -x "${COMPANION_NODE:-}" ] && "$COMPANION_NODE" -e 'process.exit(+process.versions.node.split(".")[0] >= 22 ? 0 : 1)' 2>/dev/null; then echo "  ✓ Node.js $("$COMPANION_NODE" -v)（$COMPANION_NODE）"
+  else echo "  ✗ Node.js 不可用或低于 22：${COMPANION_NODE:-?}"; ok=0; fix+=("重新运行安装命令（会自动下载 Node.js 22）"); fi
+  [ -f "$PREFIX/hub/companion.cjs" ] && echo "  ✓ 程序文件 $PREFIX/hub" || { echo "  ✗ 缺程序文件 $PREFIX/hub/companion.cjs"; ok=0; fix+=("重新运行安装命令"); }
+  for u in $UNITS; do
+    p=$(port_of "$u")
+    if [ "$NOSD" = 0 ] && have_user_sd; then
+      local ss=""; [ -f "$(unit_dir)/$u.socket" ] && ss="；socket $(state "$u.socket")/$(enabled "$u.socket")"
+      echo "  · $(label_of "$u")：服务 $(state "$u.service")/$(enabled "$u.service")$ss"
+      [ -f "$(unit_dir)/$u.socket" ] || { echo "    ! 没有 socket 激活单元（1.0.8 及以前的安装）"; fix+=("重新运行安装命令升级到 1.0.9+（加 socket 激活 + 看门狗）"); }
+    else echo "  · $(label_of "$u")：后台进程 $(pid_alive "$(bg_name "$u")" && echo "运行中 pid $(cat "$RUN/$(bg_name "$u").pid")" || echo 未运行)"; fi
+    if healthy "$u"; then echo "    ✓ 127.0.0.1:$p 健康"
+    else
+      ok=0; echo "    ✗ 127.0.0.1:$p 无响应"
+      if command -v ss >/dev/null; then ss -ltnp 2>/dev/null | grep -q "127.0.0.1:$p " && echo "      端口有进程在监听：$(ss -ltnp 2>/dev/null | grep "127.0.0.1:$p " | sed 's/.*users://' | head -1)" || echo "      端口没有监听"; fi
+      fix+=("dsh-companion up（仍不行：$([ "$SYSTEM" = 1 ] && echo 'sudo ')dsh-companion logs 看报错）")
+    fi
+  done
+  if [ "$NOSD" = 0 ] && have_user_sd; then
+    [ "$(state dsh-companion-watchdog.timer)" = active ] && echo "  ✓ 看门狗定时器运行中" || { echo "  ! 看门狗定时器未运行"; fix+=("重新运行安装命令（升级到 1.0.9+）"); }
+  fi
+  if [ "$SYSTEM" = 0 ] && [ "$NOSD" = 0 ]; then
+    local lg; lg=$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null || true)
+    [ "$lg" = yes ] && echo "  ✓ linger 已开启（退出登录后服务继续运行）" || { echo "  ! linger 未开启：退出登录后 systemd --user 服务会停"; fix+=("sudo loginctl enable-linger $(id -un)"); }
+  fi
+  if [ "${COMPANION_CRON:-0}" = 1 ] || [ "$NOSD" = 1 ]; then
+    crontab -l 2>/dev/null | grep -q '# dsh-companion$' && echo "  ✓ cron：开机拉起 + 看门狗" || { echo "  ! 没有 cron 兜底（重启后要手动 dsh-companion up）"; fix+=("重新运行安装命令（会写 cron）"); }
+  fi
+  if browser_installed; then browser_healthy && echo "  ✓ 服务器浏览器 127.0.0.1:6080 健康" || { echo "  ✗ 服务器浏览器 127.0.0.1:6080 无响应"; ok=0; fix+=("sudo systemctl start dsh-browser.target；sudo dsh-browser status"); }; fi
+  if [ "$ok" = 0 ] && [ "$NOSD" = 0 ] && { [ "$IS_ROOT" = 1 ] || [ "$SYSTEM" = 0 ]; }; then
+    echo "  最近日志："
+    local args=(); for u in $UNITS; do args+=(-u "$u.service"); done
+    if [ "$SYSTEM" = 1 ]; then journalctl "${args[@]}" -n 12 --no-pager 2>/dev/null | sed 's/^/    /'; else journalctl --user "${args[@]}" -n 12 --no-pager 2>/dev/null | sed 's/^/    /'; fi
+  fi
+  if [ ${#fix[@]} -gt 0 ]; then echo "建议："; printf '%s\n' "${fix[@]}" | awk '!s[$0]++' | sed 's/^/  - /'; fi
+  [ "$ok" = 1 ] && echo "结论：全部正常" || echo "结论：有模块不在线"
+  [ "$ok" = 1 ]
+}
+
 cmd="${1:-status}"; shift || true
+WAIT=15
+while [ $# -gt 0 ]; do case "$1" in --quiet|-q) QUIET=1; shift ;; --wait) WAIT="${2:-15}"; shift 2 ;; *) break ;; esac; done
 case "$cmd" in
   status)
-    echo "DSH Mobile Companion ${COMPANION_VERSION:-?}（$PREFIX，$([ "$SYSTEM" = 1 ] && echo 系统服务 || echo 用户服务)）"
+    echo "DSH Mobile Companion ${COMPANION_VERSION:-?}（$PREFIX，$(mode_text)）"
     if [ -n "${COMPANION_MODULES:-}" ]; then
-      s=$(api "http://127.0.0.1:${COMPANION_PORT:-8932}/api/status" 2>/dev/null) && echo "  凭据/连接器 127.0.0.1:${COMPANION_PORT:-8932}  在线  $s" | cut -c1-220 || echo "  凭据/连接器 127.0.0.1:${COMPANION_PORT:-8932}  未响应"
+      s=$(api "http://127.0.0.1:${COMPANION_PORT:-8932}/api/status" 2>/dev/null) && echo "  凭据/连接器 127.0.0.1:${COMPANION_PORT:-8932}  在线  $s" | cut -c1-220 || echo "  凭据/连接器 127.0.0.1:${COMPANION_PORT:-8932}  未响应（dsh-companion up 拉起）"
     fi
     if [ "${COMPANION_TERMINAL:-0}" = 1 ]; then
-      api -o /dev/null "http://127.0.0.1:${COMPANION_TERM_PORT:-8933}/term/" && echo "  终端 127.0.0.1:${COMPANION_TERM_PORT:-8933}（用户 ${COMPANION_TERMINAL_USER:-?}） 在线" || echo "  终端 127.0.0.1:${COMPANION_TERM_PORT:-8933}  未响应"
+      healthy dsh-companion-terminal && echo "  终端 127.0.0.1:${COMPANION_TERM_PORT:-8933}（用户 ${COMPANION_TERMINAL_USER:-?}） 在线" || echo "  终端 127.0.0.1:${COMPANION_TERM_PORT:-8933}  未响应"
     fi
     if [ "${COMPANION_AGENTS:-0}" = 1 ]; then
-      if [ "$SYSTEM" = 1 ]; then $SC is-active --quiet dsh-companion-agents.service && echo "  Agent / 协作群 127.0.0.1:${COMPANION_AGENTS_PORT:-8934}（用户 ${COMPANION_AGENT_USER:-?}） 在线" || echo "  Agent / 协作群 127.0.0.1:${COMPANION_AGENTS_PORT:-8934}  未运行"
+      if [ "$SYSTEM" = 1 ]; then healthy dsh-companion-agents && echo "  Agent / 协作群 127.0.0.1:${COMPANION_AGENTS_PORT:-8934}（用户 ${COMPANION_AGENT_USER:-?}） 在线" || echo "  Agent / 协作群 127.0.0.1:${COMPANION_AGENTS_PORT:-8934}  未响应"
       else echo "  Agent / 协作群：在 hub 进程内（用户 ${COMPANION_AGENT_USER:-$(id -un)}）"; fi
     else echo "  Agent / 协作群：未安装（重新运行安装命令加 --agents）"; fi
-    command -v dsh-browser >/dev/null && echo "  服务器浏览器：已安装（dsh-browser status 查看）" || echo "  服务器浏览器：未安装（sudo dsh-companion add-module --browser）"
+    browser_installed && echo "  服务器浏览器：已安装（dsh-browser status 查看）" || echo "  服务器浏览器：未安装（sudo dsh-companion add-module --browser）"
+    if [ "$NOSD" = 1 ]; then echo "  自动拉起：后台进程 + cron（开机拉起、每 3 分钟看门狗）"
+    elif [ "${COMPANION_SOCKETS:-0}" = 1 ]; then echo "  自动拉起：socket 激活（App 一连就拉起）+ Restart=always + 看门狗定时器$([ "${COMPANION_CRON:-0}" = 1 ] && echo ' + cron')"
+    else echo "  自动拉起：Restart=always（1.0.8 及以前；重新运行安装命令升级可加 socket 激活 + 看门狗）"; fi
     ;;
+  up)
+    log "拉起 DSH Mobile Companion 已装模块…"
+    [ -f "$CONF_DIR/stopped" ] && rm -f "$CONF_DIR/stopped" 2>/dev/null
+    do_up "$WAIT" ;;
+  watchdog) do_watchdog ;;
+  doctor) do_doctor ;;
   start|stop|restart)
     need_root "$cmd"
-    if [ "${COMPANION_NOSYSTEMD:-0}" = 1 ]; then nosd_stop; [ "$cmd" = stop ] || nosd_start
-    else for u in $UNITS; do $SC "$cmd" "$u.service"; done; fi ;;
+    if [ "$cmd" = stop ]; then : > "$CONF_DIR/stopped"; else rm -f "$CONF_DIR/stopped"; fi
+    if [ "$NOSD" = 1 ] || ! have_user_sd; then nosd_stop; [ "$cmd" = stop ] || nosd_start
+    else
+      for u in $UNITS; do
+        if [ "$cmd" = stop ]; then $SC stop "$u.socket" >/dev/null 2>&1; $SC stop "$u.service"
+        else [ -f "$(unit_dir)/$u.socket" ] && $SC start "$u.socket" >/dev/null 2>&1; $SC reset-failed "$u.service" >/dev/null 2>&1; $SC "$cmd" "$u.service"; fi
+      done
+      [ "$cmd" = stop ] && echo "已停止（socket 与看门狗也不再拉起；dsh-companion start 或 up 恢复）"
+    fi ;;
   logs)
-    if [ "${COMPANION_NOSYSTEMD:-0}" = 1 ]; then tail "${1:--n200}" "$COMPANION_DATA_DIR"/run/*.log
-    else args=(); for u in $UNITS; do args+=(-u "$u.service"); done; if [ "$SYSTEM" = 1 ]; then journalctl "${args[@]}" -n 200 "$@"; else journalctl --user "${args[@]}" -n 200 "$@"; fi; fi ;;
+    if [ "$NOSD" = 1 ]; then tail "${1:--n200}" "$RUN"/*.log
+    else args=(); for u in $UNITS; do args+=(-u "$u.service" -u "$u.socket"); done; args+=(-u dsh-companion-watchdog.service); if [ "$SYSTEM" = 1 ]; then journalctl "${args[@]}" -n 200 "$@"; else journalctl --user "${args[@]}" -n 200 "$@"; fi; fi ;;
   reset-pairing)
     need_root "$cmd"
     if [ "$SYSTEM" = 1 ]; then runuser -u dsh-companion -- env COMPANION_DATA_DIR="$COMPANION_DATA_DIR" "$COMPANION_NODE" "$PREFIX/hub/companion.cjs" reset-pairing
@@ -106,6 +273,6 @@ case "$cmd" in
   add-module) echo "重新运行一键安装命令并带上要追加的模块（已装模块与数据保留），如："; echo "  curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | $([ "$SYSTEM" = 1 ] && echo 'sudo ')bash -s -- ${*:---agents}" ;;
   uninstall) need_root "$cmd"; exec bash "$PREFIX/uninstall.sh" "$@" ;;
   version) echo "${COMPANION_VERSION:-?}" ;;
-  -h|--help|help) sed -n '2,14p' "$SELF" | sed 's/^# \{0,1\}//' ;;
+  -h|--help|help) sed -n '2,16p' "$SELF" | sed 's/^# \{0,1\}//' ;;
   *) echo "未知命令：$cmd（dsh-companion help）" >&2; exit 1 ;;
 esac

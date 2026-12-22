@@ -38,7 +38,7 @@ jobs:
         run: |
           REF="${{ github.event.inputs.release_tag }}"
           if [ -z "$REF" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then REF="${GITHUB_REF#refs/tags/}"; fi
-          if [ -n "$REF" ]; then NAME="${REF#v}"; else NAME="1.1.7"; fi
+          if [ -n "$REF" ]; then NAME="${REF#v}"; else NAME="1.1.8"; fi
           echo "tag=$REF" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "DSH_VERSION_NAME=$NAME" >> "$GITHUB_ENV"
@@ -55,6 +55,8 @@ jobs:
           bash host-tools/companion/verify-payload.sh
           node host-tools/companion/test/smoke.mjs
           node --test host-tools/companion/test/agents.test.mjs
+          node --test host-tools/companion/test/socket-activation.test.mjs host-tools/companion/test/plugin-wake.test.mjs
+          bash host-tools/companion/test/install-dryrun.sh
 
       - name: Unit tests (protocol vectors, pairing, envelopes)
         run: ./gradlew --no-daemon :core:test :app:testReleaseUnitTest

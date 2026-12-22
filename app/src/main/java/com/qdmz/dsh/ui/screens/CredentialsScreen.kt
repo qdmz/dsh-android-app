@@ -320,7 +320,7 @@ fun GlobalApprovalWatcher() {
     LaunchedEffect(h) {
         while (true) {
             if (AppState.appInForeground && com.qdmz.dsh.ui.Nav.top != com.qdmz.dsh.ui.Route.Credentials) {
-                if (h.phase != CompPhase.Ready) try { h.connect(api, iid) } catch (_: Exception) {}
+                if (h.phase != CompPhase.Ready) try { h.connect(api, iid, allowWake = false) } catch (_: Exception) {}
                 if (h.phase == CompPhase.Ready) {
                     val list = try { withContext(Dispatchers.IO) { h.client?.requests() } } catch (_: Exception) { null }
                     if (pending == null) pending = list?.firstOrNull()

@@ -21,6 +21,7 @@ const { totp } = require('./lib/totp.cjs');
 const { createConnectors } = require('./lib/connectors.cjs');
 const { createTerminal, sign } = require('./lib/terminal.cjs');
 const { createAgents, handleAgentsHttp } = require('./lib/agents.cjs');
+const { listenSd, activated } = require('./lib/sdlisten.cjs');
 
 const VERSION = require('./package.json').version;
 const PHONE_WAIT_MS = +(process.env.COMPANION_PHONE_WAIT_MS || 120000);
@@ -258,12 +259,17 @@ function startCompanion(opts = {}) {
     throw new Error('授权会话已过期，请在 App 里重新发起');
   }
 
-  function listen(port, handler, upgrade) {
+  // name：systemd .socket 的 FileDescriptorName（hub / terminal / agents）；socket 激活时接管 systemd 的监听 fd（1.0.9）
+  const startedAt = Date.now();
+  function healthz(res, name) { return send(res, 200, { ok: true, service: 'dsh-mobile-companion', part: name, version: VERSION, pid: process.pid, uptimeMs: Date.now() - startedAt, socketActivated: activated() }); }
+  function listen(port, handler, upgrade, name) {
     return new Promise((resolve, reject) => {
-      const s = http.createServer((req, res) => { Promise.resolve(handler(req, res)).catch((e) => { try { send(res, 500, { error: String(e.message || e) }); } catch (_) {} }); });
+      const s = http.createServer((req, res) => {
+        if (req.url === '/healthz' && req.method === 'GET') return healthz(res, name);
+        Promise.resolve(handler(req, res)).catch((e) => { try { send(res, 500, { error: String(e.message || e) }); } catch (_) {} });
+      });
       if (upgrade) s.on('upgrade', (req, sock, head) => { if (!upgrade(req, sock, head)) sock.destroy(); });
-      s.once('error', reject);
-      s.listen(port, o.host, () => { servers.push(s); resolve(s); });
+      listenSd(s, { name, port, host: o.host }, (err, how) => { if (err) return reject(err); servers.push(s); s.dshHow = how; resolve(s); });
     });
   }
 
@@ -280,11 +286,11 @@ function startCompanion(opts = {}) {
   }
 
   async function start() {
-    if (agentsStandalone) { await listen(o.agentsPort, agentsServiceHandler); o.log(`agents http://${o.host}:${o.agentsPort} (user ${os.userInfo().username})`); }
-    if (vault) { await listen(o.hubPort, hubHandler); o.log(`hub http://${o.host}:${o.hubPort}  (MCP: ${Object.keys(mcpHandlers).join(', ')})`); }
+    if (agentsStandalone) { const sv = await listen(o.agentsPort, agentsServiceHandler, null, 'agents'); o.log(`agents http://${o.host}:${o.agentsPort} (user ${os.userInfo().username}; ${sv.dshHow})`); }
+    if (vault) { const sv = await listen(o.hubPort, hubHandler, null, 'hub'); o.log(`hub http://${o.host}:${o.hubPort}  (MCP: ${Object.keys(mcpHandlers).join(', ')}; ${sv.dshHow})`); }
     if (term) {
-      await listen(o.termPort, (req, res) => { if (!term.serveStatic(req, res)) send(res, 404, { error: 'not found' }); }, (req, sock, head) => term.handleUpgrade(req, sock, head));
-      o.log(`terminal http://${o.host}:${o.termPort}/term/`);
+      const sv = await listen(o.termPort, (req, res) => { if (!term.serveStatic(req, res)) send(res, 404, { error: 'not found' }); }, (req, sock, head) => term.handleUpgrade(req, sock, head), 'terminal');
+      o.log(`terminal http://${o.host}:${o.termPort}/term/ (${sv.dshHow})`);
     }
     return api;
   }

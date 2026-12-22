@@ -22,6 +22,8 @@ Every port **binds to 127.0.0.1 only**. The phone reaches it through the dsh-mob
 
 All units hang off `dsh-browser.target`, start on boot and restart on crash. Programs live in `/opt/dsh-browser`, config in `/etc/dsh-browser/config.env`, browser data (cookies/logins) in `/var/lib/dsh-browser`; everything runs as the dedicated system user `dsh-browser`.
 
+Auto-start (1.0.7+): the 6080 viewer has `dsh-browser-web.socket` (systemd socket activation), so if it was stopped, crashed or never started, the app's first connection starts it together with the display, VNC and Chromium; every unit has `Restart=always`. Re-run the installer to upgrade older installs.
+
 Supports Debian / Ubuntu / CentOS / Rocky / Alma / openEuler / Huawei Cloud EulerOS on x86_64 and arm64 with systemd. The script detects apt / dnf / yum, downloads Chromium via Playwright when the distro has no package, and picks npm / Node / Playwright mirrors by speed test (npmmirror in mainland China). Takes about 3–10 minutes.
 
 ## One-line install

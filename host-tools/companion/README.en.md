@@ -39,15 +39,46 @@ Root layout: program `/opt/dsh-companion`, config `/etc/dsh-companion/config.env
 
 ```bash
 dsh-companion status
+dsh-companion up | doctor             # start installed modules / health check (1.0.9+, see Auto-start)
 sudo dsh-companion restart | logs -f
 sudo dsh-companion reset-pairing      # after switching phones
 sudo dsh-companion register-dsh [credentials github gmail gdrive aliyundrive] [--patch …/cordis.patch.yml]
 sudo dsh-companion uninstall [--purge]
 ```
 
+## Auto-start (1.0.9+)
+
+The app's Agents / Groups / Credentials / Connectors / Terminal / Server browser pages talk to these 127.0.0.1 services. Since 1.0.9 the package makes sure that "installed" means "reachable":
+
+| Install | Starts at boot | Stopped / crashed / never started | Hung (accepts but never answers) |
+|---|---|---|---|
+| root (`sudo bash`) | units enabled | **socket activation**: `dsh-companion.socket`, `dsh-companion-terminal.socket`, `dsh-companion-agents.socket`, `dsh-browser-web.socket` listen on 127.0.0.1:8932 / 8933 / 8934 / 6080; the app's first connection starts the service (Node takes over fd 3); plus `Restart=always` | `dsh-companion-watchdog.timer` checks `/healthz` every 2 minutes and restarts what doesn't answer |
+| non-root + systemd --user | only with linger (the installer tries `loginctl enable-linger`, otherwise asks for `sudo loginctl enable-linger USER`) | same (user-level socket activation + `Restart=always`) | user watchdog timer; without linger a cron fallback is added (`@reboot` start + watchdog every 3 minutes, starting background processes when systemd --user isn't there) |
+| non-root, no systemd | cron `@reboot dsh-companion up` | cron `dsh-companion watchdog` every 3 minutes | same |
+| plugin form | starts with DSH | the wake endpoint restarts the in-process hub | — |
+
+App side (1.1.8+): on these pages the app probes first; if nothing answers it shows "Waking the service…", calls the wake endpoint (when present) and retries with back-off for about 13 seconds, and only then shows the help page (with a "Try to start it" button and the commands below).
+
+**Wake endpoint (optional)**: install this directory's plugin form into DSH (the same profile as the mobile plugin). It registers `/api/dsh-companion/v1/wake` on the host's web port (callable only by a logged-in / paired phone through the mobile plugin's extension/data channel). When the one-line package is installed the plugin does **not** start a second copy; it only wakes: it runs the fixed command `<prefix>/bin/dsh-companion up` as DSH's user — no arguments, no other commands. Root installs are covered by socket activation already; the waker mainly helps non-root / no-systemd installs.
+
+```bash
+dsh-companion up        # start every installed module and wait until healthy (no root needed: system units start via socket activation)
+dsh-companion doctor    # checks Node, units / sockets, ports, watchdog, linger, cron, recent logs, and suggests fixes
+dsh-companion status
+sudo dsh-companion stop # stop on purpose (sockets and the watchdog won't restart it; start / up undo this)
+```
+
+**Upgrading from 1.0.8 or earlier**: just run the installer again (modules, ports, vault, phone pairing and token are kept); the old always-on services become socket activation + watchdog:
+
+```bash
+curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | sudo bash
+# with the server browser installed, add --browser so it gets socket activation too (re-runs the browser installer; other modules are kept)
+curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | sudo bash -s -- --browser
+```
+
 ## Plugin form (no root)
 
-The pure-Node modules are also packaged as a DSH plugin (bundle) in `host-tools/companion/plugin`. Install it from DSH web's Plugins page by spec `github:qdmz/dsh-android-app#path:/host-tools/companion/plugin`, or by local path after a `git clone`. It starts the same 127.0.0.1:8932 / 8933 services inside the DSH process, registers the `credentials` MCP automatically, and keeps data in `~/.dsh/companion`. If the one-line package is already running (8932 taken) the plugin stays idle.
+The pure-Node modules are also packaged as a DSH plugin (bundle) in `host-tools/companion/plugin`. Install it from DSH web's Plugins page by spec `github:qdmz/dsh-android-app#path:/host-tools/companion/plugin`, or by local path after a `git clone`. It starts the same 127.0.0.1:8932 / 8933 services inside the DSH process, registers the `credentials` MCP automatically, and keeps data in `~/.dsh/companion`. If the one-line package is installed (config in `/etc/dsh-companion` or `~/.config/dsh-companion`) the plugin starts nothing and only provides the wake endpoint (see Auto-start). CLI install: `dsh plugin --profile web add github:qdmz/dsh-android-app#path:/host-tools/companion/plugin` (use the profile the mobile plugin is in), then restart DSH.
 
 Difference: everything runs as DSH's OS user, so **the vault key belongs to the same user as the agent** (an agent with a shell could read the key file) — weaker isolation than the one-line package, where the vault belongs to the dedicated `dsh-companion` user. The server browser needs root and is only in the one-line package. The plugin is not listed in WNLUO's market index; install by spec or path. Verified in the sandbox by loading it with `--patch` into DSH 0.2.3-alpha (services up, MCP reachable with the official SDK client); installing through the web Plugins page wasn't tested.
 

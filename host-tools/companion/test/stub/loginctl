@@ -1,0 +1,3 @@
+#!/bin/bash
+echo "loginctl $*" >> "${STUB_STATE:-/tmp/sdstub}/log"
+case "$1" in show-user) echo "${STUB_LINGER:-no}" ;; enable-linger) exit 1 ;; esac

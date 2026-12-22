@@ -249,4 +249,9 @@ server.on('upgrade', (req, socket, head) => {
   });
 });
 
-server.listen(PORT, HOST, () => console.log(`dsh-server-browser web ${VERSION} on http://${HOST}:${PORT} (vnc ${VNC_PORT}, cdp ${CDP_PORT}, mcp ${MCP_PORT})`));
+// systemd socket 激活（1.0.7）：dsh-browser-web.socket 先占住 127.0.0.1:6080，第一条连接把本服务（连同显示/VNC/Chromium）拉起，
+// 监听套接字作为 fd 3 交过来；不是 socket 激活启动的就照常自己 listen。
+const SD_FD = (+env.LISTEN_FDS > 0 && +env.LISTEN_PID === process.pid) ? 3 : null;
+delete env.LISTEN_FDS; delete env.LISTEN_PID; delete env.LISTEN_FDNAMES;
+const onListen = () => console.log(`dsh-server-browser web ${VERSION} on http://${HOST}:${PORT}${SD_FD != null ? ' (systemd socket)' : ''} (vnc ${VNC_PORT}, cdp ${CDP_PORT}, mcp ${MCP_PORT})`);
+if (SD_FD != null) server.listen({ fd: SD_FD }, onListen); else server.listen(PORT, HOST, onListen);

@@ -37,6 +37,7 @@ import com.qdmz.dsh.ui.Nav
 import com.qdmz.dsh.ui.Route
 import com.qdmz.dsh.ui.components.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -70,6 +71,11 @@ fun ServerBrowserScreen() {
     var showHowTo by remember { mutableStateOf(false) }
     var showInstall by remember { mutableStateOf(false) }
     var addingMcp by remember { mutableStateOf(false) }
+    // v1.1.8：没回应时唤醒 + 退避重试
+    var waking by remember { mutableStateOf(false) }
+    var skipWait by remember { mutableStateOf(false) }
+    var wakeResult by remember { mutableStateOf<CompanionWake.Result?>(null) }
+    var retries by remember { mutableIntStateOf(0) }
 
     fun checkMcp() {
         scope.launch {
@@ -85,8 +91,9 @@ fun ServerBrowserScreen() {
         }
     }
 
-    fun connect(forceView: Boolean = false) {
-        phase = SbPhase.Connecting; error = ""; pageError = ""
+    fun connect(forceView: Boolean = false, forceWake: Boolean = false) {
+        if (forceWake) { webView?.destroy(); webView = null; val old = proxy; proxy = null; old?.let { Thread { it.close() }.start() } }
+        phase = SbPhase.Connecting; error = ""; pageError = ""; retries = 0
         stepText = L.t("正在建立加密预览通道 → 宿主 localhost:${ServerBrowser.WEB_PORT}…", "Opening encrypted preview channel → host localhost:${ServerBrowser.WEB_PORT}…")
         scope.launch {
             try {
@@ -97,10 +104,33 @@ fun ServerBrowserScreen() {
                 }
                 proxy = p
                 stepText = L.t("正在读取服务器浏览器状态…", "Reading server browser status…")
-                val st = withContext(Dispatchers.IO) { ServerBrowser.fetchStatus(p) }
+                var st = withContext(Dispatchers.IO) { ServerBrowser.fetchStatus(p) }
+                // v1.1.8：没回应先唤醒（扩展包的唤醒器会顺带拉起服务器浏览器）+ 退避重试约 13 秒（6080 有 socket 激活，冷启动要几秒）
+                if (!st.reachable && (forceWake || CompanionWake.retryable(st.reason))) {
+                    waking = true; skipWait = false
+                    stepText = L.t("服务器浏览器没有回应，正在唤醒…", "The server browser isn't answering — waking it up…")
+                    try {
+                        var got: CompanionWake.Result? = null
+                        val w = async(Dispatchers.IO) { CompanionWake.wake(api).also { got = it } }
+                        var last = st
+                        val ok = CompanionWake.retry(cancelled = { skipWait }, onWait = { n, _ ->
+                            retries = n
+                            stepText = L.t("正在唤醒服务器浏览器…（第 $n 次重试，最多约 ${CompanionWake.BUDGET_MS / 1000} 秒）", "Waking the server browser… (retry $n, up to ~${CompanionWake.BUDGET_MS / 1000}s)")
+                        }) { i -> if (i == 0) null else withContext(Dispatchers.IO) { ServerBrowser.fetchStatus(p) }.let { s -> if (s.reachable) s else { last = s; null } } }
+                        st = if (ok != null) { w.cancel(); ok } else {
+                            val wr = if (skipWait) { w.cancel(); got } else (kotlinx.coroutines.withTimeoutOrNull(12_000) { w.await() } ?: got)
+                            wakeResult = wr
+                            if (wr?.available == true && !skipWait) withContext(Dispatchers.IO) { ServerBrowser.fetchStatus(p) }.takeIf { it.reachable } ?: last else last
+                        }
+                        if (ok != null) wakeResult = got
+                    } finally { waking = false }
+                }
                 status = st
                 // v1.1.3：只有宿主确认「端口没服务」才算未安装；eof 先用对照端口分清线路截断还是 6080 不回话
-                val reason = if (st.reachable) "" else if (st.reason == "eof") DshCompanion.eofKind(withContext(Dispatchers.IO) { DshCompanion.diagnoseEof(api) }) else st.reason
+                // v1.1.8：「未安装」只在唤醒器确认没有 /etc/dsh-browser 时才说，其它一律「可能未安装或未运行」
+                var reason = if (st.reachable) "" else if (st.reason == "eof") DshCompanion.eofKind(withContext(Dispatchers.IO) { DshCompanion.diagnoseEof(api) }) else st.reason
+                if (reason == "absent" && !CompanionWake.confirmsBrowserNotInstalled(wakeResult)) reason = "uncertain"
+                if (reason == "uncertain" && CompanionWake.confirmsBrowserNotInstalled(wakeResult)) reason = "absent"
                 sbKind = reason
                 phase = when {
                     !st.reachable && (reason == "absent" || reason == "uncertain") -> SbPhase.NotInstalled
@@ -188,10 +218,14 @@ fun ServerBrowserScreen() {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
                         CircularProgressIndicator(); Spacer(Modifier.height(10.dp))
                         Text(stepText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (waking) TextButton(onClick = { skipWait = true }, enabled = !skipWait) { Text(L.t("不等了", "Stop waiting")) }
                     }
                 }
                 SbPhase.Failed -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-                    if (sbKind == "noanswer") InfoBanner(L.t("6080 端口上有进程，但没有回 HTTP：在服务器上运行 sudo dsh-browser status / restart。", "Something is on port 6080 but it doesn't answer HTTP: run sudo dsh-browser status / restart on the server.") + "\n" + error, "error")
+                    if (sbKind == "noanswer") {
+                        InfoBanner(L.t("6080 端口上有进程，但没有回 HTTP：在服务器上运行 sudo dsh-browser status / restart。", "Something is on port 6080 but it doesn't answer HTTP: run sudo dsh-browser status / restart on the server.") + "\n" + error, "error")
+                        Button(onClick = { connect(forceWake = true) }, modifier = Modifier.padding(horizontal = 12.dp)) { Icon(Icons.Default.PlayArrow, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(L.t("尝试拉起", "Try to start it")) }
+                    }
                     else if (sbKind == "foreign") InfoBanner(error, "error")
                     else InfoBanner(L.t("加密预览管道没有建立（手机到宿主的通道没打通）：", "The encrypted preview pipe didn't open (the phone-to-host channel isn't through): ") + error, "warn")
                     InfoBanner(L.t("服务器浏览器走的是和「内置浏览器」相同的预览管道（宿主插件 /preview）。如果内置浏览器打开电脑端口也失败，请先按那里的诊断处理（经中转时 nginx 需放行 WebSocket 升级）。",
@@ -203,18 +237,21 @@ fun ServerBrowserScreen() {
                 }
                 SbPhase.NotInstalled -> if (sbKind == "uncertain") Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
                     // v1.1.6：零字节关闭 → 「可能未安装或未运行」优先
-                    EmptyBox(L.t("宿主去连电脑上的 localhost:6080 时没有拿到任何回应，最常见的原因是服务器浏览器还没装或没在运行。没装不影响其它功能。",
-                        "The host got no response at all from localhost:6080; most often the server browser isn't installed or isn't running. Everything else works without it."),
+                    val waited = if (retries > 0) L.t("已尝试唤醒并重试 $retries 次。", "Tried to wake it and retried $retries times. ") else ""
+                    EmptyBox(waited + L.t("宿主去连电脑上的 localhost:6080 时没有拿到任何回应：服务器浏览器可能还没装，也可能装了但服务没在运行。没装不影响其它功能。",
+                        "The host got no response from localhost:6080: the server browser may not be installed yet, or it's installed but not running. Everything else works without it."),
                         icon = Icons.Default.Language, title = L.t("服务器浏览器可能未安装或未运行", "The server browser may not be installed or running"))
-                    Text(L.t("在 DSH 所在服务器上执行：", "Run on the DSH server:"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    CompanionCmdBox(ctx, DshCompanion.installCommand(listOf("browser")))
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { connect() }) { Icon(Icons.Default.Refresh, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(L.t("装好了，重新检测", "Installed — check again")) }
-                        OutlinedButton(onClick = { copyText(ctx, "diagnostics", "server-browser 6080 kind=$sbKind\n$error"); toast(ctx, L.t("已复制诊断", "Diagnostics copied")) }) { Text(L.t("复制诊断", "Copy diagnostics")) }
+                        Button(onClick = { connect(forceWake = true) }) { Icon(Icons.Default.PlayArrow, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(L.t("尝试拉起", "Try to start it")) }
+                        OutlinedButton(onClick = { copyText(ctx, "diagnostics", "server-browser 6080 kind=$sbKind retries=$retries\n$error\n" + (wakeResult?.summary() ?: "wake=not-called")); toast(ctx, L.t("已复制诊断", "Diagnostics copied")) }) { Text(L.t("复制诊断", "Copy diagnostics")) }
                     }
-                    Text(L.t("已经安装？在服务器上看服务状态（没在运行就 sudo dsh-browser restart）：", "Already installed? Check the services on the server (if not running: sudo dsh-browser restart):"),
+                    Text(L.t("已经安装？在服务器上拉起（1.0.7+ 的服务器浏览器在 App 连接时也会自动拉起）：", "Already installed? Start it on the server (server browser 1.0.7+ also starts automatically when the app connects):"),
                         style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    CompanionCmdBox(ctx, "systemctl status dsh-browser.target")
+                    CompanionCmdBox(ctx, CompanionWake.BROWSER_START)
+                    CompanionCmdBox(ctx, "sudo dsh-browser status")
+                    Text(L.t("还没装？在 DSH 所在服务器上执行：", "Not installed yet? Run on the DSH server:"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    CompanionCmdBox(ctx, DshCompanion.installCommand(listOf("browser")))
+                    Box(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) { OutlinedButton(onClick = { connect() }) { Icon(Icons.Default.Refresh, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(L.t("装好了，重新检测", "Installed — check again")) } }
                     Text(L.t("服务确认在运行却仍然这样，才可能是中转截断了加密通道里的数据——点「复制诊断」把原文发给我们。", "Only if the service is definitely running and this persists might the relay be truncating data in the encrypted pipe — tap Copy diagnostics and send us the text."),
                         style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     CollapsibleSection(L.t("更多安装方式", "More install options")) { InstallGuide(ctx) }

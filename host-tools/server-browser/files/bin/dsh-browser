@@ -89,6 +89,7 @@ case "$cmd" in
       systemctl list-unit-files "$s.service" >/dev/null 2>&1 || continue
       printf '%-24s %s\n' "$s" "$(systemctl is-active "$s" 2>/dev/null)"
     done
+    systemctl list-unit-files dsh-browser-web.socket >/dev/null 2>&1 && printf '%-24s %s（socket 激活：连上 6080 即拉起查看页）\n' dsh-browser-web.socket "$(systemctl is-active dsh-browser-web.socket 2>/dev/null)"
     echo "---"
     api "http://127.0.0.1:$WEB_PORT/api/status" 2>/dev/null || {
       echo "查看页服务（127.0.0.1:$WEB_PORT）没有响应"

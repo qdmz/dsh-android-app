@@ -1,0 +1,3 @@
+#!/bin/bash
+F="${STUB_STATE:-/tmp/sdstub}/crontab"
+case "$1" in -l) [ -f "$F" ] && cat "$F" || { echo "no crontab" >&2; exit 1; } ;; -) cat > "$F" ;; esac

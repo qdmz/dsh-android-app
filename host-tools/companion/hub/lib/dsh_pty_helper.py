@@ -13,6 +13,8 @@ if pid == 0:
         os.chdir(os.environ.get('HOME') or '/')
     except Exception:
         pass
+    # 不把 node 的控制管道 / systemd 交来的监听套接字（socket 激活）带进用户的 shell
+    os.closerange(3, 1024)
     os.execvp(shell, [shell, '-l'])
 
 def setsize(r, c):

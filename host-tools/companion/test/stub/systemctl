@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+# 测试桩（install-dryrun.sh 用）：.socket 用真实的 systemd-socket-activate 模拟 socket 激活。
+# 沙箱里的 systemctl 桩：.socket 用真实的 systemd-socket-activate 模拟（第一条连接才 exec 服务），
+# 服务按 ExecStart / EnvironmentFile / Environment= 起进程。只够测试安装器与 dsh-companion 的流程用。
+import os, sys, signal, subprocess, time, json, socket
+STATE = os.environ.get('STUB_STATE', '/tmp/sdstub'); os.makedirs(STATE, exist_ok=True)
+UNIT_DIR = os.environ['STUB_UNIT_DIR']
+SA = os.environ.get('STUB_SA') or 'systemd-socket-activate'
+args = [a for a in sys.argv[1:] if a not in ('--user', '--quiet', '--now', '--no-pager')]
+now = '--now' in sys.argv[1:]
+open(os.path.join(STATE, 'log'), 'a').write(' '.join(sys.argv[1:]) + '\n')
+if not args: sys.exit(0)
+cmd, units = args[0], args[1:]
+
+def parse(path):
+    d = {}
+    if not os.path.exists(path): return None
+    for line in open(path):
+        line = line.strip()
+        if '=' in line and not line.startswith(('#', '[')):
+            k, v = line.split('=', 1); d.setdefault(k, []).append(v)
+    return d
+def env_of(svc, base=True):
+    env = dict(os.environ) if base else {'PATH': os.environ.get('PATH', ''), 'HOME': os.environ.get('HOME', '/')}
+    for f in svc.get('EnvironmentFile', []):
+        opt = f.startswith('-'); f = f.lstrip('-')
+        if not os.path.exists(f):
+            if opt: continue
+            raise SystemExit(f'missing EnvironmentFile {f}')
+        for line in open(f):
+            line = line.strip()
+            if '=' in line and not line.startswith('#'): k, v = line.split('=', 1); env[k] = v
+    for e in svc.get('Environment', []):
+        k, v = e.split('=', 1); env[k] = v
+    for k in ('LISTEN_FDS', 'LISTEN_PID', 'LISTEN_FDNAMES'): env.pop(k, None)
+    return env
+def pidf(n): return os.path.join(STATE, n + '.pid')
+def alive(n):
+    try: pid = int(open(pidf(n)).read()); os.kill(pid, 0); return pid
+    except Exception: return 0
+def kill(n):
+    pid = alive(n)
+    if pid:
+        try: os.killpg(pid, signal.SIGTERM)
+        except Exception:
+            try: os.kill(pid, signal.SIGTERM)
+            except Exception: pass
+        for _ in range(30):
+            if not alive(n): break
+            time.sleep(0.1)
+        if alive(n):  # 真 systemd：TimeoutStopSec 后 SIGKILL
+            try: os.killpg(pid, signal.SIGKILL)
+            except Exception: pass
+            time.sleep(0.3)
+    try: os.remove(pidf(n))
+    except FileNotFoundError: pass
+def logf(n): return open(os.path.join(STATE, n + '.log'), 'a')
+def start_socket(base):
+    sock = parse(os.path.join(UNIT_DIR, base + '.socket')); svc = parse(os.path.join(UNIT_DIR, base + '.service'))
+    if not sock or not svc: return 1
+    kill(base + '.service'); kill(base + '.socket')
+    addr = sock['ListenStream'][0]; name = (sock.get('FileDescriptorName') or [''])[0]
+    exe = svc['ExecStart'][0].split()
+    ev = env_of(svc, False)
+    p = subprocess.Popen([SA, '-l', addr] + ([f'--fdname={name}'] if name else []) + [f'-E{k}={v}' for k, v in ev.items()] + exe, env=env_of(svc), stdout=logf(base), stderr=subprocess.STDOUT, start_new_session=True, cwd=(lambda d: d if os.access(d, os.X_OK) else '/')((svc.get('WorkingDirectory') or ['/'])[0]))
+    open(pidf(base + '.socket'), 'w').write(str(p.pid))
+    # 套接字由 systemd-socket-activate 持有，exec 之后同一 pid 就是服务
+    open(pidf(base + '.service'), 'w').write(str(p.pid)); os.remove(pidf(base + '.service'))
+    time.sleep(0.3)
+    return 0
+def start_service(base):
+    if alive(base + '.socket'):
+        # 真 systemd：启动服务 = 立刻把监听 fd 交给它；这里连一下端口触发 exec
+        sock = parse(os.path.join(UNIT_DIR, base + '.socket')); host, port = sock['ListenStream'][0].rsplit(':', 1)
+        try: s = socket.create_connection((host, int(port)), 2); s.close()
+        except Exception: pass
+        return 0
+    if alive(base + '.service'): return 0
+    svc = parse(os.path.join(UNIT_DIR, base + '.service'))
+    if not svc: return 5
+    p = subprocess.Popen(svc['ExecStart'][0].split(), env=env_of(svc), stdout=logf(base), stderr=subprocess.STDOUT, start_new_session=True, cwd=(lambda d: d if os.access(d, os.X_OK) else '/')((svc.get('WorkingDirectory') or ['/'])[0]))
+    open(pidf(base + '.service'), 'w').write(str(p.pid)); return 0
+rc = 0
+if cmd in ('daemon-reload', 'enable', 'disable', 'reset-failed', 'show-environment'): pass
+elif cmd in ('start', 'restart'):
+    for u in units:
+        base, kind = u.rsplit('.', 1)
+        if kind == 'socket': rc |= start_socket(base)
+        elif kind == 'service':
+            if cmd == 'restart' and not alive(base + '.socket'): kill(base + '.service')
+            if cmd == 'restart' and alive(base + '.socket'): start_socket(base)
+            rc |= start_service(base)
+elif cmd == 'stop':
+    for u in units:
+        base, kind = u.rsplit('.', 1)
+        if kind == 'socket': kill(base + '.socket')
+        elif kind == 'service':
+            if alive(base + '.socket'): start_socket(base)  # 服务停了，套接字还在（重新监听）
+            else: kill(base + '.service')
+elif cmd == 'is-active':
+    u = units[0]; base, kind = u.rsplit('.', 1)
+    a = alive(u) or (kind == 'socket' and alive(u))
+    print('active' if a else 'inactive'); rc = 0 if a else 3
+elif cmd == 'is-enabled': print('enabled')
+elif cmd == 'list-unit-files': rc = 0 if os.path.exists(os.path.join(UNIT_DIR, units[0])) else 1
+sys.exit(rc)

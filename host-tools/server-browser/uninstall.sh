@@ -13,6 +13,7 @@ SERVICES="dsh-browser-mcp dsh-browser-web dsh-browser-vnc dsh-browser-chromium d
 [ -x /opt/dsh-browser/bin/dsh-browser ] && /opt/dsh-browser/bin/dsh-browser unregister-dsh 2>/dev/null || true
 
 systemctl disable --now dsh-browser.target >/dev/null 2>&1 || true
+systemctl disable --now dsh-browser-web.socket >/dev/null 2>&1 || true; rm -f /etc/systemd/system/dsh-browser-web.socket
 for s in $SERVICES; do systemctl disable --now "$s" >/dev/null 2>&1 || true; rm -f "/etc/systemd/system/$s.service"; done
 rm -f /etc/systemd/system/dsh-browser.target
 systemctl daemon-reload

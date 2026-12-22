@@ -22,6 +22,8 @@
 
 全部挂在 `dsh-browser.target` 下，开机自启、崩溃自动重启。程序在 `/opt/dsh-browser`，配置在 `/etc/dsh-browser/config.env`，浏览器资料（cookie/登录）在 `/var/lib/dsh-browser`，以专用系统用户 `dsh-browser` 运行。
 
+自动拉起（1.0.7+）：查看页 6080 有 `dsh-browser-web.socket`（systemd socket 激活），服务被停 / 崩溃 / 没起来时，App 第一条连接就会把查看页连同显示、VNC、Chromium 一起拉起；各服务 `Restart=always`。旧版本重新运行安装命令即可升级。
+
 支持 Debian / Ubuntu / CentOS / Rocky / Alma / openEuler / 华为云 EulerOS，x86_64 与 arm64，需要 systemd。脚本自动识别 apt / dnf / yum，系统源没有 Chromium 时用 Playwright 下载；npm / Node / Playwright 下载源自动测速（国内走 npmmirror）。约需 3–10 分钟。
 
 ## 一行安装
