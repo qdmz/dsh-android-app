@@ -115,7 +115,10 @@ fun RunSummaryCard(c: ChatController, sessionId: String) {
                 Icon(Icons.Default.Summarize, null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(L.t("本轮摘要 · 第 ${s.turn} 轮", "Run summary · turn ${s.turn}"), fontWeight = FontWeight.SemiBold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(L.t("本轮摘要 · 第 ${s.turn} 轮", "Run summary · turn ${s.turn}"), fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.width(6.dp)); AiLabel()
+                    }
                     val bits = listOfNotNull(
                         if (fileRows.isNotEmpty()) L.t("改动 ${fileRows.size} 个文件", "${fileRows.size} files changed") else null,
                         stop?.int("outboundCount")?.takeIf { it > 0 }?.let { L.t("对外发出 $it 次", "$it outbound actions") },
@@ -227,7 +230,14 @@ fun SideQuestionDialog(api: DshApi, sessionId: String, onDismiss: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().padding(top = 8.dp), minLines = 2, placeholder = { Text(L.t("例如：刚才那个报错是什么意思？", "e.g. What did that error mean?")) })
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
-            answer?.let { MarkdownText(it, Modifier.padding(top = 8.dp)) }
+            answer?.let { a ->
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    AiLabel(); Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { copyAiText(ctx, "DSH", a); toast(ctx, L.t("已复制", "Copied")) }) { Text(L.t("复制", "Copy")) }
+                }
+                AiSelection { MarkdownText(a) }
+            }
             note?.let { InfoBanner(it, "warn", Modifier.padding(top = 8.dp)) }
         }
     }, confirmButton = {

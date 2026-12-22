@@ -173,6 +173,20 @@ fun SettingsScreen() {
                 RowDivider()
                 LinkRow(Icons.Default.Forum, L.t("渠道插件 dsh-mobile-channels（飞书 / 企业微信等）", "Channels plugin dsh-mobile-channels (Feishu, WeCom, …)"), CHANNELS_URL)
             }
+            // v1.1.7 合规：投诉举报渠道与 AI 内容标识说明（与 AI 安全评估报告 2.5 / 2.7 一致）
+            SettingsGroup(L.t("投诉举报", "Complaints & reports")) {
+                ListItem(colors = cardListItemColors(), modifier = Modifier.clickable { copyText(ctx, "email", REPORT_EMAIL); toast(ctx, L.t("举报邮箱已复制", "Email address copied")) },
+                    leadingContent = { Icon(Icons.Default.Email, null) },
+                    headlineContent = { Text(L.t("举报邮箱", "Report by email")) }, supportingContent = { Text(REPORT_EMAIL) },
+                    trailingContent = { Icon(Icons.Default.ContentCopy, L.t("复制", "Copy"), Modifier.size(18.dp)) })
+                RowDivider()
+                LinkRow(Icons.Default.Flag, L.t("GitHub Issues 反馈", "Report on GitHub Issues"), REPORT_ISSUES_URL)
+                RowDivider()
+                ListItem(colors = cardListItemColors(), leadingContent = { Icon(Icons.Default.AutoAwesome, null) },
+                    headlineContent = { Row(verticalAlignment = Alignment.CenterVertically) { Text(L.t("AI 内容标识说明", "AI content labels")); Spacer(Modifier.width(6.dp)); AiLabel() } },
+                    supportingContent = { Text(L.t("AI 回复、摘要、结论等旁持续显示「AI 生成」标签；复制时末尾自动附「（内容由 AI 生成）」，保存 / 分享的文本文件开头加 AI 生成声明。请勿删除或篡改标识。发现违法有害信息或其它问题，请通过上面的方式联系：1 个工作日内响应，15 个工作日内处理完毕。",
+                        "AI replies, summaries and conclusions always show an \"AI-generated\" label; copied text ends with \"(AI-generated)\" and saved or shared text files start with an AI-generated notice. Please don't remove or alter these labels. To report illegal or harmful content or other problems, contact us above: we respond within 1 business day and resolve within 15 business days.")) })
+            }
         }
     }
     if (langDialog) ChoiceDialog("语言 / Language", listOf("system", "zh", "en").map { it to langLabel(it) }, com.qdmz.dsh.ui.L.lang, { langDialog = false }) { com.qdmz.dsh.ui.L.set(ctx, it) }
@@ -192,6 +206,8 @@ fun SettingsScreen() {
 
 const val PROJECT_URL = "https://github.com/qdmz/dsh-android-app"
 const val CHANNELS_URL = "https://github.com/qdmz/dsh-mobile-channels"
+const val REPORT_EMAIL = "qdmzhost@gmail.com"
+const val REPORT_ISSUES_URL = "https://github.com/qdmz/dsh-android-app/issues"
 
 /** 关于页的外链行：点按用系统浏览器打开。 */
 @Composable

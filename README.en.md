@@ -253,10 +253,12 @@ Then tap **Add Playwright MCP to DSH** on the Server browser page (or run `sudo 
 ## Privacy & security
 
 - Protocol v2: pairing is encrypted with a ticket-derived `pairKey` (HKDF-SHA256 + AES-256-GCM) and never falls back to plaintext. Every request afterwards uses per-device up/down/sig keys (encrypted envelope + HMAC over the ciphertext); private parameters travel in the encrypted `X-Dsh-Params` header; SSE frames and file chunks are encrypted individually.
-- The relay only forwards traffic and cannot read it. (Built-in browser traffic is a raw byte pipe inside TLS to the relay, by contract design.)
+- The relay only forwards traffic: chat requests and responses are end-to-end encrypted. Session lists and workspace snapshots are encrypted too when every paired device supports it; otherwise they may be cached in plaintext. (Built-in browser traffic is a raw byte pipe inside TLS to the relay, by contract design.)
 - Device keys and credentials are stored in **EncryptedSharedPreferences** (Android Keystore) and excluded from backups.
 - *App settings → Protocol self-test* checks the crypto against host test vectors byte by byte (also run in CI).
-- All AI output (replies, plans, AI commit messages, questions, completion notifications) carries an **"AI-generated"** label.
+- All AI output (replies, plans, AI commit messages, questions, completion notifications, run summaries, side-question answers, agent-group outputs and conclusions, artifacts) carries an **"AI-generated"** label (China's AI-generated content labeling measures / GB 45438-2025). Copying AI text (button or long-press selection) appends "(AI-generated)", except code-block copy; saved or shared text artifacts get an AI-generated notice line at the top, and images, JSON, archives and other formats that can't carry one show a notice before saving/sharing (also before exporting a session log). Please don't remove or alter these labels.
+- We recommend using a model that has completed China's generative AI service filing (e.g. the official DeepSeek API) on your host; the app ships no model and trains none.
+- Complaints & reports: qdmzhost@gmail.com or [GitHub Issues](https://github.com/qdmz/dsh-android-app/issues) (also under Settings → Complaints & reports); we respond within 1 business day and resolve within 15 business days.
 - No analytics. The only third-party request is the optional GitHub Releases update check.
 
 ## Building from source

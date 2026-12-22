@@ -184,6 +184,31 @@ fun copyText(ctx: Context, label: String, text: String) {
     cm.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
 }
 
+/** v1.1.7 合规：复制 AI 生成内容（回复、摘要、结论）时末尾附「（内容由 AI 生成）」/「(AI-generated)」。 */
+fun copyAiText(ctx: Context, label: String, text: String) = copyText(ctx, label, aiMarked(text))
+
+/** 按当前界面语言给 AI 文本附复制 / 分享标识。 */
+fun aiMarked(text: String): String = com.qdmz.dsh.core.AiMark.withMark(text, L.isEn)
+
+/**
+ * 包住 AI 正文：其中 SelectionContainer 长按「复制」写剪贴板时自动附标识（替换 LocalClipboardManager）。
+ * 代码块自己的「复制」按钮走系统剪贴板直写，不加标识（免得粘进终端多一行）。
+ */
+@Composable
+fun AiSelection(content: @Composable () -> Unit) {
+    val base = androidx.compose.ui.platform.LocalClipboardManager.current
+    val wrapped = remember(base) {
+        object : androidx.compose.ui.platform.ClipboardManager {
+            override fun setText(annotatedString: androidx.compose.ui.text.AnnotatedString) {
+                base.setText(androidx.compose.ui.text.AnnotatedString(aiMarked(annotatedString.text)))
+            }
+            override fun getText(): androidx.compose.ui.text.AnnotatedString? = base.getText()
+            override fun hasText(): Boolean = base.hasText()
+        }
+    }
+    CompositionLocalProvider(androidx.compose.ui.platform.LocalClipboardManager provides wrapped) { content() }
+}
+
 /** 状态小药丸：成功绿、失败红、中性灰；带一个小圆点。 */
 @Composable
 fun StatusChip(text: String, ok: Boolean? = null) {

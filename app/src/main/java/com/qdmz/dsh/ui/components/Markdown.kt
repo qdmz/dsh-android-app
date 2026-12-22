@@ -225,7 +225,7 @@ fun CodeBlock(code: String, lang: String = "", maxLines: Int = Int.MAX_VALUE) {
                 Icon(Icons.Default.Code, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(6.dp))
                 Text(lang.ifBlank { "code" }, style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                TextButton(onClick = { clip.setText(AnnotatedString(code)); toast(ctx, L.t("已复制", "Copied")) }, contentPadding = PaddingValues(horizontal = 10.dp), modifier = Modifier.height(34.dp)) {
+                TextButton(onClick = { copyText(ctx, "code", code); toast(ctx, L.t("已复制", "Copied")) }, contentPadding = PaddingValues(horizontal = 10.dp), modifier = Modifier.height(34.dp)) {
                     Icon(Icons.Default.ContentCopy, null, Modifier.size(14.dp)); Spacer(Modifier.width(4.dp)); Text(L.t("复制", "Copy"), style = MaterialTheme.typography.labelMedium)
                 }
             }

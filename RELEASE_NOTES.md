@@ -1,3 +1,23 @@
+## DSH 移动端 v1.1.7（versionCode: 26）· AI 生成内容标识与投诉举报（上架合规，与鸿蒙 1.1.1 对齐）
+
+**中文**
+
+- **AI 生成标识补全**：本轮摘要卡、旁问答案、协作群成员输出、产物文件页新增「AI 生成」标签（回复、计划、提问、AI 提交信息、群结论原已有）。
+- **复制带标识**：复制 AI 回复、旁问答案、群结论，以及在 AI 正文里长按选择复制，剪贴板末尾自动附「（内容由 AI 生成）」（英文界面「(AI-generated)」）；收藏 AI 回复同样带标识；代码块的「复制」不加，免得粘进终端多一行。
+- **保存 / 分享产物**：Markdown、纯文本、代码、HTML、SVG 等能写注释的文本文件，在开头加一行 AI 生成声明（保留 BOM、#!、<?xml、<!DOCTYPE 在最前，重复不叠加）；图片、JSON、CSV、压缩包等写不进的，保存 / 分享前弹窗提示，确认后才继续。「导出会话日志」（ZIP）前同样提示。
+- **已备案模型提示**：配对页与默认模型卡片提示「建议在宿主上使用已通过国家生成式人工智能服务备案的大模型（如 DeepSeek 官方 API）」。
+- **设置 → 投诉举报**：举报邮箱 qdmzhost@gmail.com（点按复制）、GitHub Issues、AI 内容标识说明与受理时限。
+- README「安全」一节补充 AI 标识、举报方式，并把「中转看不到内容」改准确（聊天为密文；会话列表 / 工作区快照在所有配对设备都支持时也加密，否则可能明文缓存）。
+
+**English**
+
+- **AI labels completed**: run summary card, side-question answers, agent-group member outputs and the artifact screen now show the "AI-generated" tag (replies, plans, questions, AI commit messages and group conclusions already did).
+- **Copy carries the label**: copying AI replies, side-question answers, group conclusions, or long-press copying inside AI text appends "(AI-generated)" ("（内容由 AI 生成）" in Chinese); favorited AI replies carry it too; code-block copy is left unmarked.
+- **Save / share artifacts**: text files that allow comments (Markdown, plain text, code, HTML, SVG, …) get an AI-generated notice line at the top (BOM, #!, <?xml, <!DOCTYPE stay first; never duplicated); images, JSON, CSV, archives and the like show a notice before saving/sharing. Exporting a session log (ZIP) shows the same notice.
+- **Filed-model hint** on the pairing page and the default-model card.
+- **Settings → Complaints & reports**: email (tap to copy), GitHub Issues, AI label notes and response times.
+- README security section: AI labels, how to report, and a more precise relay statement.
+
 ## DSH 移动端 v1.1.6（versionCode: 25）· 扩展包「可能未安装」提示、换机同步、关于页精简
 
 **中文**

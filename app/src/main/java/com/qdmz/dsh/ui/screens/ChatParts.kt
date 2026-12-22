@@ -118,10 +118,10 @@ private fun AssistantBlock(m: JsonObject, api: DshApi, sessionId: String, onStep
             Spacer(Modifier.width(6.dp))
             Text(formatTime(m.long("time")), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
             Spacer(Modifier.weight(1f))
-            if (m.str("text").isNotBlank()) IconButton(onClick = { favoriteNow(ctx, "", m.str("text"), "text", "", sessionId) }, Modifier.size(28.dp)) {
+            if (m.str("text").isNotBlank()) IconButton(onClick = { favoriteNow(ctx, "", aiMarked(m.str("text")), "text", "", sessionId) }, Modifier.size(28.dp)) {
                 Icon(Icons.Default.StarBorder, L.t("收藏", "Favorite"), Modifier.size(14.dp))
             }
-            if (m.str("text").isNotBlank()) IconButton(onClick = { clip.setText(AnnotatedString(m.str("text"))); toast(ctx, L.t("已复制", "Copied")) }, Modifier.size(28.dp)) {
+            if (m.str("text").isNotBlank()) IconButton(onClick = { copyAiText(ctx, "DSH", m.str("text")); toast(ctx, L.t("已复制", "Copied")) }, Modifier.size(28.dp)) {
                 Icon(Icons.Default.ContentCopy, L.t("复制", "Copy"), Modifier.size(14.dp))
             }
         }
@@ -145,7 +145,7 @@ private fun AssistantBlock(m: JsonObject, api: DshApi, sessionId: String, onStep
                 }
             } }
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalUriHandler provides uriHandler) {
-                MarkdownText(m.str("text"), Modifier.padding(top = 4.dp))
+                AiSelection { MarkdownText(m.str("text"), Modifier.padding(top = 4.dp)) }
             }
         }
         // 产物文件卡：presentedFiles + 正文识别出的路径/链接，点开预览（html/mp4/图片…），不再无反应
@@ -256,7 +256,7 @@ fun StepDetailSheet(api: DshApi, sessionId: String, step: JsonObject, onDismiss:
                 st.data != null -> {
                     val d = st.data
                     Row { AiLabel(); Spacer(Modifier.width(6.dp)); Text(L.t("状态：${d.str("state").ifBlank { step.str("state") }}", "State: ${d.str("state").ifBlank { step.str("state") }}") + if (d.bool("live")) L.t("（进行中）", " (in progress)") else "", style = MaterialTheme.typography.labelSmall) }
-                    if (d.str("text").isNotBlank()) { Spacer(Modifier.height(8.dp)); MarkdownText(d.str("text")) }
+                    if (d.str("text").isNotBlank()) { Spacer(Modifier.height(8.dp)); AiSelection { MarkdownText(d.str("text")) } }
                     if (d.str("argsRaw").isNotBlank()) { SectionLabel(L.t("参数", "Arguments")); CodeBlock(prettyJson(d.str("argsRaw")), "json", maxLines = 200) }
                     d.objs("diffs").forEach { f ->
                         SectionLabel(L.t("改动：", "Changes: ") + f.str("path"))
@@ -369,7 +369,7 @@ fun QuestionCardView(card: QuestionCard, onSubmit: (List<JsonObject>) -> Unit) {
                 Text(q.question, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 4.dp))
                 if (q.detail.isNotBlank()) {
                     if (plan) TextButton(onClick = { showPlan = q.detail }) { Text(L.t("查看计划全文", "View full plan")) }
-                    else MarkdownText(q.detail.take(2000))
+                    else AiSelection { MarkdownText(q.detail.take(2000)) }
                 }
                 q.options.forEach { o ->
                     val cur = selected[q.id] ?: emptySet()
@@ -397,7 +397,7 @@ fun QuestionCardView(card: QuestionCard, onSubmit: (List<JsonObject>) -> Unit) {
     showPlan?.let { p ->
         AlertDialog(onDismissRequest = { showPlan = null }, confirmButton = { TextButton(onClick = { showPlan = null }) { Text(L.t("关闭", "Close")) } },
             title = { Row { Text(L.t("计划全文", "Full plan")); Spacer(Modifier.width(6.dp)); AiLabel() } },
-            text = { Column(Modifier.verticalScroll(rememberScrollState())) { MarkdownText(p) } })
+            text = { Column(Modifier.verticalScroll(rememberScrollState())) { AiSelection { MarkdownText(p) } } })
     }
 }
 

@@ -82,6 +82,7 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
     var renaming by remember { mutableStateOf(false) }
     var infoDialog by remember { mutableStateOf<Pair<String, JsonObject>?>(null) }
     var sideAsk by remember { mutableStateOf(false) }
+    var exportNotice by remember { mutableStateOf(false) }
     var teamMode by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
     var followTail by remember { mutableStateOf(true) }
@@ -177,7 +178,7 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
                         menu = false; SessionArtifactCache.put(sessionId, c.messages); Nav.push(Route.SessionArtifacts(sessionId))
                     })
                     DropdownMenuItem(text = { Text(L.t("导出会话日志", "Export session log")) }, leadingIcon = { Icon(Icons.Default.Download, null) }, onClick = {
-                        menu = false; scope.act(ctx) { exportLog(ctx, api, sessionId) }
+                        menu = false; exportNotice = true
                     })
                     DropdownMenuItem(text = { Text(L.t("过程时间线（本轮）", "Run timeline (this turn)")) }, leadingIcon = { Icon(Icons.Default.Timeline, null) }, onClick = {
                         menu = false; scope.act(ctx) { infoDialog = L.t("过程时间线", "Run timeline") to (api.runTimeline(sessionId).o("run") ?: jsonOf()) }
@@ -217,7 +218,7 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
                                 if (c.thinking && c.streamingText.isEmpty()) { Spacer(Modifier.width(6.dp)); Text(L.t("思考中…", "Thinking…"), style = MaterialTheme.typography.labelSmall) }
                             }
                             if (live != null && live.steps.isNotEmpty()) StepsView(live.steps, live.steps.size, { stepFor = it }, live = true)
-                            if (c.streamingText.isNotEmpty()) MarkdownText(c.streamingText)
+                            if (c.streamingText.isNotEmpty()) AiSelection { MarkdownText(c.streamingText) }
                         }
                     } else if (c.running) item(key = "running") {
                         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -298,6 +299,11 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
         }
     }
     if (sideAsk) SideQuestionDialog(api, sessionId) { sideAsk = false }
+    // v1.1.7 合规：会话日志（ZIP）含 AI 生成内容且无法写入声明，导出前提示
+    if (exportNotice) ConfirmDialog(L.t("导出会话日志", "Export session log"),
+        L.t("日志中含 AI 生成的内容，压缩包无法写入 AI 生成声明。导出后请勿删除或隐匿其 AI 生成属性；对外提供或传播时请注明「AI 生成」。",
+            "The log contains AI-generated content and the archive can't carry an AI-generated notice. Don't remove or hide that it is AI-generated, and label it \"AI-generated\" when sharing it."),
+        L.t("我知道了，导出", "Got it, export"), onDismiss = { exportNotice = false }) { exportNotice = false; scope.act(ctx) { exportLog(ctx, api, sessionId) } }
     if (teamMode) TeamModeDialog(api, sessionId) { teamMode = false }
     if (renaming) InputDialog(L.t("重命名会话", "Rename session"), title, onDismiss = { renaming = false }) { t ->
         if (t.isNotBlank()) scope.act(ctx, L.t("已重命名", "Renamed")) { api.rename(sessionId, t.trim()); title = t.trim() }

@@ -96,6 +96,8 @@ fun DefaultModelCard() {
                     Text(L.t("全局默认模型", "Global default model"), fontWeight = FontWeight.SemiBold)
                     Text(L.t("之后新建的会话会用它，已有会话不受影响", "Used by new sessions; existing ones are unaffected"), style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // v1.1.7 合规：建议使用已备案大模型
+                    Text(L.t("建议在宿主上使用已通过国家生成式人工智能服务备案的大模型（如 DeepSeek 官方 API）。", "We recommend using a model that has completed China's generative AI service filing (e.g. the official DeepSeek API) on your host."), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
                 }
                 if (loading || busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
             }

@@ -100,6 +100,9 @@ fun PairScreen(initialText: String?) {
         Spacer(Modifier.height(8.dp))
         Text(L.t("与电脑上的 DeepSeek Harness 配对：在电脑 DSH 的「移动端」插件面板打开配对二维码，然后扫码；或复制面板 / 终端（dsh-mobile-plugin-pair）里的 dshpair:// 邀请文本粘贴到下面。", "Pair with DeepSeek Harness on your computer: open the pairing QR code in the Mobile plugin panel of DSH and scan it, or paste the dshpair:// invite text from the panel / terminal (dsh-mobile-plugin-pair) below."),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        // v1.1.7 合规：首次连接处提示使用已备案大模型
+        Spacer(Modifier.height(6.dp))
+        Text(L.t("建议在宿主上使用已通过国家生成式人工智能服务备案的大模型（如 DeepSeek 官方 API）。", "We recommend using a model that has completed China's generative AI service filing (e.g. the official DeepSeek API) on your host."), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, textAlign = TextAlign.Center)
         Spacer(Modifier.height(24.dp))
         Button(
             onClick = {

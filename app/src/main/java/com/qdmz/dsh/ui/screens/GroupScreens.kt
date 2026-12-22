@@ -291,7 +291,7 @@ fun GroupScreen(id: String, title: String) {
     val running = g != null && g.str("status") !in TERMINAL
     ScreenScaffold(title.ifBlank { L.t("协作群", "Group") }, subtitle = g?.let { groupModeLabel(it.str("mode")) + " · " + groupStatusLabel(it.str("status")) },
         actions = {
-            if (g != null) IconButton(onClick = { copyText(ctx, "group", g.o("conclusion").str("output").ifBlank { g.str("goal") }); toast(ctx, L.t("已复制结论", "Conclusion copied")) }) { Icon(Icons.Default.ContentCopy, L.t("复制结论", "Copy conclusion")) }
+            if (g != null) IconButton(onClick = { g.o("conclusion").str("output").let { out -> if (out.isNotBlank()) copyAiText(ctx, "group", out) else copyText(ctx, "group", g.str("goal")) }; toast(ctx, L.t("已复制结论", "Conclusion copied")) }) { Icon(Icons.Default.ContentCopy, L.t("复制结论", "Copy conclusion")) }
         },
         bottomBar = {
             if (running) Surface(color = androidx.compose.ui.graphics.Color.Transparent) {
@@ -370,8 +370,8 @@ fun GroupContent(g: JsonObject, live: Map<String, String>, error: String?, onApp
             val text = c.str("output").ifBlank { live["__conclusion"] ?: "" }
             Spacer(Modifier.height(8.dp))
             when {
-                text.isNotBlank() -> { AiLabel(); Spacer(Modifier.height(6.dp)); SelectionContainer { MarkdownText(text) }
-                    TextButton(onClick = { copyText(ctx, "conclusion", text); toast(ctx, L.t("已复制", "Copied")) }) { Icon(Icons.Default.ContentCopy, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(L.t("复制结论", "Copy")) } }
+                text.isNotBlank() -> { AiLabel(); Spacer(Modifier.height(6.dp)); AiSelection { SelectionContainer { MarkdownText(text) } }
+                    TextButton(onClick = { copyAiText(ctx, "conclusion", text); toast(ctx, L.t("已复制", "Copied")) }) { Icon(Icons.Default.ContentCopy, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(L.t("复制结论", "Copy")) } }
                 c.str("error").isNotBlank() -> Text(c.str("error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 else -> Text(L.t("等成员都做完后由汇总者合成。", "The lead writes this once all members finish."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -420,7 +420,7 @@ private fun MemberCard(m: JsonObject, live: String?, approvals: List<JsonObject>
             val text = if (expanded || lines.size <= 8) out.trimEnd() else lines.takeLast(8).joinToString("\n")
             Surface(color = com.qdmz.dsh.ui.theme.DshColors.semantic.codeBg, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
                 Column(Modifier.padding(12.dp)) {
-                    if (text.isNotBlank()) SelectionContainer { Text(text, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) }
+                    if (text.isNotBlank()) { AiLabel(); Spacer(Modifier.height(4.dp)); AiSelection { SelectionContainer { Text(text, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) } } }
                     if (m.str("error").isNotBlank()) Text(m.str("error"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     if (m.bool("truncated")) Text(L.t("（输出已截断）", "(output truncated)"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
                 }
