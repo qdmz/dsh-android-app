@@ -57,6 +57,7 @@ fun ServerBrowserScreen() {
 
     var proxy by remember { mutableStateOf<PreviewProxy?>(null) }
     var phase by remember { mutableStateOf(SbPhase.Connecting) }
+    var sbKind by remember { mutableStateOf("") }
     var stepText by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     var status by remember { mutableStateOf<ServerBrowser.Status?>(null) }
@@ -98,8 +99,14 @@ fun ServerBrowserScreen() {
                 stepText = L.t("正在读取服务器浏览器状态…", "Reading server browser status…")
                 val st = withContext(Dispatchers.IO) { ServerBrowser.fetchStatus(p) }
                 status = st
+                // v1.1.3：只有宿主确认「端口没服务」才算未安装；eof 先用对照端口分清线路截断还是 6080 不回话
+                val reason = if (st.reachable) "" else if (st.reason == "eof") when (withContext(Dispatchers.IO) { DshCompanion.diagnoseEof(api) }) {
+                    "route-ok" -> "noanswer"; "pipe" -> "pipe"; else -> "uncertain"
+                } else st.reason
+                sbKind = reason
                 phase = when {
-                    !st.reachable -> SbPhase.NotInstalled
+                    !st.reachable && (reason == "absent" || reason == "uncertain") -> SbPhase.NotInstalled
+                    !st.reachable -> { error = st.error; SbPhase.Failed }
                     st.ok || forceView -> SbPhase.Viewing
                     else -> SbPhase.Degraded
                 }
@@ -108,6 +115,7 @@ fun ServerBrowserScreen() {
                 checkMcp()
             } catch (e: Exception) {
                 error = (e as? ApiError)?.let { "${it.code}: ${it.hostMessage}" } ?: (e.message ?: e.javaClass.simpleName)
+                sbKind = "pipe"
                 phase = SbPhase.Failed
             }
         }
@@ -185,7 +193,9 @@ fun ServerBrowserScreen() {
                     }
                 }
                 SbPhase.Failed -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-                    InfoBanner(L.t("没能经加密通道连到宿主：", "Couldn't reach the host through the encrypted channel: ") + error, "error")
+                    if (sbKind == "noanswer") InfoBanner(L.t("6080 端口上有进程，但没有回 HTTP：在服务器上运行 sudo dsh-browser status / restart。", "Something is on port 6080 but it doesn't answer HTTP: run sudo dsh-browser status / restart on the server.") + "\n" + error, "error")
+                    else if (sbKind == "foreign") InfoBanner(error, "error")
+                    else InfoBanner(L.t("加密预览管道没有建立（线路问题，不是服务器浏览器的问题）：", "The encrypted preview pipe didn't open (a route problem, not the server browser): ") + error, "warn")
                     InfoBanner(L.t("服务器浏览器走的是和「内置浏览器」相同的预览管道（宿主插件 /preview）。如果内置浏览器打开电脑端口也失败，请先按那里的诊断处理（经中转时 nginx 需放行 WebSocket 升级）。",
                         "The server browser uses the same preview pipe as the Browser page (host plugin /preview). If opening computer ports in the Browser page also fails, fix that first (behind a relay, nginx must allow the WebSocket upgrade)."), "info")
                     Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -194,9 +204,12 @@ fun ServerBrowserScreen() {
                     }
                 }
                 SbPhase.NotInstalled -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-                    InfoBanner(L.t("宿主服务器上还没有运行服务器浏览器（localhost:${ServerBrowser.WEB_PORT} 没有响应）。", "The server browser isn't running on the host (nothing answers on localhost:${ServerBrowser.WEB_PORT}).") +
-                        (if (error.isNotBlank()) "\n$error" else ""), "warn")
-                    InstallGuide(ctx)
+                    EmptyBox(L.t("服务器浏览器是可选组件：在 DSH 所在服务器上跑一个有界面的 Chromium，手机可看画面、agent 可经 MCP 操作。没装不影响其它功能。",
+                        "The server browser is optional: a headed Chromium on the DSH server that you can watch from the phone and the agent can drive over MCP. Everything else works without it."),
+                        icon = Icons.Default.Language, title = L.t("服务器上还没有服务器浏览器", "Server browser not installed"))
+                    if (sbKind == "uncertain") InfoBanner(L.t("当前线路没能确认 6080 端口的状态（宿主没有回任何响应）。多数情况是还没装；已经装了的话请在服务器上运行 sudo dsh-browser status。",
+                        "This route couldn't confirm port 6080 (no response from the host). Usually it just isn't installed; if it is, run sudo dsh-browser status on the server."), "info")
+                    CollapsibleSection(L.t("安装命令", "Install commands")) { InstallGuide(ctx) }
                     Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { connect() }) { Icon(Icons.Default.Refresh, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(L.t("装好了，重新检测", "Installed — check again")) }
                     }

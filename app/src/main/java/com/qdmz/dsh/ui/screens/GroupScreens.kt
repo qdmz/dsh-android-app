@@ -188,12 +188,14 @@ private fun FallbackNotice(h: CompanionHandle, retry: () -> Unit) {
         Column(Modifier.padding(14.dp)) {
             Text(when {
                 h.phase == CompPhase.NeedsPairing -> L.t("扩展包已和另一台手机配对（服务器上 sudo dsh-companion reset-pairing 后重试）。现在只能叫上 DSH：会新建一个 DSH 会话来做这件事。", "The companion is paired with another phone (run sudo dsh-companion reset-pairing). For now only DSH can join: a new DSH session will take the goal.")
+                h.phase == CompPhase.Failed -> L.t("暂时连不上服务器扩展包（${if (h.kind == "pipe") "加密预览管道没建立，多半是中转不放行 WebSocket" else h.error.take(80)}）。现在只能叫上 DSH：会新建一个 DSH 会话来做这件事。",
+                    "Can't reach the server companion right now (${if (h.kind == "pipe") "the encrypted preview pipe didn't open, usually a relay blocking WebSocket" else h.error.take(80)}). For now only DSH can join: a new DSH session will take the goal.")
                 st?.installed == true -> L.t("服务器扩展包 ${st.version} 还没有 Agent / 协作群模块。升级后可以叫上 Claude Code、Codex 等；现在只能叫上 DSH（新建一个 DSH 会话）。", "The companion ${st.version} has no agents/groups module yet. Upgrade to add Claude Code, Codex and more; for now only DSH can join (a new DSH session).")
                 else -> L.t("没检测到服务器扩展包，只能叫上 DSH（新建一个 DSH 会话）。装上扩展包可以叫上 Claude Code、Codex、Gemini CLI 等一起做：", "No server companion detected, so only DSH can join (a new DSH session). Install it to bring in Claude Code, Codex, Gemini CLI and more:")
             }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    if (h.phase != CompPhase.NeedsPairing) CompanionCmdBox(ctx, DshCompanion.agentsCommand())
+    if (h.phase == CompPhase.NotInstalled || (h.phase == CompPhase.Ready && st?.installed == true)) CollapsibleSection(L.t("安装 / 升级命令", "Install / upgrade command")) { CompanionCmdBox(ctx, DshCompanion.agentsCommand()) }
     TextButton(onClick = retry) { Icon(Icons.Default.Refresh, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(L.t("装好了，重新检测", "Installed — check again")) }
 }
 

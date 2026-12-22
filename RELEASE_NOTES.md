@@ -1,3 +1,21 @@
+## DSH 移动端 v1.1.3（versionCode: 22）· 扩展包「未安装」与「线路故障」分开提示 + 导航回概览
+
+**中文**
+
+- **扩展包页不再满屏红错**：终端、凭据、连接器、服务器浏览器、Agent 管理、协作群在服务器没装扩展包时，显示中性的「服务器上还没有扩展包」说明，安装命令收进可折叠区；只有宿主明确回「这个端口没有服务」才算未安装。
+- **线路故障单独说明**：加密预览管道（/preview，WebSocket）没建立时提示是中转/网络问题（附 nginx WebSocket 配置要点），不再当成「没装」；管道通了但端口不回 HTTP 时，自动用对照端口判断是「中转截断了宿主的回包」还是「扩展包卡住」，分别给出说明与 dsh-companion status / restart 命令；「复制诊断」带上分类、线路与管道统计。
+- 修复：经管道读到 App 自己写的管道失败页（502）时，被误判成「扩展包未安装」。
+- **导航**：配对 / 切换宿主后默认进入「概览」；抽屉与快捷入口切换顶层页时只保留「概览 → 目标页」（相当于 popUpTo 概览 + launchSingleTop），返回键回到概览；同一页不重复压栈；被压栈打开的顶层页（如从内置浏览器进服务器浏览器、从概览进设备）左上角显示返回。
+- 无参数入口兜底：缺会话 ID 的会话 / 子代理入口不再进栈，会话产物缺 ID 时转到全局「产物文件」；会话产物页在聊天缓存不在时自己拉消息，不再误显示「没有产物」，并加刷新按钮。
+- 深色模式：用量热力图选中框改用主题前景色（原为固定黑色，深色下看不见）。
+- 关于页：显示 versionCode、包名与协议说明。
+
+**English**
+
+- Companion pages (terminal, credentials, connectors, server browser, agents, groups) now show a neutral "not installed" state with collapsible install commands instead of a full-screen red error; only the host's explicit "nothing on this port" page counts as not installed.
+- Pipe/relay failures are reported separately (WebSocket hint for relays); an empty pipe response is cross-checked against a control port to tell "relay truncates the host's reply" from "companion not answering". Fixed the app's own pipe-error page being mistaken for "not installed".
+- Navigation: Overview is the start page after pairing/switching hosts; top-level switches keep only Overview → target (popUpTo + singleTop), Back returns to Overview. Guards for entries without a session ID; session artifacts load messages themselves. Dark-mode heatmap ring fix; About shows versionCode.
+
 ## DSH 移动端 v1.1.2（versionCode: 21）· 相册导入配对码 + 新手指南/一键部署
 
 **中文**

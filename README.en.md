@@ -11,6 +11,12 @@ Start with the **[beginner guide](docs/beginner-guide.en.md)**: deploy the host
 ([Linux one-click script](scripts/install-linux.sh) / [Windows one-click script](scripts/install-windows.ps1))
 → install the app → pair by scan or album import → FAQ.
 
+## v1.1.3 Companion states + back to Overview
+
+- Companion pages show a neutral "not installed" state with collapsible install commands; preview-pipe/relay failures are reported separately, and empty pipe replies are cross-checked against a control port.
+- Overview is the start page after pairing; drawer switches keep Overview → target and Back returns to Overview.
+- Session artifacts load their own messages, guards for entries without parameters, dark-mode heatmap fix, About shows versionCode.
+
 ## v1.1.2 Album pairing import + beginner guide
 
 - **Import pairing code from album**: pick a QR screenshot from your album on the pairing screen (sampled decode, normal/inverted); device-sync screen likewise imports sync codes from album.

@@ -65,7 +65,18 @@ object DshCompanion {
         val agentsInstalled: Boolean = false,
         val agentsUp: Boolean = false,
         val agentsUser: String = "",
+        /**
+         * 没连上时的分类（v1.1.3）：
+         *  - "absent"  宿主明确回了「这个端口没有服务」（ECONNREFUSED 失败页）→ 扩展包未安装/未运行，中性提示
+         *  - "eof"     管道握手成功，但没有任何 HTTP 响应就断了（中转截断管道尾部，或端口上的进程没回 HTTP）
+         *  - "pipe"    App 自己的预览管道没建起来（DSH-PREVIEW-ERROR 页：握手失败/超时）
+         *  - "foreign" 8932 上有别的服务
+         *  - "error"   其它（HTTP 错误等）
+         */
+        val reason: String = "",
     ) {
+        /** 宿主确认端口没有服务（扩展包未安装或未运行）。 */
+        val absent: Boolean get() = reason == "absent"
         /** Agent 管理 + 协作群可用（扩展包 ≥1.0.8 且 agents 模块在线）。 */
         val hasAgents: Boolean get() = "agents" in features || agentsUp
         /** 扩展包版本太旧（没有 agents 模块的概念）。 */
@@ -73,7 +84,7 @@ object DshCompanion {
     }
 
     fun parseStatus(j: JsonObject?): Status {
-        if (j == null || j.str("service") != "dsh-mobile-companion") return Status(false, error = Tr.t("8932 端口上不是 DSH Mobile Companion", "Port 8932 isn't DSH Mobile Companion"), raw = j)
+        if (j == null || j.str("service") != "dsh-mobile-companion") return Status(false, error = Tr.t("8932 端口上不是 DSH Mobile Companion", "Port 8932 isn't DSH Mobile Companion"), raw = j, reason = "foreign")
         val m = j.o("modules")
         return Status(
             installed = true, version = j.str("version"), mode = j.str("mode"), claimed = j.bool("claimed"),
@@ -84,7 +95,33 @@ object DshCompanion {
         )
     }
 
-    class HttpError(val code: Int, val body: JsonObject?, msg: String) : Exception(msg)
+    /** kind：absent / pipe / eof / http（见 [Status.reason]）。 */
+    class HttpError(val code: Int, val body: JsonObject?, msg: String, val kind: String = "http") : Exception(msg)
+
+    /**
+     * 判断经预览管道拿到的 502 页是谁写的：
+     *  - 宿主 dsh-mobile-plugin 的失败页（标题「预览未建立」，h1「电脑上这个端口没有服务」/ ECONNREFUSED）→ "absent"
+     *    （宿主连不上目标但不是 ECONNREFUSED，例如超时，也归到 absent：端口上同样没有可用服务）
+     *  - App 自己 PreviewProxy 写的诊断页（X-Dsh-Preview-Error 头 / DSH-PREVIEW-ERROR 标题）→ "pipe"
+     *  - 其它 → null（真正的上游 502）
+     */
+    fun classify502(text: String, appHeader: String?): String? = when {
+        appHeader != null || text.contains("DSH-PREVIEW-ERROR") -> "pipe"
+        text.contains("电脑上这个端口没有服务") || text.contains("预览未建立") || text.contains("ECONNREFUSED") -> "absent"
+        else -> null
+    }
+
+    /** OkHttp 读响应时对端直接关闭（没有任何 HTTP 响应）的典型异常。 */
+    fun isEof(e: Throwable): Boolean {
+        var t: Throwable? = e
+        while (t != null) {
+            if (t is java.io.EOFException) return true
+            val m = t.message ?: ""
+            if (m.contains("unexpected end of stream", true) || m.contains("\\n not found", true) || m.contains("Connection reset", true)) return true
+            t = t.cause
+        }
+        return false
+    }
 
     /** 经预览代理（本机端口）访问 hub。阻塞调用，放 IO 线程。 */
     class Client(private val base: String, @Volatile var token: String? = null) {
@@ -95,16 +132,30 @@ object DshCompanion {
         fun call(method: String, path: String, body: Map<String, Any?>? = null, slow: Boolean = false): JsonObject {
             val rb = if (method == "GET" || method == "DELETE") null else (body?.let { jsonOf(*it.toList().toTypedArray()).toString() } ?: "{}").toRequestBody(jsonType)
             val req = Request.Builder().url(base + path).method(method, rb).apply { token?.let { header("x-companion-token", it) } }.build()
-            (if (slow) slowHttp else http).newCall(req).execute().use { r ->
-                val text = r.body?.string() ?: ""
+            val resp = try { (if (slow) slowHttp else http).newCall(req).execute() } catch (e: java.io.IOException) {
+                if (isEof(e)) throw HttpError(0, null, Tr.t("宿主 localhost:${HUB_PORT} 没有回任何 HTTP 响应就关闭了管道", "Host localhost:${HUB_PORT} closed the pipe without any HTTP response"), "eof")
+                throw e
+            }
+            resp.use { r ->
+                val text = try { r.body?.string() ?: "" } catch (e: java.io.IOException) {
+                    if (isEof(e)) throw HttpError(r.code, null, Tr.t("宿主 localhost:${HUB_PORT} 的响应没传完管道就断了", "The pipe closed before host localhost:${HUB_PORT} finished its response"), "eof")
+                    throw e
+                }
                 val j = parseJsonOrNull(text).obj()
-                if (r.code == 502 && text.contains("<html", true)) throw HttpError(502, null, Tr.t("宿主上 8932 端口没有服务（扩展包未安装或未启动）", "Nothing on port 8932 on the host (companion not installed or not running)"))
+                if (r.code == 502 && text.contains("<html", true)) when (classify502(text, r.header("X-Dsh-Preview-Error"))) {
+                    "absent" -> throw HttpError(502, null, Tr.t("宿主上 ${HUB_PORT} 端口没有服务（扩展包未安装或未启动）", "Nothing on port ${HUB_PORT} on the host (companion not installed or not running)"), "absent")
+                    "pipe" -> throw HttpError(502, null, Tr.t("加密预览管道没有建立", "The encrypted preview pipe didn't open") +
+                        (Regex("<pre>([\\s\\S]*?)</pre>").find(text)?.groupValues?.get(1)?.lineSequence()?.firstOrNull { it.contains("详情") || it.startsWith("Detail") }?.let { "（${it.trim()}）" } ?: ""), "pipe")
+                    else -> {}
+                }
                 if (!r.isSuccessful) throw HttpError(r.code, j, j.str("message").ifBlank { j.str("error") }.ifBlank { "HTTP ${r.code}" })
                 return j ?: jsonOf()
             }
         }
 
-        fun status(): Status = try { parseStatus(call("GET", "/api/status")) } catch (e: HttpError) { Status(false, error = e.message ?: "") } catch (e: Exception) { Status(false, error = e.message ?: e.javaClass.simpleName) }
+        fun status(): Status = try { parseStatus(call("GET", "/api/status")) }
+            catch (e: HttpError) { Status(false, error = e.message ?: "", reason = if (e.kind == "http") "error" else e.kind) }
+            catch (e: Exception) { Status(false, error = e.message ?: e.javaClass.simpleName, reason = if (isEof(e)) "eof" else "error") }
         fun claim(device: String): String = call("POST", "/api/claim", mapOf("device" to device)).str("token")
 
         fun credentials(): List<JsonObject> = call("GET", "/api/credentials").objs("items")
@@ -135,6 +186,25 @@ object DshCompanion {
         fun cancelGroup(id: String): JsonObject = call("POST", "/api/groups/$id/cancel").o("group") ?: jsonOf()
         fun approveGroup(id: String, itemId: String, allow: Boolean): JsonObject = call("POST", "/api/groups/$id/approve", mapOf("itemId" to itemId, "allow" to allow)).o("group") ?: jsonOf()
         fun deleteGroup(id: String) { call("DELETE", "/api/groups/$id") }
+    }
+
+    /** 对照端口：几乎不可能有服务在听（tcpmux），用来测线路能不能把宿主的失败页送回来。 */
+    const val CONTROL_PORT = 1
+
+    /**
+     * 8932 得到 eof 时做一次对照（v1.1.3）：经同一条线路开一条到「肯定没服务」的端口的管道。
+     *  - "route-ok"        对照端口能收到宿主的「端口没有服务」页 → 线路能送回失败页，8932 上确实有进程但没回 HTTP（扩展包卡住/崩溃）
+     *  - "route-truncates" 对照端口也是 eof → 当前线路（多半是中转）把管道尾部截掉了，宿主的失败页送不回来；8932 多半只是没装
+     *  - "pipe"            对照管道本身都建不起来
+     *  - "unknown"         其它
+     */
+    fun diagnoseEof(api: DshApi, bindHost: String = "127.0.0.1"): String {
+        val p = try { api.previewProxy(CONTROL_PORT, preferredLocalPort = 0, bindHost = bindHost) } catch (_: Exception) { return "unknown" }
+        return try {
+            if (p.probe(8000) != null) return "pipe"
+            val st = Client("http://$bindHost:${p.localPort}").status()
+            when (st.reason) { "absent" -> "route-ok"; "eof" -> "route-truncates"; "pipe" -> "pipe"; else -> "unknown" }
+        } finally { try { p.close() } catch (_: Exception) {} }
     }
 
     /** 当前设置里 mcp-manager 的 servers.<name>。null = 没有 mcp-manager。 */

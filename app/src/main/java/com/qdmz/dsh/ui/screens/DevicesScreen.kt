@@ -86,7 +86,7 @@ private fun ConnectionTab() {
         status.state.data?.let { ReadableData(it, hideKeys = setOf("p2p", "cloudflare", "customRoutes", "forgeCapabilities", "subagentCapabilities", "relayUrls")) } ?: status.state.error?.let { ErrorCard(it, status.state.cause) { status.reload() } } ?: SkeletonList(2)
         SectionHeader(L.t("已配对的电脑（${hosts.size}）", "Paired computers (${hosts.size})"))
         hosts.forEach { hs ->
-            ListItem(modifier = Modifier.clickable { AppState.switchTo(hs.instanceId); HostWatcher.resetForHost(); Nav.root(Route.Sessions) },
+            ListItem(modifier = Modifier.clickable { AppState.switchTo(hs.instanceId); HostWatcher.resetForHost(); Nav.root(Route.Home) },
                 leadingContent = { RadioButton(hs.instanceId == h.instanceId, null) },
                 headlineContent = { Text(hs.hostName.ifBlank { hs.instanceId.take(12) }) },
                 supportingContent = { Text(L.t("配对于 ", "Paired ") + formatFullTime(hs.pairedAt), style = MaterialTheme.typography.labelSmall) })
@@ -102,7 +102,7 @@ private fun ConnectionTab() {
     }
     if (rename) InputDialog(L.t("电脑名称（仅本机显示）", "Computer name (shown only on this phone)"), h.hostName, onDismiss = { rename = false }) { AppState.renameHost(h.instanceId, it.trim()) }
     if (unpair) ConfirmDialog(L.t("解除配对", "Unpair"), L.t("将通知电脑吊销本机凭据并清除本地记录，之后需要重新扫码。", "The computer will be told to revoke this phone's credential and local records will be cleared; you'll need to scan again."), L.t("解除", "Unpair"), true, { unpair = false }) {
-        scope.launch { AppState.unpair(h.instanceId, true); HostWatcher.resetForHost(); Nav.root(Route.Sessions) }
+        scope.launch { AppState.unpair(h.instanceId, true); HostWatcher.resetForHost(); Nav.root(Route.Home) }
     }
 }
 

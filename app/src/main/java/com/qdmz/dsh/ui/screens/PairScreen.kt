@@ -54,7 +54,7 @@ fun PairScreen(initialText: String?) {
                 AppState.pendingPairText.value = null
                 HostWatcher.resetForHost()
                 toast(ctx, L.t("已配对：${s.hostName.ifBlank { s.instanceId }}", "Paired: ${s.hostName.ifBlank { s.instanceId }}"))
-                Nav.root(Route.Sessions)
+                Nav.root(Route.Home)
             } catch (e: Exception) {
                 error = e.userText()
             } finally { busy = false }
@@ -130,7 +130,7 @@ fun PairScreen(initialText: String?) {
         Spacer(Modifier.height(12.dp))
         TextButton(onClick = { Nav.push(Route.SelfTest) }) { Icon(Icons.Default.VerifiedUser, null); Spacer(Modifier.width(4.dp)); Text(L.t("运行加密协议自检", "Run crypto self-test")) }
         if (hosts.isNotEmpty()) {
-            TextButton(onClick = { AppState.pendingPairText.value = null; if (Nav.top == Route.Pair) Nav.pop() else Nav.root(Route.Sessions) }) {
+            TextButton(onClick = { AppState.pendingPairText.value = null; if (Nav.top == Route.Pair) Nav.pop() else Nav.root(Route.Home) }) {
                 Text(L.t("返回（已配对 ${hosts.size} 台电脑）", "Back (${hosts.size} computers paired)"))
             }
         }

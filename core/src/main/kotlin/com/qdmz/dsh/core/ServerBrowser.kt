@@ -54,10 +54,12 @@ object ServerBrowser {
         val proxy: Boolean = false,
         val error: String = "",
         val raw: JsonObject? = null,
+        /** 没连上时的分类（v1.1.3，同 DshCompanion.Status.reason）：absent / eof / pipe / foreign / error。 */
+        val reason: String = "",
     )
 
     fun parseStatus(j: JsonObject?): Status {
-        if (j == null || j.str("service") != "dsh-server-browser") return Status(false, error = Tr.t("6080 端口上不是 DSH 服务器浏览器", "Port 6080 isn't the DSH server browser"), raw = j)
+        if (j == null || j.str("service") != "dsh-server-browser") return Status(false, error = Tr.t("6080 端口上不是 DSH 服务器浏览器", "Port 6080 isn't the DSH server browser"), raw = j, reason = "foreign")
         val cdp = j.o("cdp")
         return Status(
             reachable = true, ok = j.bool("ok"), version = j.str("version"), resolution = j.str("resolution"), scale = j.str("scale"),
@@ -74,12 +76,16 @@ object ServerBrowser {
     fun fetchStatus(proxy: PreviewProxy, bindHost: String = "127.0.0.1"): Status = try {
         http.newCall(Request.Builder().url("http://$bindHost:${proxy.localPort}/api/status").build()).execute().use { r ->
             val body = r.body?.string() ?: ""
-            if (r.code == 502 && body.contains("<html", true)) Status(false, error = Tr.t("宿主上 6080 端口没有服务（服务器浏览器未安装或未启动）", "Nothing is listening on port 6080 on the host (server browser not installed or not running)"))
-            else if (!r.isSuccessful) Status(false, error = "HTTP ${r.code}: ${body.take(160)}")
-            else parseStatus(parseJsonOrNull(body).obj())
+            val k = if (r.code == 502 && body.contains("<html", true)) DshCompanion.classify502(body, r.header("X-Dsh-Preview-Error")) else null
+            when {
+                k == "absent" -> Status(false, error = Tr.t("宿主上 6080 端口没有服务（服务器浏览器未安装或未启动）", "Nothing is listening on port 6080 on the host (server browser not installed or not running)"), reason = "absent")
+                k == "pipe" -> Status(false, error = proxy.lastError ?: Tr.t("加密预览管道没有建立", "The encrypted preview pipe didn't open"), reason = "pipe")
+                !r.isSuccessful -> Status(false, error = "HTTP ${r.code}: ${body.take(160)}", reason = "error")
+                else -> parseStatus(parseJsonOrNull(body).obj())
+            }
         }
     } catch (e: Exception) {
-        Status(false, error = (e.message ?: e.javaClass.simpleName))
+        Status(false, error = (e.message ?: e.javaClass.simpleName), reason = if (DshCompanion.isEof(e)) "eof" else "error")
     }
 
     /** 当前设置里的 servers.browser（没有则 null）与命名空间 revision。 */

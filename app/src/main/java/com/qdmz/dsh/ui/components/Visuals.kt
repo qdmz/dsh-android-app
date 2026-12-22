@@ -230,6 +230,7 @@ fun RankBar(label: String, value: Long, max: Long, color: Color, trailing: Strin
 fun Heatmap(days: List<Pair<String, Long>>, modifier: Modifier = Modifier, weeks: Int = 26) {
     val base = MaterialTheme.colorScheme.primary
     val empty = MaterialTheme.colorScheme.surfaceVariant
+    val ring = MaterialTheme.colorScheme.onSurface // 深色模式下选中框也要看得见（v1.1.3，原为固定黑色）
     val shown = days.takeLast(weeks * 7)
     val max = (shown.maxOfOrNull { it.second } ?: 0L).coerceAtLeast(1L)
     var selected by remember(days) { mutableIntStateOf(-1) }
@@ -248,7 +249,7 @@ fun Heatmap(days: List<Pair<String, Long>>, modifier: Modifier = Modifier, weeks
                 val col = i / 7; val row = i % 7
                 val c = if (v <= 0) empty else base.copy(alpha = 0.25f + 0.75f * (v.toFloat() / max))
                 drawRoundRect(c, Offset(col * cell + gap / 2, row * cell + gap / 2), Size(cell - gap, cell - gap), CornerRadius(cell * 0.2f))
-                if (i == selected) drawRoundRect(Color.Black.copy(alpha = 0.5f), Offset(col * cell + gap / 2, row * cell + gap / 2), Size(cell - gap, cell - gap), CornerRadius(cell * 0.2f), style = Stroke(2f))
+                if (i == selected) drawRoundRect(ring.copy(alpha = 0.7f), Offset(col * cell + gap / 2, row * cell + gap / 2), Size(cell - gap, cell - gap), CornerRadius(cell * 0.2f), style = Stroke(2f))
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {

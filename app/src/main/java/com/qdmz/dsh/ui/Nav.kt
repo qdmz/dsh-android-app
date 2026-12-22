@@ -1,6 +1,9 @@
 package com.qdmz.dsh.ui
 
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import kotlinx.serialization.json.JsonObject
 
 sealed interface Route {
@@ -50,33 +53,57 @@ sealed interface Route {
 }
 
 object Nav {
+    /** 栈底永远是概览（Route.Home）；抽屉切换的顶层页压在它上面，返回键回到概览（v1.1.3）。 */
     val stack = mutableStateListOf<Route>(Route.Home)
 
+    /** 当前顶层段的深度：1 = 概览本身，2 = [概览, 顶层页]。 */
+    private var rootDepth by mutableIntStateOf(1)
+
     val top: Route get() = stack.last()
-    val canPop: Boolean get() = stack.size > 1
+    /** 当前所在的顶层页（抽屉高亮、双栏判断用）。 */
+    val base: Route get() = stack.getOrNull(rootDepth - 1) ?: stack.first()
+    /** 顶层段内还能返回（界面显示返回箭头而不是抽屉按钮）。 */
+    val canPop: Boolean get() = stack.size > rootDepth
+    /** 系统返回键能不能处理（顶层页 → 概览也算）。 */
+    val canGoBack: Boolean get() = stack.size > 1
 
     /** 宽屏双栏时：在聊天之上再点另一个会话，替换右栏而不是层层压栈。 */
     var twoPane: Boolean = false
 
     fun push(r: Route) {
+        // 无参数入口兜底（v1.1.3）：缺会话 ID 的页面不进栈，会话产物落到全局「产物文件」
+        when (r) {
+            is Route.Chat -> if (r.sessionId.isBlank()) return
+            is Route.Subagents -> if (r.sessionId.isBlank()) return
+            is Route.SessionArtifacts -> if (r.sessionId.isBlank()) { push(Route.Artifacts); return }
+            else -> {}
+        }
         if (twoPane && r is Route.Chat && stack.size >= 2 && stack.last() is Route.Chat) stack[stack.lastIndex] = r
+        else if (stack.last() == r) return // launchSingleTop：同一页不重复压栈
         else stack.add(r)
     }
 
     fun pop(): Boolean {
         if (stack.size <= 1) return false
         stack.removeAt(stack.lastIndex)
+        if (rootDepth > stack.size) rootDepth = stack.size
         return true
     }
 
-    /** 顶层切换（抽屉菜单）：清栈只留目标页。 */
+    /**
+     * 顶层切换（抽屉 / 侧栏 / 概览快捷入口）：相当于 popUpTo(概览) + launchSingleTop——
+     * 清掉上一个顶层页及其子页，只留 [概览, 目标]；目标就是概览时只留概览。返回键从顶层页回到概览。
+     */
     fun root(r: Route) {
+        if (stack.size == (if (r == Route.Home) 1 else 2) && stack.first() == Route.Home && stack.last() == r) return
         stack.clear()
-        stack.add(r)
+        stack.add(Route.Home)
+        if (r != Route.Home) stack.add(r)
+        rootDepth = stack.size
     }
 
     fun openSessionFromNotification(sessionId: String) {
         root(Route.Sessions)
-        push(Route.Chat(sessionId))
+        if (sessionId.isNotBlank()) push(Route.Chat(sessionId))
     }
 }

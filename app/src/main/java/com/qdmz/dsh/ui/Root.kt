@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -140,7 +141,7 @@ internal fun DrawerContent(onPick: (Route) -> Unit) {
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 lastGroup = item.group
             }
-            val sel = Nav.stack.firstOrNull() == item.route
+            val sel = Nav.base == item.route
             NavigationDrawerItem(
                 label = { Text(L.t(item.zh, item.en), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (sel) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium)) },
                 icon = { Icon(item.icon, null, Modifier.size(22.dp)) },
@@ -168,7 +169,7 @@ private fun MainWithDrawer() {
     val twoPane = when (layout) { "single" -> false; "dual" -> wc != WidthClass.Compact || landscape; else -> wc != WidthClass.Compact }
     Nav.twoPane = twoPane
     BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
-    BackHandler(enabled = !drawerState.isOpen && Nav.canPop) { Nav.pop() }
+    BackHandler(enabled = !drawerState.isOpen && Nav.canGoBack) { Nav.pop() }
     if (twoPane) {
         Row(Modifier.fillMaxSize()) {
             if (wc == WidthClass.Expanded) {
@@ -179,7 +180,7 @@ private fun MainWithDrawer() {
                 NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))) {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
                         drawerItems.forEach { item ->
-                            NavigationRailItem(selected = Nav.stack.firstOrNull() == item.route, onClick = { Nav.root(item.route) },
+                            NavigationRailItem(selected = Nav.base == item.route, onClick = { Nav.root(item.route) },
                                 icon = { Icon(item.icon, L.t(item.zh, item.en)) },
                                 label = { Text(L.t(item.zh, item.en).take(4), maxLines = 1, style = MaterialTheme.typography.labelSmall) })
                         }
@@ -205,7 +206,7 @@ private fun MainWithDrawer() {
 @Composable
 private fun TwoPaneContent() {
     val top = Nav.top
-    val base = Nav.stack.firstOrNull()
+    val base = Nav.base
     if ((base == Route.Sessions || base == Route.Archived) && (top is Route.Chat || top == base)) {
         Row(Modifier.fillMaxSize()) {
             Box(Modifier.weight(0.4f)) { RouteContent(base) }
@@ -272,6 +273,8 @@ private fun RouteContent(r: Route) {
 /** 顶层页左上角的菜单按钮（宽屏侧栏常驻时不画）。 */
 @Composable
 fun DrawerButton() {
+    // 被压栈打开（例如从内置浏览器进服务器浏览器、从概览进设备页）时显示返回，而不是抽屉（v1.1.3）
+    if (Nav.canPop) { IconButton(onClick = { Nav.pop() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, L.t("返回", "Back")) }; return }
     if (LocalWide.current) return
     val open = LocalDrawer.current
     IconButton(onClick = open) { Icon(Icons.Default.Menu, L.t("菜单", "Menu")) }

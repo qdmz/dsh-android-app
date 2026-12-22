@@ -130,7 +130,8 @@ fun CredentialsScreen() {
                                 if (h.status?.browserCdp == false) InfoBanner(L.t("服务器浏览器没有运行：fill_login 需要它（扩展包 --browser 模块）。凭据仍可保存。", "The server browser isn't running: fill_login needs it (companion --browser module). You can still save credentials."), "warn")
                             }
                             CompPhase.Connecting -> InfoBanner(h.step, "info")
-                            else -> InfoBanner(L.t("服务器未装扩展包（或连不上）：现在只能「只存手机」，agent 无法使用。安装命令见下方。", "No companion on the server (or unreachable): only phone-only storage works now and the agent can't use them. Install command below."), "warn")
+                            CompPhase.NotInstalled -> InfoBanner(L.t("服务器上还没有扩展包：现在可以「只存手机」，agent 暂时用不到这些凭据。装上扩展包后可存到服务器（安装命令在下方）。", "No companion on the server yet: phone-only storage works; the agent can't use these until the companion is installed (commands below)."), "info")
+                            else -> InfoBanner(L.t("暂时连不上服务器扩展包：现在只能「只存手机」。原因见下方。", "Can't reach the server companion right now: only phone-only storage works. Details below."), "warn")
                         }
                     }
                     val serverOnly = server.filter { s -> local.none { it.id == s.str("id") } }
@@ -148,7 +149,11 @@ fun CredentialsScreen() {
                             auth.require(L.t("编辑 ${s.str("site")}", "Edit ${s.str("site")}")) { edit = LocalVault.Cred(s.str("id"), s.str("site"), s.str("username"), note = s.str("note"), mode = s.str("mode")) }
                         }
                     }
-                    if (h.phase == CompPhase.NotInstalled || h.phase == CompPhase.Failed || h.phase == CompPhase.NeedsPairing) item {
+                    if (h.phase == CompPhase.NotInstalled) item {
+                        CollapsibleSection(L.t("扩展包安装命令", "Companion install commands")) { CompanionInstallGuide(ctx, listOf("credentials", "browser"), header = false) }
+                        TextButton(onClick = { scope.launch { h.close(); host?.let { h.connect(api, it.instanceId) } } }, modifier = Modifier.padding(horizontal = 8.dp)) { Text(L.t("装好了，重新检测", "Installed — check again")) }
+                    }
+                    if (h.phase == CompPhase.Failed || h.phase == CompPhase.NeedsPairing) item {
                         CompanionGate(h, L.t("凭据（服务器端）", "Credentials (server side)"), listOf("credentials", "browser"), Modifier.heightIn(max = 2000.dp)) { scope.launch { h.close(); host?.let { h.connect(api, it.instanceId) } } }
                     }
                 }

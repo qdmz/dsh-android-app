@@ -181,20 +181,24 @@ fun openArtifact(ctx: android.content.Context, file: File, mime: String) {
 @Composable
 fun SessionArtifactsScreen(r: Route.SessionArtifacts) {
     val api = AppState.api ?: return
-    val messages = SessionArtifactCache.messages(r.sessionId)
-    val arts = remember(r.sessionId, messages.size) { artifactsOfSession(messages) }
+    // v1.1.3：聊天页缓存的消息表不在（进程重建、从别处进来）时自己拉一次，而不是显示「没有产物」
     val loader = rememberLoader(r.sessionId) {
+        val cached = SessionArtifactCache.messages(r.sessionId)
+        val messages = cached.ifEmpty { api.messages(r.sessionId, limit = 200).objs("items") }
+        val arts = artifactsOfSession(messages)
         val paths = arts.filter { !it.isUrl }.map { it.path }
-        if (paths.isEmpty()) emptyMap() else try {
+        val status = if (paths.isEmpty()) emptyMap() else try {
             api.artifacts(r.sessionId, paths).objs("items").associateBy { it.str("path") }
         } catch (_: Exception) { emptyMap() }
+        arts to status
     }
-    ScreenScaffold(L.t("会话产物", "Session artifacts"), L.t("${arts.size} 个文件", "${arts.size} files")) { pad ->
-        if (arts.isEmpty()) Box(Modifier.padding(pad)) {
-            EmptyBox(L.t("这个会话还没有识别到产物文件。对话里交付的 mp4/html/图片/文档会出现在这里。", "No artifacts yet. Delivered mp4/html/images/docs will show up here."),
+    val count = loader.state.data?.first?.size
+    ScreenScaffold(L.t("会话产物", "Session artifacts"), count?.let { L.t("$it 个文件", "$it files") },
+        actions = { IconButton(onClick = { loader.reload() }) { Icon(Icons.Default.Refresh, L.t("刷新", "Refresh")) } }) { pad ->
+        LoadView(loader, Modifier.padding(pad)) { (arts, status) ->
+          if (arts.isEmpty()) EmptyBox(L.t("这个会话还没有识别到产物文件。对话里交付的 mp4/html/图片/文档会出现在这里。", "No artifacts yet. Delivered mp4/html/images/docs will show up here."),
                 Icons.Default.FolderOpen, L.t("产物", "Artifacts"))
-        } else LoadView(loader, Modifier.padding(pad)) { status ->
-            androidx.compose.foundation.lazy.LazyColumn {
+          else androidx.compose.foundation.lazy.LazyColumn {
                 items(arts.size) { i ->
                     val a = arts[i]
                     val st = status[a.path]

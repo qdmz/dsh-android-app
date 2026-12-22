@@ -12,6 +12,7 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
@@ -34,13 +35,23 @@ class CompanionHandle {
     var phase by mutableStateOf(CompPhase.Connecting)
     var step by mutableStateOf("")
     var error by mutableStateOf("")
+    /**
+     * Failed / NotInstalled 的细分（v1.1.3）：
+     *  - "absent"     宿主确认 8932 没服务（NotInstalled）
+     *  - "uncertain"  8932 没回 HTTP，且当前线路连对照端口的失败页也送不回来（NotInstalled，但说明无法确认）
+     *  - "pipe"       加密预览管道本身没建立（中转/网络故障，Failed）
+     *  - "noanswer"   线路正常，8932 上有进程却不回 HTTP（扩展包卡住，Failed）
+     *  - "foreign"    8932 上是别的服务（Failed）
+     *  - "error"      其它（Failed）
+     */
+    var kind by mutableStateOf("")
     var status by mutableStateOf<DshCompanion.Status?>(null)
     var client: DshCompanion.Client? = null
     var proxy: PreviewProxy? = null
     var version by mutableIntStateOf(0)
 
     suspend fun connect(api: DshApi, instanceId: String) {
-        phase = CompPhase.Connecting; error = ""
+        phase = CompPhase.Connecting; error = ""; kind = ""
         step = L.t("正在经加密预览管道连接宿主 localhost:${DshCompanion.HUB_PORT}…", "Connecting to host localhost:${DshCompanion.HUB_PORT} over the encrypted preview channel…")
         try {
             val p = proxy ?: withContext(Dispatchers.IO) {
@@ -53,7 +64,27 @@ class CompanionHandle {
             step = L.t("正在读取扩展包状态…", "Reading companion status…")
             val st = withContext(Dispatchers.IO) { c.status() }
             status = st
-            if (!st.installed) { phase = CompPhase.NotInstalled; error = st.error; return }
+            if (!st.installed) {
+                error = st.error
+                when (st.reason) {
+                    "absent" -> { kind = "absent"; phase = CompPhase.NotInstalled }
+                    "eof" -> {
+                        // 管道通了但 8932 没回任何 HTTP：用对照端口判断是线路截断还是 8932 上的进程不回话
+                        step = L.t("正在核对线路…", "Checking the route…")
+                        when (withContext(Dispatchers.IO) { DshCompanion.diagnoseEof(api) }) {
+                            "route-ok" -> { kind = "noanswer"; phase = CompPhase.Failed }
+                            "pipe" -> { kind = "pipe"; phase = CompPhase.Failed }
+                            else -> { kind = "uncertain"; phase = CompPhase.NotInstalled }
+                        }
+                    }
+                    "pipe" -> { kind = "pipe"; phase = CompPhase.Failed }
+                    "foreign" -> { kind = "foreign"; phase = CompPhase.Failed }
+                    else -> { kind = "error"; phase = CompPhase.Failed }
+                }
+                // 失败的代理不复用：下次重试重新握手
+                if (phase == CompPhase.Failed) close()
+                return
+            }
             if (c.token == null) {
                 if (st.claimed) { phase = CompPhase.NeedsPairing; return }
                 val dev = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
@@ -72,9 +103,26 @@ class CompanionHandle {
             }
             phase = CompPhase.Ready; version++
         } catch (e: Exception) {
-            error = (e as? ApiError)?.let { "${it.code}: ${it.hostMessage}" } ?: (e.message ?: e.javaClass.simpleName)
-            phase = CompPhase.Failed
+            val ae = e as? ApiError
+            error = ae?.let { "${it.code}: ${it.hostMessage}" } ?: (e.message ?: e.javaClass.simpleName)
+            // 握手阶段的失败（preview-*）一律是管道/中转问题，不是「没装」
+            kind = when {
+                ae != null && ae.code.startsWith("preview-") -> "pipe"
+                e is DshCompanion.HttpError && e.kind != "http" -> e.kind
+                else -> "error"
+            }
+            if (kind == "absent") phase = CompPhase.NotInstalled else { phase = CompPhase.Failed; close() }
         }
+    }
+
+    /** 给「复制诊断」的一段纯文本。 */
+    fun diagnostics(): String = buildString {
+        appendLine("DSH Mobile Companion ${DshCompanion.HUB_PORT}")
+        appendLine("phase=$phase kind=$kind")
+        appendLine("error=$error")
+        status?.let { appendLine("status installed=${it.installed} reason=${it.reason} version=${it.version}") }
+        proxy?.let { append(it.diagnostics()) }
+        AppState.api?.let { api -> runCatching { appendLine("route=" + (api.client.activeCandidate()?.let { "${it.kind} ${it.url}" } ?: "-")) } }
     }
 
     suspend fun refreshStatus() { client?.let { c -> status = withContext(Dispatchers.IO) { c.status() } } }
@@ -101,12 +149,15 @@ fun CompanionGate(h: CompanionHandle, feature: String, modules: List<String>, mo
         CompPhase.Connecting -> Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             CircularProgressIndicator(); Spacer(Modifier.height(12.dp)); Text(h.step, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 24.dp))
         }
+        // v1.1.3：未安装是正常状态（纯 DSH），用中性说明 + 可折叠安装命令，不再满屏红错
         CompPhase.NotInstalled -> Column(modifier.fillMaxSize().verticalScrollCompat()) {
-            InfoBanner(L.t("「$feature」需要在 DSH 所在服务器上安装扩展包 DSH Mobile Companion。只装 DSH 和移动端插件时，会话、文件、插件、模型、MCP、定时任务、内置浏览器等核心功能照常可用。",
-                "\"$feature\" needs the DSH Mobile Companion server package on the DSH host. With only DSH + the mobile plugin, the core features (sessions, files, plugins, models, MCP, schedules, built-in browser) work as usual."), "info")
-            CompanionInstallGuide(ctx, modules)
-            if (h.error.isNotBlank()) Text(L.t("探测结果：", "Probe: ") + h.error, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(14.dp))
-            Button(onClick = onRetry, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) { Text(L.t("装好了，重新检测", "Installed — check again")) }
+            EmptyBox(L.t("「$feature」需要服务器扩展包 DSH Mobile Companion。只装 DSH 和移动端插件时，会话、文件、插件、模型、MCP、定时任务、内置浏览器等核心功能照常可用。",
+                "\"$feature\" needs the DSH Mobile Companion server package. With only DSH + the mobile plugin, the core features (sessions, files, plugins, models, MCP, schedules, built-in browser) work as usual."),
+                icon = Icons.Default.Extension, title = L.t("服务器上还没有扩展包", "Companion not installed on the server"))
+            if (h.kind == "uncertain") InfoBanner(L.t("当前线路没能确认 ${DshCompanion.HUB_PORT} 端口的状态（宿主没有回任何响应）。多数情况是扩展包还没装；如果已经装了，在服务器上运行 dsh-companion status 看看是否在线。",
+                "This route couldn't confirm port ${DshCompanion.HUB_PORT} (the host sent no response). Usually the companion just isn't installed; if it is, run dsh-companion status on the server."), "info")
+            CollapsibleSection(L.t("安装命令", "Install commands"), initiallyExpanded = false) { CompanionInstallGuide(ctx, modules, header = false) }
+            Box(Modifier.fillMaxWidth().padding(16.dp)) { OutlinedButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(L.t("装好了，重新检测", "Installed — check again")) } }
         }
         CompPhase.NeedsPairing -> Column(modifier.fillMaxSize().verticalScrollCompat()) {
             InfoBanner(L.t("这台服务器的扩展包已经和另一台手机（或这台手机重装前）配对。为安全起见，需要在服务器上清除配对后再连接：",
@@ -116,17 +167,43 @@ fun CompanionGate(h: CompanionHandle, feature: String, modules: List<String>, mo
             Button(onClick = onRetry, modifier = Modifier.padding(12.dp)) { Text(L.t("已清除，重新连接", "Cleared — reconnect")) }
         }
         CompPhase.Failed -> Column(modifier.fillMaxSize().verticalScrollCompat()) {
-            InfoBanner(L.t("连不上宿主的扩展包：", "Couldn't reach the host's companion: ") + h.error, "error")
-            Row(Modifier.padding(horizontal = 12.dp)) {
+            val (title, hint) = when (h.kind) {
+                "pipe" -> L.t("加密预览管道没有建立", "The encrypted preview pipe didn't open") to
+                    L.t("这是线路问题，不是扩展包的问题：扩展包页、终端、服务器浏览器都经宿主插件的 /preview（WebSocket）访问。走中转时请确认中转放行 WebSocket 升级（nginx 需 proxy_http_version 1.1 + Upgrade/Connection 头），或电脑是否在线。会话、文件等普通功能不受影响。",
+                        "This is a route problem, not the companion: companion pages, the terminal and the server browser go through the host plugin's /preview (WebSocket). On a relay, make sure it forwards WebSocket upgrades (nginx: proxy_http_version 1.1 + Upgrade/Connection headers), and that the computer is online. Sessions, files etc. are unaffected.")
+                "noanswer" -> L.t("扩展包没有响应", "The companion isn't responding") to
+                    L.t("${DshCompanion.HUB_PORT} 端口上有进程，但没有回 HTTP。在服务器上运行 dsh-companion status 查看，必要时 sudo dsh-companion restart。",
+                        "Something is on port ${DshCompanion.HUB_PORT} but it doesn't answer HTTP. Run dsh-companion status on the server, and sudo dsh-companion restart if needed.")
+                "foreign" -> L.t("${DshCompanion.HUB_PORT} 端口被别的服务占用", "Port ${DshCompanion.HUB_PORT} is used by another service") to
+                    L.t("扩展包固定使用 127.0.0.1:${DshCompanion.HUB_PORT}，请停掉占用它的程序后重新安装扩展包。", "The companion always uses 127.0.0.1:${DshCompanion.HUB_PORT}; stop whatever uses it and reinstall the companion.")
+                else -> L.t("连不上宿主的扩展包", "Couldn't reach the host's companion") to ""
+            }
+            InfoBanner(title + if (hint.isNotBlank()) "\n" + hint else "", if (h.kind == "pipe") "warn" else "error")
+            Text(h.error, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                 Button(onClick = onRetry) { Text(L.t("重试", "Retry")) }
                 Spacer(Modifier.width(8.dp))
-                OutlinedButton(onClick = { copyText(ctx, "diagnostics", "companion ${DshCompanion.HUB_PORT}: ${h.error}"); toast(ctx, L.t("已复制诊断", "Diagnostics copied")) }) { Text(L.t("复制诊断", "Copy diagnostics")) }
+                OutlinedButton(onClick = { copyText(ctx, "diagnostics", h.diagnostics()); toast(ctx, L.t("已复制诊断", "Diagnostics copied")) }) { Text(L.t("复制诊断", "Copy diagnostics")) }
             }
-            SectionHeader(L.t("还没安装？", "Not installed yet?"))
-            CompanionInstallGuide(ctx, modules)
+            CollapsibleSection(L.t("还没安装扩展包？", "Companion not installed yet?"), initiallyExpanded = false) { CompanionInstallGuide(ctx, modules, header = false) }
         }
     }
     return true
+}
+
+/** 可折叠段落（v1.1.3：安装命令默认收起）。 */
+@Composable
+fun CollapsibleSection(title: String, initiallyExpanded: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    var open by rememberSaveable { mutableStateOf(initiallyExpanded) }
+    Column(Modifier.fillMaxWidth()) {
+        Surface(onClick = { open = !open }, color = androidx.compose.ui.graphics.Color.Transparent, modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (open) L.t("收起", "Collapse") else L.t("展开", "Expand"), tint = MaterialTheme.colorScheme.primary)
+            }
+        }
+        androidx.compose.animation.AnimatedVisibility(open) { Column { content() } }
+    }
 }
 
 @Composable
@@ -144,8 +221,9 @@ fun CompanionCmdBox(ctx: Context, cmd: String) {
 }
 
 @Composable
-fun CompanionInstallGuide(ctx: Context, modules: List<String>) {
-    SectionHeader(L.t("在 DSH 所在服务器上执行", "Run on the DSH server"))
+fun CompanionInstallGuide(ctx: Context, modules: List<String>, header: Boolean = true) {
+    if (header) SectionHeader(L.t("在 DSH 所在服务器上执行", "Run on the DSH server"))
+    else Text(L.t("在 DSH 所在服务器上执行：", "Run on the DSH server:"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
     CompanionCmdBox(ctx, DshCompanion.installCommand(modules))
     Text(L.t("jsDelivr 不通时改用 GitHub：", "If jsDelivr is unreachable, use GitHub:"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
     CompanionCmdBox(ctx, DshCompanion.installCommand(modules, github = true))

@@ -150,8 +150,9 @@ fun SettingsScreen() {
                     headlineContent = { Text(L.t("连接线路、已配对设备、解除配对", "Routes, paired devices, unpair")) })
             }
             SettingsGroup(L.t("关于", "About")) {
-                ListItem(colors = cardListItemColors(), leadingContent = { Icon(Icons.Default.Info, null) }, headlineContent = { Text(L.t("DSH 移动端", "DSH Mobile") + " v${BuildConfig.VERSION_NAME}") },
-                    supportingContent = { Text(L.t("DeepSeek Harness 的 Android 原生客户端，对接 dsh-mobile-plugin 协议 v2。AI 生成的内容均带「AI 生成」标识，请自行甄别。", "Native Android client for DeepSeek Harness (dsh-mobile-plugin protocol v2). AI-generated content is labelled.")) })
+                ListItem(colors = cardListItemColors(), leadingContent = { Icon(Icons.Default.Info, null) }, headlineContent = { Text(L.t("DSH 移动端", "DSH Mobile") + " v${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）") },
+                    supportingContent = { Text(L.t("DeepSeek Harness 的 Android 原生客户端（${BuildConfig.APPLICATION_ID}），对接 dsh-mobile-plugin 协议 v2（端到端加密信封）。更新经 GitHub Releases 发布。AI 生成的内容均带「AI 生成」标识，请自行甄别。",
+                        "Native Android client for DeepSeek Harness (${BuildConfig.APPLICATION_ID}), dsh-mobile-plugin protocol v2 (end-to-end encrypted envelopes). Updates ship via GitHub Releases. AI-generated content is labelled.")) })
                 RowDivider()
                 LinkRow(Icons.Default.Star, L.t("觉得好用？去 GitHub 点个 Star ⭐", "Like it? Star it on GitHub ⭐"), PROJECT_URL, highlight = true)
                 RowDivider()
