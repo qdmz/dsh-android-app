@@ -300,9 +300,9 @@ The `Screenshots` workflow (push to a `ui-*` branch or run manually) renders the
 ## CI & signing
 
 `.github/workflows/android.yml` runs unit tests and builds a release APK on every push (uploaded as an artifact, with `.sha256` and `latest.json`).
-Set the repository secrets `DSH_KEYSTORE_BASE64`, `DSH_KEYSTORE_PASSWORD`, `DSH_KEY_ALIAS`, `DSH_KEY_PASSWORD` to have `v*` tags signed with the release key and published as a GitHub Release automatically. Without them, CI signs with the fixed debug keystore committed in the repo (`app/debug.keystore`), so debug builds install over each other but not over release builds.
+Set the repository secrets `DSH_KEYSTORE_BASE64`, `DSH_KEYSTORE_PASSWORD`, `DSH_KEY_ALIAS`, `DSH_KEY_PASSWORD` to have `v*` tags signed with the release key and published as a GitHub Release automatically. Without them, the release build fails outright instead of falling back to a debug key.
 
-Release signing certificate (SHA-256): `DF:C4:62:C0:0F:3A:1C:0A:98:DD:C3:29:D9:81:2A:41:BF:F3:4E:16:38:59:CC:8E:CE:BB:6D:7A:BD:73:A0:13` (CN=DSH Mobile, O=qdmz, C=CN).
+Release signing certificate (SHA-256): `DF:C4:62:C0:0F:3A:1C:0A:98:DD:C3:29:D9:81:2A:41:BF:F3:4E:16:38:59:CC:8E:CE:BB:6D:7A:BD:73:A0:13` (CN=DSH Mobile, O=qdmz, C=CN). After building, CI asserts via `apksigner verify --print-certs` that the APK's signing certificate fingerprint equals this value; on mismatch (e.g. the wrong keystore in Secrets) the job fails and no Release is published, so a package that cannot install over existing installs never ships.
 
 Project layout:
 

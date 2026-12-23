@@ -90,7 +90,22 @@ jobs:
       - name: Verify signature & collect APK
         run: |
           APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
-          "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/apksigner verify --print-certs "$APK" | head -5
+          CERTS=$("$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/apksigner verify --print-certs "$APK")
+          printf '%s\n' "$CERTS" | head -5
+          # 签名指纹断言：必须是正式发布证书，Secrets 里误装别的 keystore（如 debug）时当场 fail、不发 Release，
+          # 避免产出与已装版签名不一致、无法覆盖升级的包（2026-12-20~22 v1.1.0–v1.1.3 教训）。
+          EXPECTED="DF:C4:62:C0:0F:3A:1C:0A:98:DD:C3:29:D9:81:2A:41:BF:F3:4E:16:38:59:CC:8E:CE:BB:6D:7A:BD:73:A0:13"
+          ACTUAL=$(printf '%s\n' "$CERTS" | grep -i 'certificate SHA-256 digest' | head -1 | sed 's/.*digest:[[:space:]]*//' | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]' || true)
+          if [ -z "$ACTUAL" ]; then
+            echo "::error::无法从 apksigner 输出提取签名证书 SHA-256 指纹，期望 $EXPECTED"
+            exit 1
+          fi
+          ACTUAL_FMT=$(printf '%s' "$ACTUAL" | sed 's/../&:/g; s/:$//')
+          if [ "$ACTUAL" != "$(printf '%s' "$EXPECTED" | tr -d ':')" ]; then
+            echo "::error::APK 签名证书指纹不符：期望 $EXPECTED，实际 $ACTUAL_FMT。拒绝发布（检查仓库 Secrets DSH_KEYSTORE_* 是否误装了别的 keystore）"
+            exit 1
+          fi
+          echo "签名证书指纹断言通过：$ACTUAL_FMT"
           mkdir -p dist
           cp "$APK" "dist/dsh-android-${{ steps.ver.outputs.name }}.apk"
           sha256sum dist/*.apk | tee dist/SHA256SUMS.txt

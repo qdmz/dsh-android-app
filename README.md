@@ -321,10 +321,10 @@ DSH_LIVE=1 DSH_PAIR_TEXT='dshpair://v1?data=...' ./gradlew :core:test --tests '*
 
 CI（`.github/workflows/android.yml`）：每次推送跑单元测试并构建 release APK（上传为 Artifact）。
 签名密钥取自仓库 Secrets `DSH_KEYSTORE_BASE64`（keystore 的 base64）/ `DSH_KEYSTORE_PASSWORD` / `DSH_KEY_ALIAS` / `DSH_KEY_PASSWORD`；
-配置了这 4 个 Secrets 后，推送 `v*` 标签会自动用发布密钥签名并创建 GitHub Release。未配置时 CI 用临时 debug 密钥签名，只产出 Artifact。
+配置了这 4 个 Secrets 后，推送 `v*` 标签会自动用发布密钥签名并创建 GitHub Release。未配置时 release 构建直接报错，不再回落 debug 签名。
 
 正式发布的 APK 签名证书（SHA-256）：`DF:C4:62:C0:0F:3A:1C:0A:98:DD:C3:29:D9:81:2A:41:BF:F3:4E:16:38:59:CC:8E:CE:BB:6D:7A:BD:73:A0:13`
-（CN=DSH Mobile, O=qdmz, C=CN）。Release 页的 APK 用它签名；Actions Artifact 在未配置 Secrets 时是 debug 签名，两者不能互相覆盖安装。
+（CN=DSH Mobile, O=qdmz, C=CN）。CI 在构建后用 `apksigner verify --print-certs` 断言 APK 签名证书指纹必须等于该值，不符（例如 Secrets 里误装了别的 keystore）就 fail 整个 job、不发 Release，避免产出与已装版签名不一致、无法覆盖升级的包。
 
 项目结构：
 
