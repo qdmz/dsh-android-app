@@ -62,7 +62,7 @@ jobs:
         run: ./gradlew --no-daemon :core:test :app:testReleaseUnitTest
 
       - name: Lint release (Error severity blocks the build)
-        run: ./gradlew --no-daemon :app:lintRelease
+        run: ./gradlew --no-daemon :app:lintRelease || (cat app/build/reports/lint-results-release.txt 2>/dev/null | head -n 200; exit 1)
 
       - name: Decode signing keystore
         id: sign
