@@ -9,6 +9,7 @@
 - **隐私政策**：新增 docs/privacy-policy.md（中英双语，覆盖相机/麦克风/通知/生物识别/配对数据/端到端加密/不收集不出售，与鸿蒙共用同一口径），关于页（抽屉「关于」与设置）加入口。
 - **lint**：release lint 的 Error 级问题拦截构建，CI 新增 lintRelease。
 - **双语**：划词入口「发送到 DSH」标签走字符串资源中英双语（界面文案此前已全部走双语机制，本版复核确认）。
+- **许可**：仓库补齐 LICENSE 文件（MIT，Copyright © 2026 qdmz），与 README 既有 MIT 声明一致。
 - 暂缓（后续版本）：商店分渠道包、specialUse 前台服务的 Play 声明、security-crypto 迁移。
 
 **English**
@@ -20,6 +21,7 @@
 - **Privacy policy**: new docs/privacy-policy.md (Chinese/English; camera/microphone/notifications/biometrics/pairing data/E2EE/no collection or sale; same wording as HarmonyOS), linked from About.
 - **Lint**: Error-severity release lint issues block the build; CI runs lintRelease.
 - **i18n**: the "Send to DSH" clip-entry label now uses bilingual string resources (UI copy already went through the bilingual mechanism; re-verified this release).
+- **License**: added the LICENSE file (MIT, Copyright © 2026 qdmz), matching the existing MIT declaration in the README.
 - Deferred: store channel builds, the specialUse foreground-service Play declaration, security-crypto migration.
 
 ## DSH 移动端 v1.1.10（versionCode: 29）· DeepSeek 账号余额显示修复

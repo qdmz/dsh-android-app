@@ -311,4 +311,4 @@ The backend contract comes from [WNLUO/dsh-mobile-plugin](https://github.com/WNL
 
 ## License
 
-MIT. Dependencies: OkHttp, kotlinx.serialization, Coil, AndroidX, ZXing Android Embedded (Apache-2.0).
+[MIT](LICENSE) (Copyright © 2026 qdmz). Dependencies: OkHttp, kotlinx.serialization, Coil, AndroidX, ZXing Android Embedded (Apache-2.0).

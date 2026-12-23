@@ -343,4 +343,4 @@ CI 的 `Screenshots` 工作流（推送 `ui-*` 分支或手动触发）会跑同
 
 ## 许可
 
-MIT。依赖：OkHttp、kotlinx.serialization、Coil、AndroidX、ZXing Android Embedded（Apache-2.0）。
+[MIT](LICENSE)（Copyright © 2026 qdmz）。依赖：OkHttp、kotlinx.serialization、Coil、AndroidX、ZXing Android Embedded（Apache-2.0）。
