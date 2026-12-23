@@ -98,7 +98,8 @@ private fun ConnectionTab() {
     }
     if (addUrl) InputDialog(L.t("添加线路", "Add route"), label = L.t("http(s)://地址:端口", "http(s)://address:port"), onDismiss = { addUrl = false }) { u ->
         val url = u.trim().trimEnd('/')
-        if (url.startsWith("http")) AppState.setCandidates(h.candidates + ConnectCandidate(url, if (url.startsWith("https")) "relay" else "lan"), h.activeCandidate)
+        // 用户手动添加的线路属于配对主机候选：协议须 http(s)、地址不带账号密码（明文策略见 CleartextPolicy）
+        if (CleartextPolicy.isAllowedHostUrl(url, pairedCandidate = true)) AppState.setCandidates(h.candidates + ConnectCandidate(url, if (url.startsWith("https")) "relay" else "lan"), h.activeCandidate)
     }
     if (rename) InputDialog(L.t("电脑名称（仅本机显示）", "Computer name (shown only on this phone)"), h.hostName, onDismiss = { rename = false }) { AppState.renameHost(h.instanceId, it.trim()) }
     if (unpair) ConfirmDialog(L.t("解除配对", "Unpair"), L.t("将通知电脑吊销本机凭据并清除本地记录，之后需要重新扫码。", "The computer will be told to revoke this phone's credential and local records will be cleared; you'll need to scan again."), L.t("解除", "Unpair"), true, { unpair = false }) {
@@ -113,7 +114,8 @@ private fun PairedDevicesTab() {
     val scope = rememberCoroutineScope()
     val loader = rememberLoader { api.pairedDevices() }
     var revoke by remember { mutableStateOf<JsonObject?>(null) }
-    val me = AppState.host.value?.deviceId
+    val host by AppState.host.collectAsState()
+    val me = host?.deviceId
     LoadView(loader) { d ->
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Text(L.t("这台电脑上仍有效的手机。吊销后对方需要重新扫码。", "Phones still valid on this computer. A revoked phone must scan again."), Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall)
