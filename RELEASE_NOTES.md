@@ -1,3 +1,13 @@
+## DSH 移动端 v1.1.12（versionCode: 31）· 自定义模型/自建渠道保存修复
+
+**中文**
+
+- 新建自建渠道（含手动添加自定义模型、「导入为自建渠道」）此前保存必失败：宿主契约要求新建带 `apiKey`，App 从未发送。现保存时经加密信封把 Key 写入宿主凭据库，新建必填、编辑留空沿用；移除手动配 .env 的引导。
+
+**English**
+
+- Creating a custom channel (including manually added custom models and "Import as custom channel") always failed to save: the host contract requires `apiKey` on create and the app never sent it. The key is now written to the host credential vault via the encrypted envelope; required for new channels, blank keeps the current key when editing; the manual .env guide is removed.
+
 ## DSH 移动端 v1.1.11（versionCode: 30）· 安全与合规修复（审查整改）
 
 **中文**

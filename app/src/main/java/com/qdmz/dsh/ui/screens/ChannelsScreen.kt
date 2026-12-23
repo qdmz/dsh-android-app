@@ -85,7 +85,7 @@ fun ChannelsScreen() {
                                                 if (custom) TextButton(onClick = { metaFor = ch.str("id") to m }) { Text(L.t("能力", "Capabilities")) }
                                             }
                                         }
-                                        if (custom) Text(L.t("API Key 引用：${credentialRefOf(ch.str("id"))}（Key 本身由电脑端凭据/环境变量提供，契约不经手机传输 Key）", "API key reference: ${credentialRefOf(ch.str("id"))} (the key itself comes from the computer's credentials / environment; the contract never sends keys through the phone)"),
+                                        if (custom) Text(L.t("API Key 引用：${credentialRefOf(ch.str("id"))}（Key 存宿主凭据库，保存时经加密信封写入）", "API key reference: ${credentialRefOf(ch.str("id"))} (key stored in the host credential vault, written via the encrypted envelope on save)"),
                                             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             if (custom) {
@@ -133,7 +133,6 @@ private fun ChannelEditDialog(ch: JsonObject?, onDismiss: () -> Unit, onSaved: (
     var apiKey by remember { mutableStateOf("") }
     var showKey by remember { mutableStateOf(false) }
     var discoverNote by remember { mutableStateOf<String?>(null) }
-    var keyGuide by remember { mutableStateOf<String?>(null) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(if (id == null) L.t("新建自建渠道", "New custom channel") else L.t("编辑渠道", "Edit channel")) },
         text = {
             Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
@@ -143,7 +142,7 @@ private fun ChannelEditDialog(ch: JsonObject?, onDismiss: () -> Unit, onSaved: (
                     DropdownMenu(protoMenu, { protoMenu = false }) { PROTOCOLS.forEach { (k, l) -> DropdownMenuItem(text = { Text(l) }, onClick = { protocol = k; protoMenu = false }) } }
                 }
                 OutlinedTextField(baseUrl, { baseUrl = it }, label = { Text("Base URL") }, singleLine = true, modifier = Modifier.fillMaxWidth(), placeholder = { Text("https://api.example.com/v1") })
-                OutlinedTextField(apiKey, { apiKey = it.trim() }, label = { Text(L.t("API Key（可选）", "API key (optional)")) }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                OutlinedTextField(apiKey, { apiKey = it.trim() }, label = { Text(if (id == null) L.t("API Key（新建必填）", "API key (required for new channels)") else L.t("API Key（留空沿用原来的）", "API key (blank keeps the current one)")) }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                     visualTransformation = if (showKey) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     trailingIcon = { IconButton(onClick = { showKey = !showKey }) { Icon(if (showKey) Icons.Default.VisibilityOff else Icons.Default.Visibility, if (showKey) L.t("隐藏", "Hide") else L.t("显示", "Show")) } })
@@ -171,7 +170,7 @@ private fun ChannelEditDialog(ch: JsonObject?, onDismiss: () -> Unit, onSaved: (
                     TextButton(onClick = { manual = true }) { Text(L.t("手动添加", "Add manually")) }
                 }
                 discoverNote?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = DshColors.add) }
-                Text(L.t("说明：手机协议不把 Key 传给电脑（宿主按 OFM_<渠道ID>_KEY 在电脑上读取）。这里填的 Key 只用于手机直接获取模型清单；保存后会告诉你怎样把 Key 配到电脑上，聊天才能用这条渠道。不填 Key 也可以手动添加模型后保存。", "Note: the mobile protocol doesn't send keys to the computer (the host reads OFM_<channel ID>_KEY on the computer). The key here is only used to fetch the model list from the phone; after saving you'll be told how to configure it on the computer so chats can use this channel. You can also add models manually and save without a key."),
+                Text(L.t("说明：保存时 Key 经端到端加密信封发给宿主、写入宿主凭据库（引用名 OFM_<渠道ID>_KEY），不落手机本地。新建渠道必须填 Key；编辑时留空沿用原来的。", "Note: on save the key travels to the host inside the end-to-end encrypted envelope and is stored in the host credential vault (reference OFM_<channel ID>_KEY); it is not kept on the phone. New channels require a key; when editing, blank keeps the current one."),
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 models.forEach { m ->
                     val mid = m.str("id")
@@ -188,20 +187,17 @@ private fun ChannelEditDialog(ch: JsonObject?, onDismiss: () -> Unit, onSaved: (
                 saving = true
                 scope.launch {
                     try {
-                        val r = api.channelSave(id, name.trim(), protocol, baseUrl.trim(), models.filter { it.str("id") in selected }.map {
+                        api.channelSave(id, name.trim(), protocol, baseUrl.trim(), models.filter { it.str("id") in selected }.map {
                             jsonOf("id" to it.str("id"), "name" to it.strOrNull("name"), "contextWindow" to it.longOrNull("contextWindow"),
                                 "maxTokens" to it.longOrNull("maxTokens"), "vision" to it.boolOrNull("vision"))
-                        })
-                        toast(ctx, L.t("已保存", "Saved")); onSaved()
-                        val cid = r.o("channel").str("id").ifBlank { id ?: "" }
-                        if (cid.isNotBlank()) keyGuide = cid else onDismiss()
+                        }, apiKey = apiKey)
+                        toast(ctx, L.t("已保存", "Saved")); onSaved(); onDismiss()
                     } catch (e: Exception) { toast(ctx, e.userText()) }
                     saving = false
                 }
-            }, enabled = !saving && name.isNotBlank() && baseUrl.isNotBlank() && selected.isNotEmpty()) { Text(L.t("保存", "Save")) }
+            }, enabled = !saving && name.isNotBlank() && baseUrl.isNotBlank() && selected.isNotEmpty() && (id != null || apiKey.isNotBlank())) { Text(L.t("保存", "Save")) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(L.t("取消", "Cancel")) } })
-    keyGuide?.let { cid -> KeyGuideDialog(cid, apiKey) { keyGuide = null; onDismiss() } }
     if (manual) InputDialog(L.t("添加模型 ID", "Add model ID"), onDismiss = { manual = false }) { mid ->
         val t = mid.trim()
         if (t.isNotEmpty() && models.none { it.str("id") == t }) { models += jsonOf("id" to t, "name" to t); selected += t }
@@ -369,28 +365,6 @@ private fun ChannelsFallback(err: String, cause: Throwable?, onRetry: () -> Unit
             }
         }
     }
-}
-
-/** 保存后告诉用户怎样把 Key 配到电脑上（契约不经手机传 Key）。 */
-@Composable
-private fun KeyGuideDialog(channelId: String, key: String, onDone: () -> Unit) {
-    val ctx = LocalContext.current
-    val ref = credentialRefOf(channelId)
-    val line = "$ref=" + key.ifBlank { L.t("<你的 API Key>", "<your API key>") }
-    AlertDialog(onDismissRequest = onDone, icon = { Icon(Icons.Default.Key, null) }, title = { Text(L.t("还差一步：把 Key 配到电脑上", "One more step: configure the key on the computer")) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(L.t("渠道已保存（ID：$channelId）。电脑上的 DSH 会按环境变量名 $ref 读取这条渠道的 Key：", "Channel saved (ID: $channelId). DSH on the computer reads this channel's key from the environment variable $ref:"), style = MaterialTheme.typography.bodySmall)
-                FixStepsView(HostHint("", "", listOf(
-                    FixStep(L.t("在运行 DSH 的电脑上，把下面这一行追加到 DSH 数据目录的 .env 文件（默认 ~/.dsh/.env；自定义了 DSH_HOME 就放在那个目录下）：", "On the computer running DSH, append this line to the .env file in the DSH data directory (default ~/.dsh/.env; if you set DSH_HOME, put it there):"), line),
-                    FixStep(L.t("重启 DSH（.env 只在启动时读取）。", "Restart DSH (.env is only read at startup).")),
-                    FixStep(L.t("回到这里编辑渠道，点「获取模型清单」，这次由宿主代取，说明 Key 已生效。", "Come back, edit the channel and tap Fetch model list; if the host fetches it this time, the key is working.")),
-                )))
-                if (key.isNotBlank()) Text(L.t("复制的这一行含明文 Key，请只粘贴到你自己的电脑上。", "The copied line contains the key in plain text; paste it only on your own computer."), style = MaterialTheme.typography.labelSmall, color = DshColors.warn)
-            }
-        },
-        confirmButton = { TextButton(onClick = { copyText(ctx, L.t("Key 配置", "Key setup"), line); toast(ctx, L.t("已复制", "Copied")); onDone() }) { Text(L.t("复制这一行", "Copy this line")) } },
-        dismissButton = { TextButton(onClick = onDone) { Text(L.t("完成", "Done")) } })
 }
 
 /**

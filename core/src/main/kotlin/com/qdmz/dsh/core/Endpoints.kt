@@ -259,8 +259,8 @@ class DshApi(val client: ApiClient) {
     suspend fun modelMetaApply(body: JsonObject) = post("/model-meta/apply", body)
     suspend fun channels() = get("/channels")
     suspend fun channelDiscover(id: String?, protocol: String, baseUrl: String) = post("/channels/discover", jsonOf("id" to id?.ifBlank { null }, "protocol" to protocol, "baseUrl" to baseUrl))
-    suspend fun channelSave(id: String?, name: String, protocol: String, baseUrl: String, models: List<JsonObject>) =
-        post("/channels/save", jsonOf("id" to id?.ifBlank { null }, "name" to name, "protocol" to protocol, "baseUrl" to baseUrl, "models" to models))
+    suspend fun channelSave(id: String?, name: String, protocol: String, baseUrl: String, models: List<JsonObject>, apiKey: String? = null) =
+        post("/channels/save", channelSaveBody(id, name, protocol, baseUrl, models, apiKey))
     suspend fun channelDelete(id: String) = post("/channels/delete", jsonOf("id" to id))
     /**
      * DeepSeek 账号（只读）。宿主强制要求 version / locale / timezoneOffsetSeconds 三个查询参数
@@ -364,6 +364,14 @@ class DshApi(val client: ApiClient) {
         client.request(method, API_PREFIX + endpoint, query, null, if (method == "GET") null else (body ?: JsonObject(emptyMap())))
 
     companion object {
+        /**
+         * /channels/save 请求体。宿主契约：新建（无 id）必须带 apiKey，宿主写入凭据库；
+         * 编辑留空 = 沿用原 Key（不带字段，绝不发空串覆盖）。v1.1.11 前 App 从不发 apiKey，
+         * 新建自建渠道/导入为自建恒被宿主 400「API Key 不能为空」拒绝——自定义模型保存不了的根因。
+         */
+        fun channelSaveBody(id: String?, name: String, protocol: String, baseUrl: String, models: List<JsonObject>, apiKey: String?) =
+            jsonOf("id" to id?.ifBlank { null }, "name" to name, "protocol" to protocol, "baseUrl" to baseUrl,
+                "apiKey" to apiKey?.trim()?.ifBlank { null }, "models" to models)
         fun textBlock(text: String) = buildJsonObject { put("type", "text"); put("text", text) }
         fun imageBlock(mediaType: String, base64: String?, uploadId: String?, name: String?) = jsonOf(
             "type" to "image", "mediaType" to mediaType, "data" to base64, "uploadId" to uploadId, "name" to name)

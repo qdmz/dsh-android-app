@@ -11,6 +11,12 @@ Start with the **[beginner guide](docs/beginner-guide.en.md)**: deploy the host
 ([Linux one-click script](scripts/install-linux.sh) / [Windows one-click script](scripts/install-windows.ps1))
 → install the app → pair by scan or album import → FAQ.
 
+## v1.1.12 Custom model / custom channel save fix
+
+- **Root cause**: the host contract `/channels/save` requires `apiKey` when creating a channel (stored in the host credential vault), but the app never sent that field and even labelled the key optional, so creating a custom channel or importing one was always rejected with "API Key must not be empty" — adding a custom model could not be saved (editing existing channels was unaffected).
+- **Fix**: the entered key is sent to the host inside the end-to-end encrypted envelope and stored in its credential vault; a key is required for new channels (Save stays disabled without one), blank when editing keeps the current key. The post-save "configure the key in .env manually" guide is removed.
+- Other write paths (pairing, settings, favorites, extensions, file export, sync tickets) were audited; no similar missing contract field was found.
+
 ## v1.1.11 Security & compliance fixes (review remediation)
 
 - **Release signing**: a release build without the release key now fails outright instead of falling back to the debug key (CI release signing unchanged).
