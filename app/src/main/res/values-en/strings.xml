@@ -5,4 +5,5 @@
     <string name="widget_name">DSH sessions</string>
     <string name="widget_desc">Host status and recent sessions; tap to open</string>
     <string name="widget_open">Open DSH</string>
+    <string name="process_text_label">Send to DSH</string>
 </resources>

@@ -38,7 +38,7 @@ jobs:
         run: |
           REF="${{ github.event.inputs.release_tag }}"
           if [ -z "$REF" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then REF="${GITHUB_REF#refs/tags/}"; fi
-          if [ -n "$REF" ]; then NAME="${REF#v}"; else NAME="1.1.8"; fi
+          if [ -n "$REF" ]; then NAME="${REF#v}"; else NAME="1.1.11"; fi
           echo "tag=$REF" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "DSH_VERSION_NAME=$NAME" >> "$GITHUB_ENV"
@@ -61,6 +61,9 @@ jobs:
       - name: Unit tests (protocol vectors, pairing, envelopes)
         run: ./gradlew --no-daemon :core:test :app:testReleaseUnitTest
 
+      - name: Lint release (Error severity blocks the build)
+        run: ./gradlew --no-daemon :app:lintRelease
+
       - name: Decode signing keystore
         id: sign
         env:
@@ -78,7 +81,7 @@ jobs:
             echo "使用仓库 Secrets 中的发布密钥签名"
             echo "signed=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::未配置 DSH_KEYSTORE_BASE64，本次构建使用临时 debug 密钥签名（只作 Artifact，不发布 Release）"
+            echo "::error::未配置 DSH_KEYSTORE_BASE64：release 构建需要正式签名密钥，不再回落 debug 签名，下一步 assembleRelease 将直接报错"
           fi
 
       - name: Build release APK

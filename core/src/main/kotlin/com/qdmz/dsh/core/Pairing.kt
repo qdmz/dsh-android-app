@@ -48,6 +48,9 @@ object Pairing {
         fun push(url: String?, kind: String) {
             val u = url?.trim()?.trimEnd('/') ?: return
             if (u.isEmpty() || !seen.add(u)) return
+            // 明文策略：二维码里的候选是用户扫码确认的配对主机（https 域名 / 局域网 IP / 服务商 http 线路），
+            // 明文对配对主机放行；但协议非 http(s) 或地址带账号密码的候选一律丢弃。
+            if (!CleartextPolicy.isAllowedHostUrl(u, pairedCandidate = true)) return
             out += ConnectCandidate(u, kind)
         }
         invite.lanUrls?.forEach { push(it, "lan") }
@@ -129,6 +132,8 @@ object Pairing {
             val merged = candidates.toMutableList()
             for (u in opened.strs("lanUrls")) {
                 val url = u.trimEnd('/')
+                // 宿主回包补的局域网地址按非配对候选校验：明文只放私网/本机，防宿主注入公网明文线路
+                if (!CleartextPolicy.isAllowedHostUrl(url, pairedCandidate = false)) continue
                 if (merged.none { it.url == url }) merged += ConnectCandidate(url, "lan")
             }
             val serverTime = opened.long("serverTime")

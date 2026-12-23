@@ -165,6 +165,12 @@ class ApiClient(
         for (step in 0 until total) {
             val idx = (s.activeCandidate + step) % total
             val base = s.candidates[idx].url
+            // 明文策略（CleartextPolicy）：会话候选是配对时登记的地址，明文只对这类配对主机放行；
+            // 协议不是 http(s) 或地址带账号密码的候选直接跳过，不发请求。
+            if (!CleartextPolicy.isAllowedHostUrl(base, pairedCandidate = true)) {
+                lastErr = Tr.t("$base: 地址不合规，已跳过", "$base: address not allowed, skipped")
+                continue
+            }
             try {
                 val r = block(idx, base)
                 if (idx != session.activeCandidate) updateSession(session.copy(activeCandidate = idx))

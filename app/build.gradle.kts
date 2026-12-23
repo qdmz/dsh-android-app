@@ -24,8 +24,8 @@ android {
         applicationId = "com.qdmz.dsh"
         minSdk = 26
         targetSdk = 35
-        versionCode = (System.getenv("DSH_VERSION_CODE") ?: "29").toInt()
-        versionName = System.getenv("DSH_VERSION_NAME") ?: "1.1.10"
+        versionCode = (System.getenv("DSH_VERSION_CODE") ?: "30").toInt()
+        versionName = System.getenv("DSH_VERSION_NAME") ?: "1.1.11"
         resourceConfigurations += listOf("zh-rCN", "en")
     }
 
@@ -55,7 +55,10 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // v1.1.11：release 只认正式密钥，绝不回落 debug 签名（回落会产出能装但升不了级的包）。
+            // 无正式密钥时 signingConfig 为空，由下方任务守卫在打包前直接报错；
+            // 单元测试 / lint 不打包，不受影响（CI 在 assembleRelease 前注入 Secrets 密钥）。
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
@@ -95,8 +98,27 @@ android {
         }
     }
     lint {
-        abortOnError = false
-        checkReleaseBuilds = false
+        // v1.1.11：release lint 的 Error 级问题直接拦截构建（Warning 不拦）
+        abortOnError = true
+        checkReleaseBuilds = true
+    }
+}
+
+// release 打包守卫：没有正式密钥（DSH_KEYSTORE_FILE 指向的文件 + 三个密码/别名环境变量）
+// 就直接失败，不产出 debug 签名或未签名的 release 包。只拦打包类任务，
+// testReleaseUnitTest / lintRelease 等不打包的任务照常可跑。
+val releaseSigningReady = keystorePath != null && file(keystorePath).exists() &&
+    !System.getenv("DSH_KEYSTORE_PASSWORD").isNullOrEmpty() &&
+    !System.getenv("DSH_KEY_ALIAS").isNullOrEmpty() &&
+    !System.getenv("DSH_KEY_PASSWORD").isNullOrEmpty()
+tasks.configureEach {
+    if (name in setOf("assembleRelease", "bundleRelease", "packageRelease", "signReleaseBundle")) {
+        doFirst {
+            if (!releaseSigningReady) throw GradleException(
+                "release 构建缺少正式签名密钥：请设置 DSH_KEYSTORE_FILE（密钥文件路径）、" +
+                    "DSH_KEYSTORE_PASSWORD、DSH_KEY_ALIAS、DSH_KEY_PASSWORD。" +
+                    "为避免产出 debug 签名包，构建已中止（本地调试请用 assembleDebug）。")
+        }
     }
 }
 

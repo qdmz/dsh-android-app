@@ -12,6 +12,16 @@
 
 第一次用？看 **[新手使用指南](docs/beginner-guide.md)**：服务器部署（[Linux 一键脚本](scripts/install-linux.sh) / [Windows 一键脚本](scripts/install-windows.ps1)）→ 手机装 App → 扫码/相册导入配对 → 常见问题。
 
+## v1.1.11 安全与合规修复（审查整改）
+
+- **release 签名**：无正式密钥时 release 构建直接报错，不再回落 debug 签名（CI 正式签名路径不变）。
+- **扩展页**：WebView 改经 WebViewAssetLoader 虚拟 https 源加载（每扩展一个子域名隔离），关闭 `allowFileAccess` / `allowContentAccess`，跳出本扩展源的导航拦截；bridge 的 fetch 只允许访问本扩展自己的 service（slug 或清单声明的 service），越界回绝。旧安装的扩展重新安装一次可刷新 service 白名单。
+- **明文 HTTP 收紧**：去掉清单里的 `usesCleartextTraffic` 全放行；系统配置表达不了局域网地址段与动态配对主机，改由代码层校验（`CleartextPolicy`）——宿主连接只允许 https 任意主机、http 仅私网/本机/内网名或配对登记的候选地址，公网明文不发请求。局域网 IP 与 https 域名配对不受影响。
+- **更新校验**：APK 的 SHA-256 固定从 api.github.com 的资产 digest 获取，不再从第三方镜像取校验文件或 latest.json 里的 sha256；取不到校验值就中止下载。镜像仍可用来下载 APK 本体。
+- **隐私政策**：新增 [docs/privacy-policy.md](docs/privacy-policy.md)（中英，与鸿蒙共用同一口径），关于页加入口。
+- **lint**：release lint 的 Error 级问题拦截构建，CI 新增 lintRelease 步骤。
+- 暂缓：商店分渠道包、specialUse 前台服务 Play 声明、security-crypto 迁移（后续版本处理）。
+
 ## v1.1.10 DeepSeek 账号余额显示修复
 
 - 「模型与渠道 → DeepSeek 账号」的充值/赠送余额此前把宿主返回的原始十进制字符串直接拼上 ¥ 显示，会出现 `¥0E-16`、`¥1.00000000`。现统一格式化为保留 2 位的货币金额（`¥0.00`、`¥1.00`）。

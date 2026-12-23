@@ -5,4 +5,5 @@
     <string name="widget_name">DSH 会话</string>
     <string name="widget_desc">显示当前电脑的连接状态和最近会话，点按打开</string>
     <string name="widget_open">打开 DSH 查看</string>
+    <string name="process_text_label">发送到 DSH</string>
 </resources>

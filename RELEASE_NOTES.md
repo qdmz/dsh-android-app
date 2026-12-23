@@ -1,3 +1,27 @@
+## DSH 移动端 v1.1.11（versionCode: 30）· 安全与合规修复（审查整改）
+
+**中文**
+
+- **release 签名**：没有正式密钥时 release 构建直接报错，不再回落 debug 签名（避免产出能装但升不了级的包）；CI 正式签名路径不变。
+- **扩展页**：WebView 改经 WebViewAssetLoader 虚拟 https 源加载（每扩展一个子域名、源隔离），关闭 allowFileAccess / allowContentAccess，跳出本扩展源的导航拦截；bridge 的 fetch 只允许访问本扩展自己的 service（slug 或安装清单声明的 service），访问其它服务的请求直接回绝。v1.1.11 之前装的扩展重新安装一次可刷新 service 白名单。
+- **明文 HTTP 收紧**：去掉清单 `usesCleartextTraffic` 全放行。系统网络安全配置表达不了局域网地址段（CIDR）与配对时才知道的宿主地址，改由代码层校验：宿主连接只允许 https 任意主机、http 仅私网/本机/内网名或配对二维码与已配对会话登记的候选地址；公网明文地址不发请求。局域网 IP、https 域名配对不受影响；内置浏览器里用户自己输入的 http 网址仍可打开。
+- **更新校验**：APK 的 SHA-256 固定从 api.github.com 的 Release 资产 digest 获取，不再从第三方镜像取 .sha256 校验文件或 latest.json 里的 sha256；取不到校验值就中止下载，绝不无校验安装。下载线路镜像仍可用来下 APK 本体。
+- **隐私政策**：新增 docs/privacy-policy.md（中英双语，覆盖相机/麦克风/通知/生物识别/配对数据/端到端加密/不收集不出售，与鸿蒙共用同一口径），关于页（抽屉「关于」与设置）加入口。
+- **lint**：release lint 的 Error 级问题拦截构建，CI 新增 lintRelease。
+- **双语**：划词入口「发送到 DSH」标签走字符串资源中英双语（界面文案此前已全部走双语机制，本版复核确认）。
+- 暂缓（后续版本）：商店分渠道包、specialUse 前台服务的 Play 声明、security-crypto 迁移。
+
+**English**
+
+- **Release signing**: without the release key a release build now fails outright instead of falling back to the debug key; CI release signing is unchanged.
+- **Extensions**: the WebView loads through a WebViewAssetLoader virtual HTTPS origin (one subdomain per extension), with allowFileAccess / allowContentAccess off and off-origin navigation blocked; bridge fetch may only reach the extension's own service (slug or catalog-declared), other targets are refused. Reinstall extensions installed before v1.1.11 once to refresh their service allowlist.
+- **Cleartext HTTP tightened**: the blanket `usesCleartextTraffic` flag is removed. The system network security config cannot express LAN ranges (CIDR) or hosts known only at pairing time, so enforcement moved to code: HTTPS anywhere, HTTP only to private/local/intranet hosts or candidates registered by the pairing QR / paired session; public cleartext is never requested. LAN-IP and HTTPS-domain pairing are unaffected; http URLs you type into the built-in browser still open.
+- **Update verification**: the APK SHA-256 comes only from the api.github.com release asset digest — never from a mirror's .sha256 file or a mirrored latest.json. If no checksum can be fetched the download aborts; mirrors may still serve the APK itself.
+- **Privacy policy**: new docs/privacy-policy.md (Chinese/English; camera/microphone/notifications/biometrics/pairing data/E2EE/no collection or sale; same wording as HarmonyOS), linked from About.
+- **Lint**: Error-severity release lint issues block the build; CI runs lintRelease.
+- **i18n**: the "Send to DSH" clip-entry label now uses bilingual string resources (UI copy already went through the bilingual mechanism; re-verified this release).
+- Deferred: store channel builds, the specialUse foreground-service Play declaration, security-crypto migration.
+
 ## DSH 移动端 v1.1.10（versionCode: 29）· DeepSeek 账号余额显示修复
 
 **中文**

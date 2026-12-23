@@ -194,6 +194,8 @@ fun AboutGroups() {
             LinkRow(Icons.Default.Dns, L.t("服务器扩展包说明（凭据 / 连接器 / 终端 / Agent 协作群 / 服务器浏览器）", "Server companion guide (credentials, connectors, terminal, agent groups, server browser)"), com.qdmz.dsh.core.DshCompanion.DOCS_URL)
             RowDivider()
             LinkRow(Icons.Default.Forum, L.t("渠道插件 dsh-mobile-channels（飞书 / 企业微信等）", "Channels plugin dsh-mobile-channels (Feishu, WeCom, …)"), CHANNELS_URL)
+            RowDivider()
+            LinkRow(Icons.Default.PrivacyTip, L.t("隐私政策", "Privacy policy"), PRIVACY_URL)
         }
         // v1.1.7 合规：投诉举报渠道与 AI 内容标识说明（与 AI 安全评估报告 2.5 / 2.7 一致）
         SettingsGroup(L.t("投诉举报", "Complaints & reports")) {
@@ -222,6 +224,7 @@ fun AboutScreen() {
 }
 
 const val PROJECT_URL = "https://github.com/qdmz/dsh-android-app"
+const val PRIVACY_URL = "https://github.com/qdmz/dsh-android-app/blob/main/docs/privacy-policy.md"
 const val CHANNELS_URL = "https://github.com/qdmz/dsh-mobile-channels"
 const val REPORT_EMAIL = "qdmzhost@gmail.com"
 const val REPORT_ISSUES_URL = "https://github.com/qdmz/dsh-android-app/issues"

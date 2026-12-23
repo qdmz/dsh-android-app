@@ -4,8 +4,10 @@ import com.qdmz.dsh.ui.L
 
 import android.annotation.SuppressLint
 import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.webkit.WebViewAssetLoader
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -35,10 +37,14 @@ import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
 /**
- * 扩展页宿主：从宿主 extension/catalog 拉清单，整包 zip 下载到手机本地（sha256 核对后解包），
- * WebView 以 file:// 打开 index.html；bridge 按作者文档约定：
- * 页面发 window.ReactNativeWebView.postMessage(JSON)，kind=fetch/action/close/toast。
- * fetch 经宿主 extension/data 代取（只到登记过的服务），不注入任何凭据。
+ * 扩展页宿主：从宿主 extension/catalog 拉清单，整包 zip 下载到手机本地（sha256 核对后解包）。
+ * v1.1.11 起 WebView 不再以 file:// 打开：经 WebViewAssetLoader 把扩展目录映射到
+ * 虚拟 https 源（每扩展一个子域名，源隔离），allowFileAccess / allowContentAccess 全关，
+ * 页面只能读自己包里的文件；跳出本扩展源的导航一律拦截。
+ * bridge 按作者文档约定：页面发 window.ReactNativeWebView.postMessage(JSON)，
+ * kind=fetch/action/close/toast。fetch 经宿主 extension/data 代取，但只允许访问
+ * 本扩展自己的 service（slug 或安装时清单声明的 service），越界目标直接回绝；
+ * 不注入任何凭据。
  */
 @Composable
 fun ExtensionsScreen() {
@@ -140,6 +146,16 @@ suspend fun installExtension(ctx: android.content.Context, api: DshApi, pkg: Jso
             }
             if (!File(tmp, "index.html").exists())
                 throw IllegalStateException(L.t("扩展包缺 index.html", "Extension package has no index.html"))
+            // 记录本扩展被允许访问的 service（bridge fetch 白名单）：slug 本身 +
+            // 清单里声明的 service / services / hostData.service(s)。没声明的只认 slug。
+            val services = linkedSetOf(slug)
+            pkg.str("service").takeIf { it.isNotBlank() }?.let { services += it }
+            services += pkg.strs("services").filter { it.isNotBlank() }
+            pkg.o("hostData")?.let { hd ->
+                hd.str("service").takeIf { it.isNotBlank() }?.let { services += it }
+                services += hd.strs("services").filter { it.isNotBlank() }
+            }
+            File(tmp, ".dsh-services.txt").writeText(services.joinToString("\n"))
             dir.deleteRecursively()
             dir.parentFile?.mkdirs()
             if (!tmp.renameTo(dir)) { tmp.copyRecursively(dir, overwrite = true); tmp.deleteRecursively() }
@@ -159,15 +175,44 @@ fun ExtensionPageScreen(r: Route.ExtensionPage) {
     val dark = MaterialTheme.colorScheme.background.let { (0.299 * it.red + 0.587 * it.green + 0.114 * it.blue) < 0.5 }
     val colors = MaterialTheme.colorScheme
     val index = remember(r.url) { extensionDir(ctx, r.url).resolve("index.html") }
+    // 本扩展允许访问的 service 白名单（安装时写入；旧安装没有记录时只认 slug，重新安装后刷新）
+    val allowedServices = remember(r.url) {
+        val f = extensionDir(ctx, r.url).resolve(".dsh-services.txt")
+        val listed = if (f.exists()) f.readLines().map { it.trim() }.filter { it.isNotEmpty() } else emptyList()
+        (listed + r.url).toSet()
+    }
+    // 每扩展一个虚拟 https 子域名：源隔离，localStorage / 相对路径都出不了自己的包
+    val assetDomain = remember(r.url) {
+        val safe = r.url.lowercase().replace(Regex("[^a-z0-9-]"), "-").trim('-').ifBlank { "ext" }
+        "$safe.appassets.androidplatform.net"
+    }
     ScreenScaffold(r.title, r.url) { pad ->
         if (!index.exists()) Box(Modifier.padding(pad)) {
             EmptyBox(L.t("扩展包不在手机上，回扩展页列表重新安装。", "Package not on this phone; reinstall from the extensions list."), Icons.Default.Widgets)
         } else AndroidView(factory = { c ->
+            val assetLoader = WebViewAssetLoader.Builder()
+                .setDomain(assetDomain)
+                .addPathHandler("/", WebViewAssetLoader.InternalStoragePathHandler(c, extensionDir(c, r.url)))
+                .build()
             WebView(c).apply {
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
-                settings.allowFileAccess = true
+                // 虚拟 https 加载后不再需要任何本地文件权限：全关，页面读不到包外文件
+                settings.allowFileAccess = false
+                settings.allowContentAccess = false
+                @Suppress("DEPRECATION")
+                settings.allowFileAccessFromFileURLs = false
+                @Suppress("DEPRECATION")
+                settings.allowUniversalAccessFromFileURLs = false
                 webViewClient = object : WebViewClient() {
+                    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
+                        assetLoader.shouldInterceptRequest(request.url)
+
+                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                        // 只许在本扩展的虚拟源内导航；跳外站 / file:// / 其它 scheme 一律拦下
+                        val u = request.url
+                        return !(u.scheme == "https" && u.host == assetDomain)
+                    }
                     override fun onPageFinished(view: WebView, url: String) {
                         val theme = if (dark) "dark" else "light"
                         fun hex(col: androidx.compose.ui.graphics.Color) = "#%06x".format(col.toArgb() and 0xFFFFFF)
@@ -199,8 +244,18 @@ fun ExtensionPageScreen(r: Route.ExtensionPage) {
                                 val id = msg.str("id")
                                 scope.launch {
                                     val reply = try {
-                                        val res = api?.extensionData(msg.str("service"), msg.str("path"),
-                                            msg.str("method").ifBlank { "GET" },
+                                        // 只许访问本扩展自己的 service：越界（别的扩展/插件的服务）直接回绝，不转发
+                                        val service = msg.str("service")
+                                        if (service !in allowedServices)
+                                            throw IllegalStateException(L.t("扩展只能访问自己的服务（$service 不在本扩展白名单内）", "Extensions may only access their own service ($service is not in this extension's allowlist)"))
+                                        val path = msg.str("path")
+                                        if (path.contains("://") || path.startsWith("//") || path.contains('\\') ||
+                                            path.split('/').any { it == ".." })
+                                            throw IllegalStateException(L.t("扩展请求路径不合规", "Extension request path not allowed"))
+                                        val method = msg.str("method").ifBlank { "GET" }.uppercase()
+                                        if (method !in setOf("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"))
+                                            throw IllegalStateException(L.t("扩展请求方法不合规", "Extension request method not allowed"))
+                                        val res = api?.extensionData(service, path, method,
                                             msg.strOrNull("body"), msg.strOrNull("contentType"))
                                             ?: throw IllegalStateException("not connected")
                                         jsonOf("id" to id, "ok" to true, "payload" to res)
@@ -231,7 +286,7 @@ fun ExtensionPageScreen(r: Route.ExtensionPage) {
                         }
                     }
                 }, "ReactNativeWebView")
-                loadUrl("file://" + index.absolutePath)
+                loadUrl("https://$assetDomain/index.html")
             }
         }, modifier = Modifier.fillMaxSize().padding(pad))
     }

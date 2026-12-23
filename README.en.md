@@ -11,6 +11,16 @@ Start with the **[beginner guide](docs/beginner-guide.en.md)**: deploy the host
 ([Linux one-click script](scripts/install-linux.sh) / [Windows one-click script](scripts/install-windows.ps1))
 → install the app → pair by scan or album import → FAQ.
 
+## v1.1.11 Security & compliance fixes (review remediation)
+
+- **Release signing**: a release build without the release key now fails outright instead of falling back to the debug key (CI release signing unchanged).
+- **Extensions**: the WebView now loads via a WebViewAssetLoader virtual HTTPS origin (one subdomain per extension), with `allowFileAccess` / `allowContentAccess` off and navigation outside the extension's origin blocked; bridge fetch may only reach the extension's own service (its slug or a service declared in the catalog) — anything else is refused. Reinstall an extension once to refresh its service allowlist.
+- **Cleartext HTTP tightened**: the blanket `usesCleartextTraffic` manifest flag is gone. The system config cannot express LAN ranges or dynamic paired hosts, so the check lives in code (`CleartextPolicy`): host connections allow HTTPS anywhere, HTTP only to private/local/intranet hosts or registered pairing candidates; public cleartext is never requested. LAN-IP and HTTPS-domain pairing are unaffected.
+- **Update verification**: the APK SHA-256 now comes only from the api.github.com asset digest, never from a third-party mirror's checksum file or a mirrored latest.json; if no checksum can be fetched, the download aborts. Mirrors may still serve the APK itself.
+- **Privacy policy**: new [docs/privacy-policy.md](docs/privacy-policy.md) (Chinese/English, same wording as HarmonyOS), linked from the About screen.
+- **Lint**: Error-severity release lint issues now block the build; CI runs lintRelease.
+- Deferred: store-specific channel builds, the specialUse foreground-service Play declaration, and the security-crypto migration.
+
 ## v1.1.10 DeepSeek account balance display fix
 
 - Topped-up / granted balances on "Models & channels → DeepSeek account" used to show the host's raw decimal string after the ¥ sign (`¥0E-16`, `¥1.00000000`). They are now formatted as currency with 2 decimals (`¥0.00`, `¥1.00`).

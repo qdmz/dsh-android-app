@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 局域网直连常是 http://192.168.x.x：链路本身已有 v2 端到端加密（AES-256-GCM + HMAC 签名），故放行明文传输层 -->
+<!--
+  明文 HTTP（v1.1.11 收紧说明）：
+  宿主连接有两种形态：https 域名（中转/直连）与局域网 IP 直连（http://192.168.x.x，
+  链路本身有 v2 端到端加密信封 AES-256-GCM + HMAC 签名）。
+  Android 的 network-security-config 只能按域名放行，表达不了局域网地址段（CIDR）
+  和配对时才知道的宿主地址；在这里把明文全关会直接打断局域网配对。
+  因此配置层保留明文通道，放行判定收紧到代码层 core/CleartextPolicy：
+  App 自己发起的宿主连接只允许 https 任意主机、http 仅私网/本机/内网名或
+  配对二维码与已配对会话登记的候选地址；公网明文地址一律不发请求。
+  内置浏览器里用户自己输入的 http 网址仍可打开（浏览器本职，用户主动行为）。
+-->
 <network-security-config>
     <base-config cleartextTrafficPermitted="true">
         <trust-anchors><certificates src="system" /></trust-anchors>
