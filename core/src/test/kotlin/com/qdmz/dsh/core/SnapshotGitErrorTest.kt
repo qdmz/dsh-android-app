@@ -1,0 +1,32 @@
+package com.qdmz.dsh.core
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** v1.1.13 快照 / Git 拉取：四类 pull 错误码友好中文 + 旧宿主 404 降级识别。 */
+class SnapshotGitErrorTest {
+    private fun err(status: Int, code: String, endpoint: String) =
+        ApiError(status, code, "host said so").apply { this.endpoint = endpoint }
+
+    @Test fun pullErrorCodesAreFriendlyChinese() {
+        assertTrue(err(409, "DIRTY", "/git/pull").userText().contains("未提交"))
+        assertTrue(err(409, "NO_UPSTREAM", "/git/pull").userText().contains("上游"))
+        assertTrue(err(409, "DIVERGED", "/git/pull").userText().contains("分叉"))
+        assertTrue(err(409, "AUTH_FAILED", "/git/pull").userText().contains("认证失败"))
+    }
+
+    @Test fun oldHost404Degrades() {
+        val snap = err(404, "", "/snapshots/list")
+        assertTrue(snap.isOldHostFeature)
+        assertTrue(snap.userText().contains("宿主版本过旧"))
+        val pull = err(404, "not-found", "/git/pull")
+        assertTrue(pull.isOldHostFeature)
+        assertTrue(pull.userText().contains("宿主版本过旧"))
+    }
+
+    @Test fun other404IsNotOldHost() {
+        assertFalse(err(404, "", "/session/file").isOldHostFeature)
+        assertFalse(err(409, "DIRTY", "/git/pull").isOldHostFeature)
+    }
+}

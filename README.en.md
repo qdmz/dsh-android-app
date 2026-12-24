@@ -11,6 +11,12 @@ Start with the **[beginner guide](docs/beginner-guide.en.md)**: deploy the host
 ([Linux one-click script](scripts/install-linux.sh) / [Windows one-click script](scripts/install-windows.ps1))
 → install the app → pair by scan or album import → FAQ.
 
+## v1.1.13 Workspace snapshots & rollback + Git pull
+
+- **Snapshots** (new "Snapshots" entry in the drawer's Work group; also reachable from a workspace's menu): pick a workspace to see its snapshots (newest first, auto/manual tag, time, file count), take one manually (optional label), diff a snapshot against the current workspace (file list A/M/D/R with +/- counts; tap a file for the line diff), and roll back in one tap (with confirmation explaining that files added since will be deleted and a pre-rollback snapshot is taken automatically). The automatic-snapshot switch and keep count (1–200, default on/20) are settable on the page; manual snapshots are never auto-deleted. Snapshots live in a shadow git repo on the host, never touching the workspace's own `.git`, and work for non-git workspaces too; automatic snapshots are taken before a message is sent from the phone.
+- **Git pull**: a Pull button on the Git Changes tab, fast-forward only, never an automatic merge; it reports "already up to date" or how many files were updated. Dirty tree / no upstream / diverged / remote auth failure each get an actionable message.
+- **Old-host degradation**: when the mobile plugin on the computer doesn't have the snapshot / Git pull endpoints yet (404), the app says the host version is too old and how to upgrade, without crashing; everything else keeps working.
+
 ## v1.1.12 Custom model / custom channel save fix
 
 - **Root cause**: the host contract `/channels/save` requires `apiKey` when creating a channel (stored in the host credential vault), but the app never sent that field and even labelled the key optional, so creating a custom channel or importing one was always rejected with "API Key must not be empty" — adding a custom model could not be saved (editing existing channels was unaffected).

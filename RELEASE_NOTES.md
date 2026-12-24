@@ -1,3 +1,17 @@
+## DSH 移动端 v1.1.13（versionCode: 32）· 工作区快照与回滚 + Git 拉取
+
+**中文**
+
+- 抽屉「工作」组新增「快照」（工作区菜单也可直达）：快照列表（新→旧、自动/手动、时间、文件数）、手动打快照（可加标签）、与当前工作区对比（文件清单 + 点文件看行级 diff）、一键回滚（二次确认；回滚前自动打点，误滚可再滚回；快照后新增文件会被删）。自动快照开关与保留数（1–200，默认开/20）页内可设，手动快照永不自动删。快照存宿主影子 git 仓库，不碰工作区自己的 `.git`，非 git 工作区也能用；自动快照在从手机发送消息前打点。
+- Git 页「变更」新增「拉取」：只做 fast-forward、绝不自动合并；脏工作区 / 无上游 / 分叉 / 远端认证失败给中文可照做提示。
+- 旧宿主没有快照 / Git 拉取接口时（404）提示「宿主版本过旧」并说明升级方法，不崩溃。
+
+**English**
+
+- New "Snapshots" entry in the drawer's Work group (also in a workspace's menu): snapshot list (newest first, auto/manual, time, file count), manual snapshots (optional label), diff against the current workspace (file list + per-file line diff), one-tap rollback (confirmation; a pre-rollback snapshot is taken automatically so it can be undone; files added since are deleted). Automatic-snapshot switch and keep count (1–200, default on/20) on the page; manual snapshots are never auto-deleted. Snapshots live in a shadow git repo on the host, never touching the workspace's own `.git`, and work for non-git workspaces; automatic snapshots are taken before sending from the phone.
+- Pull button on the Git Changes tab: fast-forward only, never an automatic merge; dirty tree / no upstream / diverged / remote auth failure get actionable messages.
+- When the host lacks the snapshot / Git pull endpoints (404), the app reports the host version is too old with upgrade guidance instead of crashing.
+
 ## DSH 移动端 v1.1.12（versionCode: 31）· 自定义模型/自建渠道保存修复
 
 **中文**

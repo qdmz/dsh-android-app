@@ -146,6 +146,19 @@ class DshApi(val client: ApiClient) {
     suspend fun gitCheckout(ws: String, repo: String?, branch: String, create: Boolean) =
         post("/git/checkout", gb(ws, repo, "branch" to branch, "create" to if (create) true else null))
     suspend fun gitPush(ws: String, repo: String?) = post("/git/push", gb(ws, repo))
+    /** 拉取上游，只做 fast-forward：{ok, branch, before, after, changedFiles}；脏/无上游/分叉/认证失败回 409 对应 code。 */
+    suspend fun gitPull(ws: String, repo: String?) = post("/git/pull", gb(ws, repo))
+
+    /* ── 工作区快照（影子 git 仓库，不碰工作区自己的 .git；非 git 工作区也能用） ── */
+    suspend fun snapshotsList(ws: String) = get("/snapshots/list", "workspaceId" to ws)
+    suspend fun snapshotCreate(ws: String, label: String?) =
+        post("/snapshots/create", jsonOf("workspaceId" to ws, "label" to label?.trim()?.ifBlank { null }))
+    /** path 为私密参数走 X-Dsh-Params；不带 path 只回文件清单，带 path 另含行级 diff 文本。 */
+    suspend fun snapshotDiff(ws: String, id: String, path: String? = null) =
+        get("/snapshots/diff", "workspaceId" to ws, "id" to id, private = path?.ifBlank { null }?.let { jsonOf("path" to it) })
+    suspend fun snapshotRestore(ws: String, id: String) = post("/snapshots/restore", jsonOf("workspaceId" to ws, "id" to id))
+    suspend fun snapshotConfig(ws: String, autoSnapshot: Boolean? = null, retention: Int? = null) =
+        post("/snapshots/config", jsonOf("workspaceId" to ws, "autoSnapshot" to autoSnapshot, "retention" to retention))
     suspend fun gitPrs(ws: String, repo: String?, state: String) = get("/git/prs", *gq(ws, repo), "state" to state)
     suspend fun gitPrChecks(ws: String, repo: String?, number: Int) = get("/git/pr/checks", *gq(ws, repo), "number" to "$number")
     suspend fun gitPrComments(ws: String, repo: String?, number: Int) = get("/git/pr/comments", *gq(ws, repo), "number" to "$number")

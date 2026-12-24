@@ -21,6 +21,8 @@ sealed interface Route {
     data class Files(val path: String? = null, val sessionId: String? = null, val title: String = L.t("文件", "Files")) : Route
     data class FilePreview(val path: String, val sessionId: String? = null) : Route
     data class Git(val workspaceId: String, val repo: String? = null, val title: String = "Git") : Route
+    /** 工作区快照（v1.1.13）：抽屉顶层入口不带 workspaceId，进页选工作区；工作区菜单进入时直达该工作区。 */
+    data class Snapshots(val workspaceId: String? = null, val title: String = "") : Route
     data object Plugins : Route
     data object Channels : Route
     data object HostSettings : Route

@@ -130,6 +130,20 @@ private fun GitChanges(api: DshApi, ws: String, repo: String?, onChanged: () -> 
                                     busy = false
                                 }
                             }) { Icon(Icons.Default.CloudUpload, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(L.t("推送", "Push")) }
+                            // 拉取只做 fast-forward：脏/无上游/分叉/认证失败由宿主回 code，userText 给中文提示，绝不自动合并。
+                            TextButton(onClick = {
+                                busy = true
+                                scope.launch {
+                                    try {
+                                        val p = api.gitPull(ws, repo)
+                                        toast(ctx, if (p.int("changedFiles") == 0 || p.str("before") == p.str("after"))
+                                            L.t("已是最新（${p.str("branch")}）", "Already up to date (${p.str("branch")})")
+                                        else L.t("已拉取 ${p.str("branch")}：${p.int("changedFiles")} 个文件更新到 ${p.str("after").take(7)}", "Pulled ${p.str("branch")}: ${p.int("changedFiles")} files updated to ${p.str("after").take(7)}"))
+                                        status.reload(true); onChanged()
+                                    } catch (e: Exception) { toast(ctx, e.userText()) }
+                                    busy = false
+                                }
+                            }, enabled = !busy) { Icon(Icons.Default.CloudDownload, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(L.t("拉取", "Pull")) }
                         }
                         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     }

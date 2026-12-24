@@ -76,7 +76,13 @@ class ApiError(val httpStatus: Int, val code: String, message: String, val detai
         code.ifBlank { null },
     ).joinToString(" · ")
 
-    fun userText(): String = when (code) {
+    /** 快照 / Git 拉取是新接口：旧宿主没有注册时回 404，界面降级提示升级宿主，不当普通错误崩。 */
+    val isOldHostFeature: Boolean get() = httpStatus == 404 &&
+        (endpoint.startsWith("/snapshots/") || endpoint == "/git/pull")
+
+    fun userText(): String = when {
+        isOldHostFeature -> Tr.t("宿主版本过旧：电脑上的移动插件还没有快照 / Git 拉取接口，请升级 dsh-mobile-plugin 后重启 DSH 再试", "Host version too old: the mobile plugin on the computer doesn't have the snapshot / Git pull endpoints yet; upgrade dsh-mobile-plugin and restart DSH, then retry")
+        else -> when (code) {
         "e2ee-clock-skew" -> Tr.t("时钟偏差过大，已自动校准并重试", "Clock skew too large; recalibrated and retried")
         "legacy-pairing-retired" -> Tr.t("这张二维码已过期，请重新扫码", "This QR code has expired; please scan again")
         "pair-not-sealed" -> Tr.t("宿主回包不是 v2 密文，已拒绝按明文读取凭据", "The host reply isn't v2 ciphertext; refused to read credentials as plain text")
@@ -93,11 +99,19 @@ class ApiError(val httpStatus: Int, val code: String, message: String, val detai
         "plugin-market-unavailable" -> Tr.t("宿主的插件管理器（pluginManager）当前不可用（${chip}）。常见原因：电脑上的 DSH 没有按 profile 方式启动，或插件管理器没加载 / 仍在启动中；不一定是版本问题。宿主原话：${message ?: ""}", "The host's plugin manager (pluginManager) is unavailable (${chip}). Common causes: DSH on the computer wasn't started with a profile, or the plugin manager isn't loaded / still starting; not necessarily a version issue. Host said: ${message ?: ""}")
         "host-unavailable" -> Tr.t("宿主没有提供这项能力（${chip}）：${message ?: ""}", "The host doesn't provide this capability (${chip}): ${message ?: ""}")
         "catalog-unavailable" -> Tr.t("宿主拉不到社区插件清单（${chip}）。宿主需要能访问 awesome-dsh-plugin.com 或 cdn.jsdelivr.net：${message ?: ""}", "The host can't fetch the community plugin list (${chip}). The host needs access to awesome-dsh-plugin.com or cdn.jsdelivr.net: ${message ?: ""}")
+        // Git 拉取（只做 fast-forward，绝不自动合并）：四类错误给可照做的中文提示，宿主原话在后。
+        "DIRTY" -> Tr.t("工作区有未提交的改动，拉取已停下（不会覆盖你的改动）：先提交或暂存，再拉取。${message ?: ""}", "The working tree has uncommitted changes, so pull stopped (your changes won't be overwritten): commit or stash first, then pull. ${message ?: ""}")
+        "NO_UPSTREAM" -> Tr.t("这条分支还没有上游分支，没法拉取：先在电脑上推送一次建立跟踪，或给分支设置上游。${message ?: ""}", "This branch has no upstream yet, so there's nothing to pull: push once from the computer to set up tracking, or set an upstream for the branch. ${message ?: ""}")
+        "DIVERGED" -> Tr.t("本地与远端已经分叉，拉取已停下（不会自动合并）：回电脑上合并或变基后再试。${message ?: ""}", "Local and remote have diverged, so pull stopped (no automatic merge): merge or rebase on the computer, then retry. ${message ?: ""}")
+        "AUTH_FAILED" -> Tr.t("远端认证失败：电脑上没有可用的远端凭据（SSH 密钥或令牌），回电脑上配好后再拉取。${message ?: ""}", "Remote authentication failed: the computer has no usable remote credential (SSH key or token); set it up on the computer, then pull again. ${message ?: ""}")
+        "DETACHED" -> Tr.t("现在不在任何分支上（游离 HEAD），没法拉取：回电脑上切回一条分支。${message ?: ""}", "Not on any branch (detached HEAD), so pull isn't possible: switch back to a branch on the computer. ${message ?: ""}")
+        "REMOTE_UNAVAILABLE" -> Tr.t("连不上远端仓库：检查电脑的网络与远端地址后再拉取。${message ?: ""}", "Can't reach the remote repository: check the computer's network and remote URL, then pull again. ${message ?: ""}")
         else -> when {
             httpStatus == 504 || httpStatus == 502 -> Tr.t("中转没等到宿主回包（${chip}）：宿主可能正忙或首次加载较慢，请稍后重试。${(message ?: "").take(120)}", "The relay didn't get a reply from the host (${chip}): the host may be busy or slow on first load; please retry later. ${(message ?: "").take(120)}")
             (message ?: "").isBlank() -> Tr.t("请求失败（$chip）", "Request failed ($chip)")
             chip.isNotEmpty() && httpStatus > 0 -> Tr.t("${message}（$chip）", "${message} ($chip)")
             else -> message ?: ""
+        }
         }
     }
 

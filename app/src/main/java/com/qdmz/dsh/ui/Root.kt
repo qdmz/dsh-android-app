@@ -102,6 +102,7 @@ private val drawerItems = listOf(
     DrawerItem("会话", "Sessions", Icons.Default.Forum, Route.Sessions, 0),
     DrawerItem("协作群", "Agent groups", Icons.Default.Groups, Route.Groups, 0),
     DrawerItem("工作区与文件", "Workspaces & files", Icons.Default.Folder, Route.Workspaces, 0),
+    DrawerItem("快照", "Snapshots", Icons.Default.History, Route.Snapshots(), 0),
     DrawerItem("扩展页", "Extensions", Icons.Default.Widgets, Route.Extensions, 0),
     DrawerItem("收藏", "Favorites", Icons.Default.Star, Route.Favorites, 0),
     DrawerItem("产物文件", "Artifacts", Icons.Default.FolderOpen, Route.Artifacts, 0),
@@ -253,6 +254,7 @@ private fun RouteContent(r: Route) {
         is Route.Files -> key(r.path) { FilesScreen(r) }
         is Route.FilePreview -> key(r.path) { FilePreviewScreen(r) }
         is Route.Git -> key(r.workspaceId, r.repo) { GitScreen(r) }
+        is Route.Snapshots -> key(r.workspaceId) { SnapshotsScreen(r) }
         Route.Plugins -> PluginsScreen()
         Route.Channels -> ChannelsScreen()
         Route.HostSettings -> HostSettingsScreen()

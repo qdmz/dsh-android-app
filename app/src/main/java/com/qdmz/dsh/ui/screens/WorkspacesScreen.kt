@@ -75,6 +75,7 @@ fun WorkspacesScreen() {
             }
             item(L.t("浏览文件", "Browse files"), Icons.Default.FolderOpen) { Nav.push(Route.Files(path, null, w.str("title").ifBlank { L.t("文件", "Files") })) }
             if (w.o("git").bool("isRepo")) item(L.t("Git 管理", "Git"), Icons.Default.Source) { Nav.push(Route.Git(id, w.o("git").strOrNull("root"), w.str("title").ifBlank { "Git" })) }
+            item(L.t("快照与回滚", "Snapshots & rollback"), Icons.Default.History) { Nav.push(Route.Snapshots(id, w.str("title"))) }
             item(L.t("重命名", "Rename"), Icons.Default.Edit) { renameFor = w }
             item(L.t("暂停 / 恢复插件写入此项目", "Pause / resume plugin writes to this project"), Icons.Default.PauseCircle) {
                 scope.act(ctx) {
