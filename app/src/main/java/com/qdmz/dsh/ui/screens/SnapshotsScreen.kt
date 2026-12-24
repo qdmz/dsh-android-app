@@ -30,7 +30,7 @@ import kotlinx.serialization.json.JsonObject
 /**
  * 工作区快照（v1.1.13，一期第 1 项）：抽屉「快照」顶层页，进页选工作区；
  * 也可从工作区菜单直达某个工作区。快照存在宿主影子 git 仓库，不碰工作区自己的 .git，
- * 非 git 工作区也能用。旧宿主没有 /snapshots/* 接口时 404 降级提示升级，不崩。
+ * 非 git 工作区也能用。旧宿主没有快照接口时 404 降级提示升级，不崩。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
