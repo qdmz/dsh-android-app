@@ -16,6 +16,13 @@ class SnapshotGitErrorTest {
         assertTrue(err(409, "AUTH_FAILED", "/git/pull").userText().contains("认证失败"))
     }
 
+    @Test fun pushErrorCodesAreFriendlyChinese() {
+        assertTrue(err(409, "NON_FAST_FORWARD", "/git/push").userText().contains("先拉取"))
+        assertTrue(err(409, "REJECTED", "/git/push").userText().contains("不会强推"))
+        assertTrue(err(409, "PUSH_REJECTED", "/git/push").userText().contains("受保护分支"))
+        assertTrue(err(409, "NO_UPSTREAM", "/git/push").userText().contains("上游"))
+    }
+
     @Test fun oldHost404Degrades() {
         val snap = err(404, "", "/snapshots/list")
         assertTrue(snap.isOldHostFeature)

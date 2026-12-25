@@ -85,6 +85,7 @@ private fun GitChanges(api: DshApi, ws: String, repo: String?, onChanged: () -> 
     var aiWritten by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var pickModel by remember { mutableStateOf(false) }
+    var pushPreview by remember { mutableStateOf<JsonObject?>(null) }
 
     fun applyStatus(j: JsonObject) { status.set(j.o("status") ?: j) }
 
@@ -123,13 +124,14 @@ private fun GitChanges(api: DshApi, ws: String, repo: String?, onChanged: () -> 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(onClick = { scope.act(ctx, onDone = onChanged) { applyStatus(api.gitStage(ws, repo, emptyList(), false)) } }) { Text(L.t("全部暂存", "Stage all")) }
                             TextButton(onClick = { scope.act(ctx, onDone = onChanged) { applyStatus(api.gitStage(ws, repo, emptyList(), true)) } }) { Text(L.t("全部取消暂存", "Unstage all")) }
+                            // 推送永不强推：先拉一份仓库预览（分支/上游/领先数），二次确认后才推。
                             TextButton(onClick = {
                                 busy = true
                                 scope.launch {
-                                    try { val p = api.gitPush(ws, repo); toast(ctx, L.t("已推送 ${p.str("branch")}", "Pushed ${p.str("branch")}")); onChanged() } catch (e: Exception) { toast(ctx, e.userText()) }
+                                    try { pushPreview = api.gitRepo(ws, repo) } catch (e: Exception) { toast(ctx, e.userText()) }
                                     busy = false
                                 }
-                            }) { Icon(Icons.Default.CloudUpload, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(L.t("推送", "Push")) }
+                            }, enabled = !busy) { Icon(Icons.Default.CloudUpload, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(L.t("推送", "Push")) }
                             // 拉取只做 fast-forward：脏/无上游/分叉/认证失败由宿主回 code，userText 给中文提示，绝不自动合并。
                             TextButton(onClick = {
                                 busy = true
@@ -170,6 +172,49 @@ private fun GitChanges(api: DshApi, ws: String, repo: String?, onChanged: () -> 
                 }
             }
             if (listOf("conflicted", "staged", "unstaged", "untracked").all { st.objs(it).isEmpty() }) item { EmptyBox(L.t("工作区干净，没有改动", "Working tree clean, no changes")) }
+        }
+    }
+    pushPreview?.let { info ->
+        val branch = info.str("branch")
+        val upstream = info.strOrNull("upstream")
+        val ahead = info.longOrNull("ahead") ?: 0
+        val behind = info.longOrNull("behind") ?: 0
+        val dirty = info.longOrNull("dirtyCount") ?: 0
+        val blocked = when {
+            info.bool("detached") || branch.isBlank() -> L.t("现在不在任何分支上（游离 HEAD），没法推送：回电脑上切回一条分支。", "Not on any branch (detached HEAD), so pushing isn't possible: switch back to a branch on the computer.")
+            upstream == null -> L.t("分支 $branch 还没有上游分支：先在电脑上推送一次建立跟踪。", "Branch $branch has no upstream yet: push once from the computer to set up tracking.")
+            else -> null
+        }
+        ConfirmDialog(
+            L.t("推送", "Push"),
+            blocked ?: L.t(
+                "把分支 $branch 推送到 $upstream？\n领先 $ahead 个提交" +
+                    (if (behind > 0) "\n落后远端 $behind 个提交：推送会被拒绝，先拉取再推" else "") +
+                    (if (dirty > 0) "\n注意：$dirty 个未提交改动不会被推上去" else "") +
+                    "\n永不强推，不会自动合并。",
+                "Push branch $branch to $upstream?\nAhead by $ahead commit(s)" +
+                    (if (behind > 0) "\nBehind the remote by $behind commit(s): the push will be refused — pull first" else "") +
+                    (if (dirty > 0) "\nNote: $dirty uncommitted change(s) will not be pushed" else "") +
+                    "\nNever force-pushes, never auto-merges."),
+            if (blocked == null) L.t("推送", "Push") else L.t("知道了", "OK"),
+            onDismiss = { pushPreview = null },
+        ) {
+            if (blocked == null) {
+                busy = true
+                scope.launch {
+                    try {
+                        val p = api.gitPush(ws, repo)
+                        val n = p.longOrNull("pushedCommits")
+                        toast(ctx, when {
+                            n == 0L -> L.t("没有可推送的提交，已是最新（${p.str("branch")}）", "Nothing to push, already up to date (${p.str("branch")})")
+                            n != null -> L.t("已推送 $n 个提交（${p.str("branch")} → ${p.strOrNull("upstream") ?: upstream}）", "Pushed $n commit(s) (${p.str("branch")} → ${p.strOrNull("upstream") ?: upstream})")
+                            else -> L.t("已推送 ${p.str("branch")}", "Pushed ${p.str("branch")}")
+                        })
+                        status.reload(true); onChanged()
+                    } catch (e: Exception) { toast(ctx, e.userText()) }
+                    busy = false
+                }
+            }
         }
     }
     diffFor?.let { (f, staged) -> GitDiffSheet(api, ws, repo, f.str("path"), staged, null) { diffFor = null } }

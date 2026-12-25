@@ -101,11 +101,14 @@ class ApiError(val httpStatus: Int, val code: String, message: String, val detai
         "catalog-unavailable" -> Tr.t("宿主拉不到社区插件清单（${chip}）。宿主需要能访问 awesome-dsh-plugin.com 或 cdn.jsdelivr.net：${message ?: ""}", "The host can't fetch the community plugin list (${chip}). The host needs access to awesome-dsh-plugin.com or cdn.jsdelivr.net: ${message ?: ""}")
         // Git 拉取（只做 fast-forward，绝不自动合并）：四类错误给可照做的中文提示，宿主原话在后。
         "DIRTY" -> Tr.t("工作区有未提交的改动，拉取已停下（不会覆盖你的改动）：先提交或暂存，再拉取。${message ?: ""}", "The working tree has uncommitted changes, so pull stopped (your changes won't be overwritten): commit or stash first, then pull. ${message ?: ""}")
-        "NO_UPSTREAM" -> Tr.t("这条分支还没有上游分支，没法拉取：先在电脑上推送一次建立跟踪，或给分支设置上游。${message ?: ""}", "This branch has no upstream yet, so there's nothing to pull: push once from the computer to set up tracking, or set an upstream for the branch. ${message ?: ""}")
+        "NO_UPSTREAM" -> Tr.t("这条分支还没有上游分支：先在电脑上推送一次建立跟踪，或给分支设置上游。${message ?: ""}", "This branch has no upstream yet: push once from the computer to set up tracking, or set an upstream for the branch. ${message ?: ""}")
         "DIVERGED" -> Tr.t("本地与远端已经分叉，拉取已停下（不会自动合并）：回电脑上合并或变基后再试。${message ?: ""}", "Local and remote have diverged, so pull stopped (no automatic merge): merge or rebase on the computer, then retry. ${message ?: ""}")
-        "AUTH_FAILED" -> Tr.t("远端认证失败：电脑上没有可用的远端凭据（SSH 密钥或令牌），回电脑上配好后再拉取。${message ?: ""}", "Remote authentication failed: the computer has no usable remote credential (SSH key or token); set it up on the computer, then pull again. ${message ?: ""}")
-        "DETACHED" -> Tr.t("现在不在任何分支上（游离 HEAD），没法拉取：回电脑上切回一条分支。${message ?: ""}", "Not on any branch (detached HEAD), so pull isn't possible: switch back to a branch on the computer. ${message ?: ""}")
-        "REMOTE_UNAVAILABLE" -> Tr.t("连不上远端仓库：检查电脑的网络与远端地址后再拉取。${message ?: ""}", "Can't reach the remote repository: check the computer's network and remote URL, then pull again. ${message ?: ""}")
+        "AUTH_FAILED" -> Tr.t("远端认证失败：电脑上没有可用的远端凭据（SSH 密钥或令牌），回电脑上配好后再试。${message ?: ""}", "Remote authentication failed: the computer has no usable remote credential (SSH key or token); set it up on the computer, then retry. ${message ?: ""}")
+        "DETACHED" -> Tr.t("现在不在任何分支上（游离 HEAD）：回电脑上切回一条分支再试。${message ?: ""}", "Not on any branch (detached HEAD): switch back to a branch on the computer, then retry. ${message ?: ""}")
+        "REMOTE_UNAVAILABLE" -> Tr.t("连不上远端仓库：检查电脑的网络与远端地址后再试。${message ?: ""}", "Can't reach the remote repository: check the computer's network and remote URL, then retry. ${message ?: ""}")
+        // Git 推送（永不强推）：非快进两边码名不同（宿主 REJECTED / 独立扩展 NON_FAST_FORWARD），同义同文案。
+        "NON_FAST_FORWARD", "REJECTED" -> Tr.t("远端有你还没拉取的提交，推送已被拒绝（不会强推、不会自动合并）：先拉取，处理好再推送。${message ?: ""}", "The remote has commits you haven't pulled yet, so the push was refused (no force-push, no automatic merge): pull first, sort it out, then push again. ${message ?: ""}")
+        "PUSH_REJECTED" -> Tr.t("远端拒绝了这次推送（受保护分支或远端钩子）：回电脑上看一下远端规则。${message ?: ""}", "The remote refused this push (protected branch or a remote hook): check the remote's rules on the computer. ${message ?: ""}")
         else -> when {
             httpStatus == 504 || httpStatus == 502 -> Tr.t("中转没等到宿主回包（${chip}）：宿主可能正忙或首次加载较慢，请稍后重试。${(message ?: "").take(120)}", "The relay didn't get a reply from the host (${chip}): the host may be busy or slow on first load; please retry later. ${(message ?: "").take(120)}")
             (message ?: "").isBlank() -> Tr.t("请求失败（$chip）", "Request failed ($chip)")

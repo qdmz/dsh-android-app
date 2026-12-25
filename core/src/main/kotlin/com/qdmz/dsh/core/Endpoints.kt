@@ -145,6 +145,7 @@ class DshApi(val client: ApiClient) {
         post("/git/commit-message", gb(ws, repo, "provider" to provider, "model" to model))
     suspend fun gitCheckout(ws: String, repo: String?, branch: String, create: Boolean) =
         post("/git/checkout", gb(ws, repo, "branch" to branch, "create" to if (create) true else null))
+    /** 推送当前分支到已有上游，永不强推：{ok, branch, upstream, pushedCommits, ahead, behind}；非快进回 REJECTED、远端钩子拒绝回 PUSH_REJECTED。预览走 gitRepo（branch/upstream/ahead/behind/dirtyCount）。 */
     suspend fun gitPush(ws: String, repo: String?) = post("/git/push", gb(ws, repo))
     /** 拉取上游，只做 fast-forward：{ok, branch, before, after, changedFiles}；脏/无上游/分叉/认证失败回 409 对应 code。 */
     suspend fun gitPull(ws: String, repo: String?) = post("/git/pull", gb(ws, repo))
