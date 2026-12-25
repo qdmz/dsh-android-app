@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
 /*
  * 新用户欢迎引导（v1.1.4）：4 屏，可跳过，底部圆点 + 下一步；最后一屏「开始配对」。
  *  1 DSH 是什么 / 手机端能做什么   2 在电脑或服务器安装 DSH + 移动端插件
- *  3 连接配对（扫码 / 相册导入，局域网 / 中转，常见报错）   4 可选：扩展包与消息通道插件
+ *  3 连接配对（扫码 / 相册导入，局域网 / 中转，常见报错）   4 可选：扩展包、消息通道与快照插件
  * 首次启动（未配对且没看过）自动显示；设置 → 关于「新手引导」与配对页可重看。
  */
 
@@ -283,8 +283,8 @@ private fun GuidePair() {
 private fun GuideExtras() {
     val ctx = LocalContext.current
     GuideHero(Icons.Default.Extension, L.t("可选：服务器扩展", "Optional: server add-ons"),
-        L.t("核心功能只需要 DSH + 移动端插件。下面两个按需再装，App 会自动探测，没装时相关页面只显示安装说明。",
-            "The core only needs DSH + the mobile plugin. These two are optional; the app detects them and shows install steps when they're missing."))
+        L.t("核心功能只需要 DSH + 移动端插件。下面几个按需再装，App 会自动探测，没装时相关页面只显示安装说明。",
+            "The core only needs DSH + the mobile plugin. These are optional; the app detects them and shows install steps when they're missing."))
     SettingsGroup(L.t("DSH Mobile Companion 扩展包（Linux）", "DSH Mobile Companion (Linux)")) {
         FeatureRow(Icons.Default.Key, L.t("凭据库", "Credential vault"), L.t("加密保存网站登录，agent 只能代填、读不到密码", "Encrypted site logins; the agent can fill them but never read them"))
         RowDivider()
@@ -304,6 +304,26 @@ private fun GuideExtras() {
         CollapsibleSection(L.t("安装命令", "Install command")) {
             CompanionCmdBox(ctx, Onboarding.channelsInstall)
             CmdLabel(L.t("装完重启 DSH。", "Restart DSH afterwards."))
+        }
+    }
+    SettingsGroup(L.t("快照与拉取插件 ${Onboarding.DEVTOOLS_NAME}", "Snapshots & Pull plugin ${Onboarding.DEVTOOLS_NAME}")) {
+        FeatureRow(Icons.Default.History, L.t("工作区快照与回滚", "Workspace snapshots and rollback"),
+            L.t("改坏了能一键滚回改动前的样子：发消息前自动打点（可关），也能手动打点、看差异；回滚前还会自动打点。快照存在电脑的影子仓库里，不碰工作区自己的 .git，不是 git 仓库也能用。",
+                "Roll back to how the workspace looked before a change: automatic snapshot before each message you send (can be turned off), manual snapshots and diffs, and a pre-rollback snapshot is always taken. Snapshots live in a shadow repo on the computer, never touching the workspace's own .git; non-git workspaces work too."))
+        RowDivider()
+        FeatureRow(Icons.Default.Sync, L.t("Git 拉取与推送", "Git pull and push"),
+            L.t("手机上拉取远端新提交（只 fast-forward，有冲突留给电脑处理、绝不自动合并），也能把本地提交推上去（永不强推）。",
+                "Pull new commits from the phone (fast-forward only; conflicts stay on the computer, never auto-merged) and push local commits (never force-push)."))
+        RowDivider()
+        FeatureRow(Icons.Default.Extension, L.t("独立插件，不怕移动插件升级覆盖", "Standalone plugin, safe from mobile-plugin upgrades"),
+            L.t("它和移动端插件并存、互不覆盖：移动插件每日升级只换它自己那一份，快照和拉取不受影响。装好重启 DSH 后，App 扩展页刷新即可安装「快照与拉取」。",
+                "It coexists with the mobile plugin without overwriting it: daily mobile-plugin upgrades only replace that plugin, snapshots and pull keep working. After installing and restarting DSH, pull-to-refresh the app's extension page to install \"Snapshots & Pull\"."))
+        CollapsibleSection(L.t("安装命令", "Install command")) {
+            CmdLabel(L.t("插件包（tgz）先放进电脑的 ~/.dsh/packages/ 持久目录，再装进 profile：",
+                "Put the plugin package (tgz) in ~/.dsh/packages/ on the computer first, then add it to the profile:"))
+            CompanionCmdBox(ctx, Onboarding.devtoolsInstall())
+            CmdLabel(L.t("装完确认 ~/.dsh/profiles/web/package.json 的 dsh.profile.bundles 里有 ${Onboarding.DEVTOOLS_NAME}（只放进 node_modules 不登记不会装载），然后重启 DSH。一键脚本可带 --with-devtools（Windows：-WithDevtools）自动完成这一步。",
+                "Then make sure ${Onboarding.DEVTOOLS_NAME} is listed in dsh.profile.bundles in ~/.dsh/profiles/web/package.json (sitting in node_modules without that entry is never loaded), and restart DSH. The one-line script can do this for you with --with-devtools (Windows: -WithDevtools)."))
         }
     }
     Spacer(Modifier.height(12.dp))

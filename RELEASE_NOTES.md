@@ -4,11 +4,13 @@
 
 - 首次启动（未配对、从未选过语言）先出语言选择页再进新手引导：页面双语呈现，简体中文 / English 两选项默认高亮跟随系统语言，也可跟随系统；选定持久化，引导与全界面随即按所选语言。老用户不弹。
 - 全界面中英双语（引导/配对/设置/抽屉/全部功能页/报错），设置 → 语言可切换跟随系统 / 简体中文 / English，即时生效，Android 13+ 同步系统按应用语言。
+- 新手引导第 4 屏新增独立插件 dsh-mobile-devtools（快照与拉取）说明与安装命令；一键部署脚本新增可选 --with-devtools（Windows -WithDevtools），从 ~/.dsh/packages/ 取 tgz 装进 profile 并核对 bundles 登记；README/新手指南中英同步。
 
 **English**
 
 - First launch (not paired, language never chosen) now shows a bilingual language picker before the getting-started guide: 简体中文 / English with the system-language option highlighted by default, or follow the system. The choice persists and the guide and whole UI follow it; existing users never see it.
 - Full Chinese/English UI (guide, pairing, settings, drawer, all feature screens, errors); switch in Settings → Language (Follow system / 简体中文 / English), applied instantly and synced to the system per-app language on Android 13+.
+- Guide screen 4 now covers the standalone dsh-mobile-devtools plugin (Snapshots & Pull) with install commands; the one-click scripts gained an optional --with-devtools flag (Windows: -WithDevtools) that installs the tgz from ~/.dsh/packages/ into the profile and verifies the bundles registration; READMEs and beginner guides synced in both languages.
 
 ## DSH 移动端 v1.1.13（versionCode: 32）· 工作区快照与回滚 + Git 拉取
 

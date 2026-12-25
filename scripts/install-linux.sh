@@ -3,21 +3,23 @@
 # 一行：curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/scripts/install-linux.sh | bash
 #      （带参数：… | bash -s -- --systemd --port 3080）
 # 装：Node.js 22（如缺）→ DeepSeek Harness (@deepseek-ai/dsh) → dsh-mobile-plugin
-#     → 生成启动脚本（可选 systemd --user 服务 / Companion 扩展包）
+#     → 生成启动脚本（可选 systemd --user 服务 / Companion 扩展包 / 快照插件 devtools）
 # 幂等：重复运行只补缺、升级，不删已有配对与会话（都在 ~/.dsh）。
-# 用法：bash install-linux.sh [--profile web] [--port 3080] [--systemd] [--with-companion]
+# 用法：bash install-linux.sh [--profile web] [--port 3080] [--systemd] [--with-companion] [--with-devtools]
 set -euo pipefail
 
 PROFILE="web"
 PORT="3080"
 WITH_SYSTEMD=0
 WITH_COMPANION=0
+WITH_DEVTOOLS=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --profile) PROFILE="${2:?--profile 需要值}"; shift 2 ;;
     --port) PORT="${2:?--port 需要值}"; shift 2 ;;
     --systemd) WITH_SYSTEMD=1; shift ;;
     --with-companion) WITH_COMPANION=1; shift ;;
+    --with-devtools) WITH_DEVTOOLS=1; shift ;;
     -h|--help) grep '^#' "$0" | head -8; exit 0 ;;
     *) echo "未知参数：$1（--help 看用法）" >&2; exit 2 ;;
   esac
@@ -127,6 +129,29 @@ elif [ "$WITH_COMPANION" = "1" ]; then
     || warn "Companion 安装失败不影响核心配对，可稍后按 host-tools/companion/README.md 手动装"
 fi
 
+# ---------- 6. 可选：快照/拉取插件 dsh-mobile-devtools（独立插件，与移动插件并存） ----------
+# 暂未上 npm / 公开 Release：tgz 先放持久目录 ~/.dsh/packages/（别放 /tmp，
+# profile 重装时靠它重装），本脚本从那里取最新一份装进 profile 并核对 bundles 登记。
+if [ "$WITH_DEVTOOLS" = "1" ]; then
+  DEVTOOLS_TGZ="$(ls -t "$HOME"/.dsh/packages/dsh-mobile-devtools-*.tgz 2>/dev/null | head -1 || true)"
+  if [ -z "$DEVTOOLS_TGZ" ]; then
+    warn "没找到 ~/.dsh/packages/dsh-mobile-devtools-*.tgz：先把插件包放进该目录再重跑本脚本（带 --with-devtools）。核心配对不受影响。"
+  else
+    say "把 dsh-mobile-devtools（$DEVTOOLS_TGZ）装进 profile「$PROFILE」"
+    if dsh plugin --profile "$PROFILE" add "$DEVTOOLS_TGZ"; then
+      # 只把包放进 node_modules 不登记 bundles，插件不会被装载——核对登记结果。
+      if node -e 'const p=require(process.argv[1]);process.exit((p.dsh?.profile?.bundles||[]).includes("dsh-mobile-devtools")?0:1)' \
+           "$HOME/.dsh/profiles/$PROFILE/package.json" 2>/dev/null; then
+        say "dsh-mobile-devtools 已登记进 profile「$PROFILE」的 bundles，重启 DSH 后手机扩展页刷新即可安装「快照与拉取」"
+      else
+        warn "dsh-mobile-devtools 未出现在 ~/.dsh/profiles/$PROFILE/package.json 的 dsh.profile.bundles 里，插件不会被装载；请在插件管理里确认登记后重启 DSH"
+      fi
+    else
+      warn "dsh-mobile-devtools 安装失败不影响核心配对，可稍后手动装：dsh plugin --profile $PROFILE add $DEVTOOLS_TGZ"
+    fi
+  fi
+fi
+
 # ---------- 完成 ----------
 cat <<EOF
 
@@ -142,4 +167,7 @@ cat <<EOF
    也可复制 dshpair:// 邀请文本粘贴配对。一张码只能用一次。
 4. 模型渠道 API Key 写在 ~/.dsh/.env（如 OFM_<渠道ID大写>_KEY=...），改完重启 DSH。
    Key 不要发到聊天/截图里。
+5. 可选快照/拉取插件 dsh-mobile-devtools：tgz 放 ~/.dsh/packages/ 后重跑本脚本
+   带 --with-devtools（或手动 dsh plugin --profile $PROFILE add <tgz>），重启 DSH 后
+   手机扩展页刷新安装「快照与拉取」。
 EOF

@@ -29,6 +29,7 @@ class OnboardingTest {
         assertEquals("https://github.com/WNLUO/dsh-mobile-plugin", Onboarding.PLUGIN_REPO)
         assertTrue(Onboarding.companionInstall().endsWith("| sudo bash -s -- --all"))
         assertTrue(Onboarding.channelsInstall.contains("dsh-mobile-channels"))
+        assertTrue(Onboarding.devtoolsInstall().contains("dsh plugin --profile web add ~/.dsh/packages/dsh-mobile-devtools-0.1.0.tgz"))
     }
 
     /** 引导里的脚本路径必须真实存在（仓库里改名会在这里先失败）。 */
@@ -42,5 +43,10 @@ class OnboardingTest {
         assertTrue(File(root, "scripts/install-windows.ps1").readText().contains("dsh plugin --profile \$Profile add dsh-mobile-plugin"))
         assertTrue(File(root, "docs/beginner-guide.md").readText().contains(Onboarding.pluginAdd()))
         assertTrue(File(root, "docs/beginner-guide.en.md").readText().contains(Onboarding.pluginAdd()))
+        // 快照插件：一键脚本可选开关与指南命令口径一致（tgz 持久目录 ~/.dsh/packages/）
+        assertTrue(File(root, "scripts/install-linux.sh").readText().contains("--with-devtools"))
+        assertTrue(File(root, "scripts/install-windows.ps1").readText().contains("-WithDevtools"))
+        assertTrue(File(root, "docs/beginner-guide.md").readText().contains("dsh plugin --profile web add ~/.dsh/packages/dsh-mobile-devtools-0.1.0.tgz"))
+        assertTrue(File(root, "docs/beginner-guide.en.md").readText().contains("dsh plugin --profile web add ~/.dsh/packages/dsh-mobile-devtools-0.1.0.tgz"))
     }
 }

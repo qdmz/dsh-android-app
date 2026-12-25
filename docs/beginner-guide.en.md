@@ -87,6 +87,25 @@ Provider API keys go in `~/.dsh/.env` (`OFM_<CHANNEL_ID_UPPER>_KEY=sk-…`), the
 Optional Linux-only extras: Companion (credentials/terminal/agents) and server browser —
 see `host-tools/`. Their ports bind 127.0.0.1 only; never expose them (or port 3080) to the internet.
 
+Optional on any OS: the **Snapshots & Pull plugin `dsh-mobile-devtools`** (workspace
+snapshots/rollback + git pull/push; a standalone plugin that coexists with the mobile
+plugin, so mobile-plugin upgrades never overwrite it). It is not on npm or a public
+release yet: put `dsh-mobile-devtools-0.1.0.tgz` in the persistent `~/.dsh/packages/`
+directory on the computer (not a temp folder — profile reinstalls need it), then add it
+to the profile and restart DSH:
+
+```bash
+dsh plugin --profile web add ~/.dsh/packages/dsh-mobile-devtools-0.1.0.tgz
+```
+
+Or re-run the one-click script with `--with-devtools` (Windows: `-WithDevtools`) to do
+this automatically. Afterwards make sure `dsh-mobile-devtools` is listed in
+`dsh.profile.bundles` in `~/.dsh/profiles/web/package.json` (sitting in `node_modules`
+without that entry is never loaded); after restarting, pull-to-refresh the app's
+extension page and install "Snapshots & Pull". Automatic snapshots are taken before a
+message is sent from the phone (can be turned off on the Snapshots page), manual
+snapshots are never auto-deleted, and a pre-rollback snapshot is always taken.
+
 ## 2. Install the app
 
 Download the latest APK from [GitHub Releases](https://github.com/qdmz/dsh-android-app/releases/latest),

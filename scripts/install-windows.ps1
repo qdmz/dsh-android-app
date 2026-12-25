@@ -5,12 +5,13 @@
 # 一行（普通 PowerShell，不需要管理员）：
 #   irm https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/scripts/install-windows.ps1 -OutFile $env:TEMP\dsh-install.ps1; powershell -ExecutionPolicy Bypass -File $env:TEMP\dsh-install.ps1
 # 用法（普通 PowerShell 即可，不需要管理员）：
-#   powershell -ExecutionPolicy Bypass -File .\install-windows.ps1 [-Profile web] [-Port 3080]
+#   powershell -ExecutionPolicy Bypass -File .\install-windows.ps1 [-Profile web] [-Port 3080] [-WithDevtools]
 # 说明：Companion 扩展包（凭据/终端/Agent 群）是 Linux 服务器服务，Windows 桌面版装不了；
 #       桌面版 DSH 已内置终端/Agent 浏览器，核心配对聊天不受影响。
 param(
     [string]$Profile = "web",
-    [int]$Port = 3080
+    [int]$Port = 3080,
+    [switch]$WithDevtools
 )
 $ErrorActionPreference = "Stop"
 
@@ -74,6 +75,33 @@ dsh web --no-open --port $Port ``
   --patch "$pluginDir\cordis.mobile-host.yml"
 "@ | Set-Content -Encoding UTF8 $startPs1
 
+# ---------- 4. 可选：快照/拉取插件 dsh-mobile-devtools（独立插件，与移动插件并存） ----------
+# 暂未上 npm / 公开 Release：tgz 先放持久目录 %USERPROFILE%\.dsh\packages\
+#（别放临时目录，profile 重装时靠它重装），本脚本从那里取最新一份装进 profile 并核对 bundles 登记。
+if ($WithDevtools) {
+    $pkgDir = Join-Path $env:USERPROFILE ".dsh\packages"
+    $tgz = Get-ChildItem -Path $pkgDir -Filter "dsh-mobile-devtools-*.tgz" -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if (-not $tgz) {
+        Warn "没找到 $pkgDir\dsh-mobile-devtools-*.tgz：先把插件包放进该目录再重跑本脚本（带 -WithDevtools）。核心配对不受影响。"
+    } else {
+        Say "把 dsh-mobile-devtools（$($tgz.FullName)）装进 profile「$Profile」"
+        dsh plugin --profile $Profile add $tgz.FullName
+        if ($LASTEXITCODE -ne 0) {
+            Warn "dsh-mobile-devtools 安装失败不影响核心配对，可稍后手动装：dsh plugin --profile $Profile add $($tgz.FullName)"
+        } else {
+            # 只把包放进 node_modules 不登记 bundles，插件不会被装载——核对登记结果。
+            $profilePkg = Join-Path $env:USERPROFILE ".dsh\profiles\$Profile\package.json"
+            node -e 'const p=require(process.argv[1]);process.exit(((p.dsh||{}).profile||{}).bundles?.includes("dsh-mobile-devtools")?0:1)' $profilePkg
+            if ($LASTEXITCODE -eq 0) {
+                Say "dsh-mobile-devtools 已登记进 profile「$Profile」的 bundles，重启 DSH 后手机扩展页刷新即可安装「快照与拉取」"
+            } else {
+                Warn "dsh-mobile-devtools 未出现在 $profilePkg 的 dsh.profile.bundles 里，插件不会被装载；请在插件管理里确认登记后重启 DSH"
+            }
+        }
+    }
+}
+
 # ---------- 完成 ----------
 Write-Host @"
 
@@ -89,4 +117,7 @@ Write-Host @"
    也可复制 dshpair:// 邀请文本粘贴配对。一张码只能用一次。
 4. 模型渠道 API Key 写在 %USERPROFILE%\.dsh\.env（如 OFM_<渠道ID大写>_KEY=...），改完重启 DSH。
    Key 不要发到聊天/截图里。
+5. 可选快照/拉取插件 dsh-mobile-devtools：tgz 放 %USERPROFILE%\.dsh\packages\ 后重跑本脚本
+   带 -WithDevtools（或手动 dsh plugin --profile $Profile add <tgz>），重启 DSH 后
+   手机扩展页刷新安装「快照与拉取」。
 "@

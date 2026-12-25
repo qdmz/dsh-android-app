@@ -52,4 +52,18 @@ object Onboarding {
 
     /** 消息通道插件（微信 / QQ / 飞书 / 钉钉 / Telegram）。 */
     val channelsInstall: String get() = MobileChannels.INSTALL_COMMAND
+
+    /** 快照/回滚 + git pull/push 独立插件（与移动插件并存，移动插件升级不覆盖它）。 */
+    const val DEVTOOLS_NAME = "dsh-mobile-devtools"
+    const val DEVTOOLS_VERSION = "0.1.0"
+
+    /**
+     * devtools 暂未上 npm / 公开 Release，安装口径是本地 tgz：先把
+     * dsh-mobile-devtools-<版本>.tgz 放进持久目录 ~/.dsh/packages/（别放 /tmp，
+     * profile 重装/升级时还要靠它重装），再装进 profile 并确认 bundles 登记。
+     * 一键脚本同口径：install-linux.sh --with-devtools / install-windows.ps1 -WithDevtools。
+     */
+    fun devtoolsInstall(profile: String = "web"): String =
+        "mkdir -p ~/.dsh/packages  # 先把 dsh-mobile-devtools-$DEVTOOLS_VERSION.tgz 放进这个目录\n" +
+            "dsh plugin --profile $profile add ~/.dsh/packages/dsh-mobile-devtools-$DEVTOOLS_VERSION.tgz"
 }
