@@ -110,9 +110,9 @@ OFM_<渠道ID大写>_KEY=sk-你的key
   详见 [host-tools/companion](../host-tools/companion/README.md)。端口只绑 127.0.0.1，不要对公网开放。
 - **服务器浏览器**（仅 Linux）：手机上看/操作服务器 Chromium。见 [host-tools/server-browser](../host-tools/server-browser/README.md)。
 - **消息通道**（微信/QQ/飞书/钉钉/Telegram 进 DSH）：见 README「消息通道插件」一节。
-- **快照与拉取插件 `dsh-mobile-devtools`**（工作区快照/回滚 + git pull/push，独立插件、与移动插件并存，移动插件升级不覆盖它）：插件暂未上 npm/公开 Release，先把 `dsh-mobile-devtools-0.1.0.tgz` 放进电脑持久目录 `~/.dsh/packages/`（别放临时目录，profile 重装时靠它重装），再装进 profile 并重启 DSH：
-  `dsh plugin --profile web add ~/.dsh/packages/dsh-mobile-devtools-0.1.0.tgz`
-  或重跑一键脚本带 `--with-devtools`（Windows：`-WithDevtools`）自动完成。装完确认 `~/.dsh/profiles/web/package.json` 的 `dsh.profile.bundles` 里有 `dsh-mobile-devtools`（只放进 `node_modules` 不登记不会装载）；重启后手机 App 扩展页下拉刷新，安装「快照与拉取」。自动快照在从手机发消息前打点（可在快照页关），手动快照永不自动删，回滚前自动打点。
+- **快照与拉取插件 `dsh-mobile-devtools`**（工作区快照/回滚 + git pull/push，独立插件、与移动插件并存，移动插件升级不覆盖它）：插件暂未上 npm/公开 Release，先把 `dsh-mobile-devtools-0.3.0.tgz` 放进电脑持久目录 `~/.dsh/packages/`（别放临时目录，profile 重装时靠它重装），再装进 profile 并重启 DSH：
+  `dsh plugin --profile web add ~/.dsh/packages/dsh-mobile-devtools-0.3.0.tgz`
+  或重跑一键脚本带 `--with-devtools`（Windows：`-WithDevtools`）自动完成。装完确认 `~/.dsh/profiles/web/package.json` 的 `dsh.profile.bundles` 里有 `dsh-mobile-devtools`（只放进 `node_modules` 不登记不会装载）；重启后手机 App 扩展页下拉刷新，安装「快照与拉取」。自动快照在从手机发消息前打点（可在快照页关），手动快照永不自动删，回滚前自动打点。0.3.0 起同一插件还提供数据库只读、代码搜索、服务器浏览器控制台、Git 面板、项目/依赖/记忆/构建与 Gitee 接口，App 抽屉对应页面自动可用。Gitee 连接器在 App「连接器」页填私人令牌（Gitee 设置→安全设置→私人令牌，勾 user_info/projects/pull_requests/issues/notes），令牌只存服务器凭据库。
 
 ## 第二步：手机装 App
 

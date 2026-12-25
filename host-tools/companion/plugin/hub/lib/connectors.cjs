@@ -1,5 +1,5 @@
 'use strict';
-// 连接器：GitHub（PAT）、Gmail / Google Drive（OAuth，自建客户端）、阿里云盘（开放平台扫码授权）。
+// 连接器：GitHub（PAT）、Gitee（私人令牌）、Gmail / Google Drive（OAuth，自建客户端）、阿里云盘（开放平台扫码授权）。
 // 秘密（token / refresh token / client secret）只在 vault 里，状态与工具结果里不含它们。
 const fs = require('fs');
 const path = require('path');
@@ -7,6 +7,7 @@ const crypto = require('crypto');
 
 const env = process.env;
 const GH_API = env.COMPANION_GITHUB_API || 'https://api.github.com';
+const GT_API = (env.COMPANION_GITEE_API || 'https://gitee.com/api/v5').replace(/\/+$/, '');
 const G_AUTH = 'https://accounts.google.com/o/oauth2/v2/auth';
 const G_TOKEN = env.COMPANION_GOOGLE_TOKEN_URL || 'https://oauth2.googleapis.com/token';
 const ALI_API = env.COMPANION_ALIPAN_API || 'https://openapi.alipan.com';
@@ -78,6 +79,72 @@ function github(ctx) {
         handler: async (a) => { const i = await gh(`/repos/${a.owner}/${a.repo}/issues`, { method: 'POST', body: JSON.stringify({ title: a.title, body: a.body || '', labels: a.labels || [] }) }); return { number: i.number, url: i.html_url }; } },
       { name: 'add_issue_comment', description: '在 issue / PR 下评论（写操作）', inputSchema: S({ owner: str(''), repo: str(''), number: num(''), body: str('') }, ['owner', 'repo', 'number', 'body']),
         handler: async (a) => { const c = await gh(`/repos/${a.owner}/${a.repo}/issues/${a.number}/comments`, { method: 'POST', body: JSON.stringify({ body: a.body }) }); return { id: c.id, url: c.html_url }; } },
+    ],
+  };
+}
+
+// ================= Gitee =================
+// OpenAPI v5（https://gitee.com/api/v5）：私人令牌按官方口径走 access_token 参数
+// （设置 → 安全设置 → 私人令牌，scope 建议 user_info/projects/pull_requests/issues/notes）。
+// token 只拼进请求 URL，绝不进日志、错误信息与工具回包（jfetch 的错误只带状态与响应 message）。
+// 流水线（Gitee Go）无公开 OpenAPI v5 端点（官方帮助中心与 swagger 均未见；gitee-cli 走的是
+// 未公开的内部网关），故本连接器不提供流水线工具，App 侧给跳转链接 + 状态占位。
+function gitee(ctx) {
+  const v = ctx.vault;
+  const tok = () => (v.connector('gitee') || {}).token || '';
+  const gt = (p, params = {}) => {
+    const u = new URL(GT_API + p);
+    for (const [k, val] of Object.entries(params)) if (val !== undefined && val !== null && val !== '') u.searchParams.set(k, String(val));
+    if (tok()) u.searchParams.set('access_token', tok());
+    return jfetch(u.toString(), { headers: { accept: 'application/json', 'user-agent': 'dsh-mobile-companion' } });
+  };
+  const pick = (o, ks) => Object.fromEntries(ks.filter((k) => o && o[k] !== undefined).map((k) => [k, o[k]]));
+  const enc = encodeURIComponent;
+  const pageParams = (a) => ({ page: Math.max(1, +a.page || 1), per_page: Math.min(100, Math.max(1, +a.perPage || 20)) });
+  const pullState = (s) => (['open', 'closed', 'merged', 'all'].includes(s) ? s : 'open');
+  const issueState = (s) => (['open', 'progressing', 'closed', 'rejected', 'all'].includes(s) ? s : 'open');
+  const repoLite = (r) => ({
+    full_name: r.full_name, name: r.name, owner: (r.owner && r.owner.login) || (r.namespace && r.namespace.path) || '',
+    description: r.description, private: !!r.private, default_branch: r.default_branch, language: r.language,
+    stars: r.stargazers_count, forks: r.forks_count, open_issues: r.open_issues_count,
+    url: r.html_url, updated_at: r.updated_at, pushed_at: r.pushed_at,
+  });
+  const pullLite = (p) => ({
+    number: p.number, title: p.title, state: p.state, user: p.user && p.user.login,
+    head: p.head && (p.head.ref || p.head.label), base: p.base && (p.base.ref || p.base.label),
+    draft: !!p.draft, mergeable: p.mergeable, comments: p.comments,
+    created_at: p.created_at, updated_at: p.updated_at, url: p.html_url,
+  });
+  const issueLite = (i) => ({
+    number: i.number, title: i.title, state: i.state, user: i.user && i.user.login,
+    labels: (i.labels || []).map((l) => l.name), comments: i.comments,
+    created_at: i.created_at, updated_at: i.updated_at, url: i.html_url,
+    repo: i.repository && i.repository.full_name,
+  });
+  return {
+    id: 'gitee', name: 'Gitee', auth: 'token',
+    configured: () => !!tok(),
+    async status() { const c = v.connector('gitee'); return c && c.token ? { connected: true, account: c.login || '' } : { connected: false }; },
+    async configure(b) {
+      const token = String(b.token || '').trim();
+      if (!token) throw Object.assign(new Error('需要 token'), { status: 400 });
+      const prev = v.connector('gitee'); v.setConnector('gitee', { token });
+      try { const u = await gt('/user'); v.setConnector('gitee', { token, login: u.login }); return { connected: true, account: u.login }; }
+      catch (e) { v.setConnector('gitee', prev); throw e; }
+    },
+    async test() { const u = await gt('/user'); return { ok: true, account: u.login, name: u.name || '' }; },
+    async disconnect() { v.setConnector('gitee', null); },
+    tools: () => [
+      { name: 'gitee_user', description: '当前 Gitee 账号信息', inputSchema: S({}), annotations: { readOnlyHint: true },
+        handler: async () => pick(await gt('/user'), ['login', 'name', 'html_url', 'public_repos', 'followers', 'following', 'created_at']) },
+      { name: 'gitee_repos', description: '列出授权用户可见的仓库', inputSchema: S({ page: num('默认 1'), perPage: num('默认 20，最多 100'), type: str('all|owner|public|private|member，默认 all'), sort: str('created|updated|pushed|full_name') }), annotations: { readOnlyHint: true },
+        handler: async (a) => (await gt('/user/repos', { ...pageParams(a), type: a.type || 'all', sort: a.sort })).map(repoLite) },
+      { name: 'gitee_pulls', description: '列出仓库的 Pull Request', inputSchema: S({ owner: str('仓库所属空间（个人/组织 path）'), repo: str('仓库 path'), state: str('open|closed|merged|all，默认 open'), page: num(''), perPage: num('默认 20') }, ['owner', 'repo']), annotations: { readOnlyHint: true },
+        handler: async (a) => (await gt(`/repos/${enc(a.owner)}/${enc(a.repo)}/pulls`, { state: pullState(a.state), ...pageParams(a) })).map(pullLite) },
+      { name: 'gitee_pull_detail', description: 'Pull Request 详情', inputSchema: S({ owner: str(''), repo: str(''), number: num('PR 编号') }, ['owner', 'repo', 'number']), annotations: { readOnlyHint: true },
+        handler: async (a) => { const p = await gt(`/repos/${enc(a.owner)}/${enc(a.repo)}/pulls/${enc(a.number)}`); return { ...pullLite(p), body: p.body, merged_at: p.merged_at, closed_at: p.closed_at, changed_files: p.changed_files, additions: p.additions, deletions: p.deletions }; } },
+      { name: 'gitee_issues', description: '列出仓库的 Issue', inputSchema: S({ owner: str('仓库所属空间（个人/组织 path）'), repo: str('仓库 path'), state: str('open|progressing|closed|rejected|all，默认 open'), page: num(''), perPage: num('默认 20') }, ['owner', 'repo']), annotations: { readOnlyHint: true },
+        handler: async (a) => (await gt(`/repos/${enc(a.owner)}/issues`, { repo: a.repo, state: issueState(a.state), ...pageParams(a) })).map(issueLite) },
     ],
   };
 }
@@ -322,7 +389,7 @@ function aliyundrive(ctx) {
 }
 
 function createConnectors(ctx) {
-  const list = [github(ctx), google(ctx, 'gmail'), google(ctx, 'gdrive'), aliyundrive(ctx)];
+  const list = [github(ctx), gitee(ctx), google(ctx, 'gmail'), google(ctx, 'gdrive'), aliyundrive(ctx)];
   return { list, get: (id) => list.find((c) => c.id === id) };
 }
 

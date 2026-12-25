@@ -23,7 +23,7 @@ try {
   const ls = await rpc('credentials', 'tools/call', { name: 'list_sites', arguments: {} }); assert.ok(!ls.text.includes('TOP-SECRET') && ls.text.includes('example.com'));
   const fl = await rpc('credentials', 'tools/call', { name: 'fill_login', arguments: { site: 'example.com' } }); assert.ok(fl.body.result.isError && /服务器浏览器/.test(fl.text));
   const gh = await rpc('github', 'tools/call', { name: 'get_me', arguments: {} }); assert.ok(gh.body.result.isError && /还没有连接/.test(gh.text));
-  const cn = await j('/api/connectors', { headers: A }); assert.deepEqual(cn.body.items.map((x) => x.id), ['github', 'gmail', 'gdrive', 'aliyundrive']);
+  const cn = await j('/api/connectors', { headers: A }); assert.deepEqual(cn.body.items.map((x) => x.id), ['github', 'gitee', 'gmail', 'gdrive', 'aliyundrive']);
   assert.equal((await j('/api/credentials/a', { method: 'DELETE', headers: A })).status, 200);
   const tk = (await j('/api/terminal/ticket', { method: 'POST', headers: A, body: '{}' })).body.ticket;
   const out = await new Promise((res, rej) => {

@@ -1,3 +1,19 @@
+## DSH 移动端 v1.1.15（versionCode: 34）· 功能补齐一至三期 + Gitee 连接器
+
+**中文**
+
+- 一期第二版：数据库只读查询/CSV 导出、代码搜索、服务器浏览器控制台/网络/Cookie/JS 执行、Git 面板补全与 GitHub Actions（需宿主 dsh-mobile-devtools 0.3.0）。
+- 二期：项目信息与编辑器主题、依赖面板、项目记忆/技能、子代理任务、远端构建。
+- 三期：本地文件/本地代码、离线草稿自动发送。
+- Gitee 连接器：私人令牌存服务器凭据库，仓库/PR/Issues 列表；流水线无公开 OpenAPI 只给跳转。
+
+**English**
+
+- Phase 1 part 2: read-only database/CSV, code search, server-browser console/network/cookies/JS eval, completed Git panel and GitHub Actions (needs host dsh-mobile-devtools 0.3.0).
+- Phase 2: project info and editor themes, dependencies, project memory/skills, subagent tasks, remote build.
+- Phase 3: local files/code, offline drafts with auto-send.
+- Gitee connector: personal token in the server vault, repos/PRs/issues; pipelines link-out only (no public OpenAPI).
+
 ## DSH 移动端 v1.1.14（versionCode: 33）· 首启语言选择 + 中英双语
 
 **中文**

@@ -269,6 +269,8 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
                 }
                 uploading?.let { item { AssistChip(onClick = {}, label = { Text(it) }, leadingIcon = { CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp) }) } }
             }
+            // 离线草稿（三期）：断网排队、恢复自动发送
+            OfflineDraftsBanner(com.qdmz.dsh.data.OfflineDraftQueue.get(ctx), sessionId) { d -> c.send(d.text, emptyList(), d.mode, clientMessageId = d.clientMessageId) }
             // 输入区
             ChatInputBar(
                 input = input, onInput = { input = it }, running = c.running, isSub = isSub, steer = steer, onSteer = { steer = it },
@@ -283,7 +285,13 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
                     input = ""; attachments.clear(); followTail = true
                     val mode = if (steer) "steer" else "queue"
                     steer = false // 发出后复位为排队（对齐鸿蒙）
-                    scope.launch { c.send(text, att, mode) }
+                    scope.launch {
+                        val ok = c.send(text, att, mode)
+                        if (!ok && att.isEmpty() && text.isNotBlank()) {
+                            com.qdmz.dsh.data.OfflineDraftQueue.get(ctx).enqueue(sessionId, text, mode)
+                            toast(ctx, L.t("发送失败，已存离线草稿，恢复后自动发送", "Send failed; saved as offline draft and will auto-send when back online"))
+                        }
+                    }
                 },
             )
         }

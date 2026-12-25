@@ -275,8 +275,8 @@ class ChatController(val api: DshApi, val sessionId: String, private val scope: 
     }
 
     /** 发送（首次与重试共用同一个 clientMessageId，宿主按它去重）。 */
-    suspend fun send(text: String, attachments: List<Outgoing>, mode: String, retryOf: JsonObject? = null): Boolean {
-        val cm = retryOf?.str("clientMessageId") ?: DshApi.newClientMessageId()
+    suspend fun send(text: String, attachments: List<Outgoing>, mode: String, retryOf: JsonObject? = null, clientMessageId: String? = null): Boolean {
+        val cm = clientMessageId ?: retryOf?.str("clientMessageId") ?: DshApi.newClientMessageId()
         var body = text
         attachments.filter { it.hostPath != null }.forEach { body = (if (body.isBlank()) "" else "$body\n") + "@${it.hostPath}" }
         val blocks = mutableListOf<JsonObject>()

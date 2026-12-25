@@ -68,6 +68,7 @@ fun ServerBrowserScreen() {
     var pageError by remember { mutableStateOf("") }
     var moreMenu by remember { mutableStateOf(false) }
     var showStatus by remember { mutableStateOf(false) }
+    var showDevPanel by remember { mutableStateOf(false) }
     var showHowTo by remember { mutableStateOf(false) }
     var showInstall by remember { mutableStateOf(false) }
     var addingMcp by remember { mutableStateOf(false) }
@@ -183,6 +184,8 @@ fun ServerBrowserScreen() {
             Box {
                 IconButton(onClick = { moreMenu = true }) { Icon(Icons.Default.MoreVert, L.t("更多", "More")) }
                 DropdownMenu(moreMenu, { moreMenu = false }) {
+                    DropdownMenuItem(text = { Text(L.t("控制台 / 网络 / Cookie", "Console / Network / Cookies")) }, leadingIcon = { Icon(Icons.Default.BugReport, null) },
+                        onClick = { moreMenu = false; showDevPanel = !showDevPanel })
                     DropdownMenuItem(text = { Text(L.t("状态详情", "Status details")) }, leadingIcon = { Icon(Icons.Default.Info, null) },
                         onClick = { moreMenu = false; refreshStatus(); showStatus = true })
                     DropdownMenuItem(text = { Text(if (mcpAdded == true) L.t("Playwright MCP 已加到 DSH", "Playwright MCP is in DSH") else L.t("把 Playwright MCP 加到 DSH", "Add Playwright MCP to DSH")) },
@@ -213,6 +216,7 @@ fun ServerBrowserScreen() {
             }
         }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().imePadding()) {
+            if (showDevPanel) BrowserDevPanel(Modifier.fillMaxWidth().height(420.dp)) { showDevPanel = false }
             when (phase) {
                 SbPhase.Connecting -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {

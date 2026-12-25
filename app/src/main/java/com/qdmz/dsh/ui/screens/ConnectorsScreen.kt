@@ -31,7 +31,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 
 /**
- * 连接器（服务器侧运行，App 管理）：GitHub（token）、Gmail / Google Drive（OAuth，自建客户端）、阿里云盘（开放平台扫码）。
+ * 连接器（服务器侧运行，App 管理）：GitHub（token）、Gitee（私人令牌）、Gmail / Google Drive（OAuth，自建客户端）、阿里云盘（开放平台扫码）。
  * 秘密存扩展包凭据库；每个连接器是一个 MCP（127.0.0.1:8932/mcp/<id>），一键加到 DSH。
  */
 @Composable
@@ -79,7 +79,7 @@ fun ConnectorsScreen() {
                 DshCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp)) {
                     Column(Modifier.padding(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(when (id) { "github" -> Icons.Default.Code; "gmail" -> Icons.Default.Email; "gdrive" -> Icons.Default.Cloud; else -> Icons.Default.CloudQueue }, null)
+                            Icon(when (id) { "github" -> Icons.Default.Code; "gitee" -> Icons.Default.AccountTree; "gmail" -> Icons.Default.Email; "gdrive" -> Icons.Default.Cloud; else -> Icons.Default.CloudQueue }, null)
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(r.str("name"), style = MaterialTheme.typography.titleSmall)
@@ -155,6 +155,11 @@ private fun ConnectDialog(r: JsonObject, h: CompanionHandle, onDismiss: () -> Un
                         TextButton(onClick = { open("https://github.com/settings/personal-access-tokens/new") }) { Text(L.t("打开 GitHub 创建 token", "Create a token on GitHub")) }
                         OutlinedTextField(a, { a = it.trim() }, label = { Text("Personal access token") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
                     }
+                    id == "gitee" -> {
+                        Text(L.t("在 Gitee → 设置 → 安全设置 → 私人令牌 生成一个私人令牌，scope 勾选 user_info、projects、pull_requests、issues、notes（只读查看够用；notes 为评论/备注相关）。令牌只显示一次，生成后复制粘贴到下面。", "Create a personal access token at Gitee → Settings → Security → Personal access tokens, with scopes user_info, projects, pull_requests, issues and notes (enough for read-only browsing; notes covers comments). The token is shown only once — copy it and paste it below."), style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = { open("https://gitee.com/profile/personal_access_tokens") }) { Text(L.t("打开 Gitee 创建私人令牌", "Create a token on Gitee")) }
+                        OutlinedTextField(a, { a = it.trim() }, label = { Text(L.t("私人令牌", "Personal access token")) }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                    }
                     stage == "client" && (id == "gmail" || id == "gdrive") -> {
                         Text(L.t("Gmail 和 Google Drive 共用一个你自己的 Google Cloud OAuth 客户端（类型选「桌面应用」）。步骤见 README「连接器 → Google」：建项目 → 启用 Gmail API / Drive API → OAuth 同意屏幕（测试用户加你自己）→ 凭据 → 创建 OAuth 客户端 ID（桌面应用）。",
                             "Gmail and Drive share your own Google Cloud OAuth client (type \"Desktop app\"). Steps in the README (Connectors → Google): create a project → enable Gmail API / Drive API → OAuth consent screen (add yourself as a test user) → Credentials → OAuth client ID (Desktop app)."), style = MaterialTheme.typography.bodySmall)
@@ -201,7 +206,7 @@ private fun ConnectDialog(r: JsonObject, h: CompanionHandle, onDismiss: () -> Un
         },
         confirmButton = {
             when {
-                id == "github" -> TextButton(enabled = !busy && a.isNotBlank(), onClick = { run("configure", mapOf("token" to a)) { res -> toast(ctx, L.t("已连接 ", "Connected ") + res.o("connector").str("account")); onDismiss() } }) { Text(L.t("连接", "Connect")) }
+                id == "github" || id == "gitee" -> TextButton(enabled = !busy && a.isNotBlank(), onClick = { run("configure", mapOf("token" to a)) { res -> toast(ctx, L.t("已连接 ", "Connected ") + res.o("connector").str("account")); onDismiss() } }) { Text(L.t("连接", "Connect")) }
                 stage == "client" && (id == "gmail" || id == "gdrive") -> TextButton(enabled = !busy && a.isNotBlank(), onClick = { run("configure", mapOf("clientId" to a, "clientSecret" to b)) { stage = "auth" } }) { Text(L.t("下一步", "Next")) }
                 (id == "gmail" || id == "gdrive") && authUrl.isNotBlank() -> TextButton(enabled = !busy && c.contains("code="), onClick = { run("auth/finish", mapOf("redirectUrl" to c)) { res -> toast(ctx, L.t("已授权 ", "Authorized ") + res.str("account")); onDismiss() } }) { Text(L.t("完成授权", "Finish")) }
                 id == "aliyundrive" && stage == "client" -> TextButton(enabled = !busy && a.isNotBlank(), onClick = { run("configure", buildMap { put("clientId", a); if (b.isNotBlank()) put("clientSecret", b); if (c.isNotBlank()) put("refreshToken", c) }) { res -> if (res.bool("ok")) { toast(ctx, L.t("阿里云盘已连接", "Aliyun Drive connected")); onDismiss() } else stage = "auth" } }) { Text(L.t("下一步", "Next")) }

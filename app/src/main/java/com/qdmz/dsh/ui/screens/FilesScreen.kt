@@ -191,6 +191,7 @@ fun FilePreviewScreen(r: Route.FilePreview) {
             val mt = f.mediaType.lowercase()
             val isImage = mt.startsWith("image/") || name.substringAfterLast('.').lowercase() in setOf("png", "jpg", "jpeg", "gif", "webp", "bmp")
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(8.dp)) {
+                if (r.line > 0) Text(L.t("搜索定位：第 ${r.line} 行", "Search hit: line ${r.line}"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 Text(listOf(f.mediaType, if (f.fileSize >= 0) formatBytes(f.fileSize) else "", if (f.truncated) L.t("仅预览前 ${formatBytes(f.bytes.size.toLong())}", "Previewing only the first ${formatBytes(f.bytes.size.toLong())}") else "")
                     .filter { it.isNotEmpty() }.joinToString(" · "), style = MaterialTheme.typography.labelSmall)
                 if (isImage) {

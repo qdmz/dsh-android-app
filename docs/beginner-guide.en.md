@@ -90,12 +90,12 @@ see `host-tools/`. Their ports bind 127.0.0.1 only; never expose them (or port 3
 Optional on any OS: the **Snapshots & Pull plugin `dsh-mobile-devtools`** (workspace
 snapshots/rollback + git pull/push; a standalone plugin that coexists with the mobile
 plugin, so mobile-plugin upgrades never overwrite it). It is not on npm or a public
-release yet: put `dsh-mobile-devtools-0.1.0.tgz` in the persistent `~/.dsh/packages/`
+release yet: put `dsh-mobile-devtools-0.3.0.tgz` in the persistent `~/.dsh/packages/`
 directory on the computer (not a temp folder — profile reinstalls need it), then add it
 to the profile and restart DSH:
 
 ```bash
-dsh plugin --profile web add ~/.dsh/packages/dsh-mobile-devtools-0.1.0.tgz
+dsh plugin --profile web add ~/.dsh/packages/dsh-mobile-devtools-0.3.0.tgz
 ```
 
 Or re-run the one-click script with `--with-devtools` (Windows: `-WithDevtools`) to do

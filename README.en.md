@@ -11,6 +11,14 @@ Start with the **[beginner guide](docs/beginner-guide.en.md)**: deploy the host
 ([Linux one-click script](scripts/install-linux.sh) / [Windows one-click script](scripts/install-windows.ps1))
 → install the app → pair by scan or album import → FAQ.
 
+## v1.1.15 Feature parity phases 1-3 + Gitee connector
+
+- **Phase 1 part 2**: new drawer entries Database (read-only SQLite/MySQL/PostgreSQL, schema, CSV export, passwords via credential store) and Code search (host ripgrep, tap to locate line); server browser gains console/network/cookies panel and JS eval; Git panel completed with status/diff/add/commit/log and GitHub Actions (host plugin dsh-mobile-devtools 0.3.0).
+- **Phase 2**: Project (detection, editable package/version/app name with auto-snapshot, 4 editor themes), Dependencies, Project memory (with skills), Subagent tasks, Remote build (log polling, artifact checks and download).
+- **Phase 3**: Local files (sandbox + system-picker folders, editing, host transfer), Local code (search/preview/edit), offline drafts that queue on send failure and auto-send when back online.
+- **Gitee connector**: connect with a personal token stored in the server vault; drawer Gitee page lists repos/PRs/issues; Gitee Go pipelines have no public OpenAPI, link-out only.
+- Pages degrade with a clear notice when the host lacks devtools 0.3.0.
+
 ## v1.1.14 First-launch language picker + Chinese/English UI
 
 - **Pick a language first**: on first launch (not paired, language never chosen), a language picker appears before the getting-started guide. The page itself is bilingual — two large buttons, 简体中文 / English, with the system-language option highlighted by default, plus a "Follow system" choice. The choice is persisted and the guide, pairing screen and the whole UI follow it immediately; existing users with a saved language preference never see it.

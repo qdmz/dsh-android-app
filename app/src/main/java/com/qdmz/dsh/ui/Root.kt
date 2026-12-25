@@ -106,6 +106,16 @@ private val drawerItems = listOf(
     DrawerItem("协作群", "Agent groups", Icons.Default.Groups, Route.Groups, 0),
     DrawerItem("工作区与文件", "Workspaces & files", Icons.Default.Folder, Route.Workspaces, 0),
     DrawerItem("快照", "Snapshots", Icons.Default.History, Route.Snapshots(), 0),
+    DrawerItem("数据库", "Database", Icons.Default.Storage, Route.Database, 0),
+    DrawerItem("代码搜索", "Code search", Icons.Default.Search, Route.CodeSearch(), 0),
+    DrawerItem("项目信息", "Project", Icons.Default.Info, Route.Project, 0),
+    DrawerItem("依赖", "Dependencies", Icons.Default.AccountTree, Route.Deps, 0),
+    DrawerItem("项目记忆", "Project memory", Icons.Default.Psychology, Route.ProjectMemory, 0),
+    DrawerItem("子代理任务", "Subagent tasks", Icons.Default.Groups, Route.SubagentTasks, 0),
+    DrawerItem("远端构建", "Remote build", Icons.Default.Build, Route.Build, 0),
+    DrawerItem("本地文件", "Local files", Icons.Default.PhoneAndroid, Route.LocalFiles, 0),
+    DrawerItem("本地代码", "Local code", Icons.Default.Code, Route.LocalCode, 0),
+    DrawerItem("Gitee", "Gitee", Icons.Default.Cloud, Route.Gitee, 0),
     DrawerItem("扩展页", "Extensions", Icons.Default.Widgets, Route.Extensions, 0),
     DrawerItem("收藏", "Favorites", Icons.Default.Star, Route.Favorites, 0),
     DrawerItem("产物文件", "Artifacts", Icons.Default.FolderOpen, Route.Artifacts, 0),
@@ -258,6 +268,16 @@ private fun RouteContent(r: Route) {
         is Route.FilePreview -> key(r.path) { FilePreviewScreen(r) }
         is Route.Git -> key(r.workspaceId, r.repo) { GitScreen(r) }
         is Route.Snapshots -> key(r.workspaceId) { SnapshotsScreen(r) }
+        Route.Database -> DatabaseScreen()
+        Route.Project -> ProjectScreen()
+        Route.Deps -> DepsScreen()
+        Route.ProjectMemory -> ProjectMemoryScreen()
+        Route.SubagentTasks -> SubagentTasksScreen()
+        Route.Build -> BuildScreen()
+        Route.LocalFiles -> LocalFilesScreen()
+        Route.LocalCode -> LocalCodeScreen()
+        Route.Gitee -> GiteeScreen()
+        is Route.CodeSearch -> key(r.workspaceId) { CodeSearchScreen(r.workspaceId) { path, line -> Nav.push(Route.FilePreview(path, line = line)) } }
         Route.Plugins -> PluginsScreen()
         Route.Channels -> ChannelsScreen()
         Route.HostSettings -> HostSettingsScreen()
