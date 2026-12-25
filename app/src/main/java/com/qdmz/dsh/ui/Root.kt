@@ -66,7 +66,10 @@ fun DshRoot() {
           Box(Modifier.fillMaxSize().background(com.qdmz.dsh.ui.theme.DshBg.brush())) {
             val pendingPair by AppState.pendingPairText.collectAsState()
             val showGuide by AppState.showGuide.collectAsState()
-            if (Nav.top == Route.Guide || (host == null && showGuide && pendingPair == null)) {
+            if (host == null && pendingPair == null && !L.langChosen) {
+                // 首次启动语言选择（v1.1.14）：在新手引导之前，页面双语呈现、默认高亮系统语言
+                LanguagePickerScreen(onDone = {})
+            } else if (Nav.top == Route.Guide || (host == null && showGuide && pendingPair == null)) {
                 // 新手引导（v1.1.4）：首次启动未配对时自动显示；已配对时从设置 → 关于重看
                 WelcomeGuideScreen(onDone = { startPairing ->
                     AppState.finishGuide()

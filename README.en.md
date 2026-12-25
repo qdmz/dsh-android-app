@@ -11,6 +11,12 @@ Start with the **[beginner guide](docs/beginner-guide.en.md)**: deploy the host
 ([Linux one-click script](scripts/install-linux.sh) / [Windows one-click script](scripts/install-windows.ps1))
 → install the app → pair by scan or album import → FAQ.
 
+## v1.1.14 First-launch language picker + Chinese/English UI
+
+- **Pick a language first**: on first launch (not paired, language never chosen), a language picker appears before the getting-started guide. The page itself is bilingual — two large buttons, 简体中文 / English, with the system-language option highlighted by default, plus a "Follow system" choice. The choice is persisted and the guide, pairing screen and the whole UI follow it immediately; existing users with a saved language preference never see it.
+- **Full Chinese/English UI**: all four guide screens, pairing, settings, the drawer, every feature screen and error messages ship in both languages (in-place `L.t` pairs, `Tr` in core). Switch anytime in Settings → Language (Follow system / 简体中文 / English); it applies instantly, and on Android 13+ it also syncs the system per-app language setting.
+- This release only adds the first-launch picker and completes the language mechanism; pairing protocol and signing are unchanged.
+
 ## v1.1.13 Workspace snapshots & rollback + Git pull
 
 - **Snapshots** (new "Snapshots" entry in the drawer's Work group; also reachable from a workspace's menu): pick a workspace to see its snapshots (newest first, auto/manual tag, time, file count), take one manually (optional label), diff a snapshot against the current workspace (file list A/M/D/R with +/- counts; tap a file for the line diff), and roll back in one tap (with confirmation explaining that files added since will be deleted and a pre-rollback snapshot is taken automatically). The automatic-snapshot switch and keep count (1–200, default on/20) are settable on the page; manual snapshots are never auto-deleted. Snapshots live in a shadow git repo on the host, never touching the workspace's own `.git`, and work for non-git workspaces too; automatic snapshots are taken before a message is sent from the phone.

@@ -415,6 +415,15 @@ class ScreenshotTest {
     @Test @Config(sdk = [35], qualifiers = "w400dp-h1300dp-xhdpi", application = android.app.Application::class)
     fun guideExtras() = guide("30-guide-extras", 3)
 
+    // ---------- v1.1.14 首启语言选择 ----------
+    @Test fun languagePicker() = shot("33-language-picker") { LanguagePickerScreen {} }
+
+    @Test fun languagePickerEnglish() {
+        L.set(ctx, "en")
+        shot("33-language-picker-en") { LanguagePickerScreen {} }
+        L.set(ctx, "zh")
+    }
+
     @Test @Config(sdk = [35], qualifiers = "w400dp-h2150dp-xhdpi", application = android.app.Application::class)
     fun guideEnglish() {
         L.set(ctx, "en")

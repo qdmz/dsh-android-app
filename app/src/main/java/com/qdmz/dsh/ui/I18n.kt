@@ -16,18 +16,26 @@ object L {
     var lang by mutableStateOf("system")
         private set
 
+    /** 是否选过语言（首启语言选择页用）：老用户已存过 lang 偏好的视为选过，不再弹。 */
+    var langChosen by mutableStateOf(true)
+        private set
+
     val isEn: Boolean get() = when (lang) { "en" -> true; "zh" -> false; else -> !Locale.getDefault().language.startsWith("zh") }
 
     fun t(zh: String, en: String): String = if (isEn) en else zh
 
     fun init(ctx: Context) {
-        lang = ctx.getSharedPreferences("dsh_prefs", Context.MODE_PRIVATE).getString("lang", "system") ?: "system"
+        val prefs = ctx.getSharedPreferences("dsh_prefs", Context.MODE_PRIVATE)
+        lang = prefs.getString("lang", "system") ?: "system"
+        langChosen = prefs.contains("lang") || prefs.getBoolean("lang_chosen", false)
         com.qdmz.dsh.core.Tr.isEn = { isEn }
     }
 
     fun set(ctx: Context, v: String) {
         lang = v
-        ctx.getSharedPreferences("dsh_prefs", Context.MODE_PRIVATE).edit().putString("lang", v).apply()
+        langChosen = true
+        ctx.getSharedPreferences("dsh_prefs", Context.MODE_PRIVATE).edit()
+            .putString("lang", v).putBoolean("lang_chosen", true).apply()
         if (Build.VERSION.SDK_INT >= 33) {
             try {
                 val lm = ctx.getSystemService(android.app.LocaleManager::class.java)
