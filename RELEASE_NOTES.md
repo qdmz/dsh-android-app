@@ -6,6 +6,8 @@
 - 二期：项目信息与编辑器主题、依赖面板、项目记忆/技能、子代理任务、远端构建。
 - 三期：本地文件/本地代码、离线草稿自动发送。
 - Gitee 连接器：私人令牌存服务器凭据库，仓库/PR/Issues 列表；流水线无公开 OpenAPI 只给跳转。
+- 未验项（如实标注）：Gitee 真实令牌待填入后验证、MySQL/PostgreSQL 真服务器未验（SQLite 已验）。
+- 升级提示：本版正式签名与 v1.1.4 起一致可覆盖升级；若已装的是 v1.1.1–v1.1.3（debug 签名窗口版），覆盖会报签名不一致，需导出同步码后卸载重装再导入。
 
 **English**
 
@@ -13,6 +15,8 @@
 - Phase 2: project info and editor themes, dependencies, project memory/skills, subagent tasks, remote build.
 - Phase 3: local files/code, offline drafts with auto-send.
 - Gitee connector: personal token in the server vault, repos/PRs/issues; pipelines link-out only (no public OpenAPI).
+- Not yet verified: Gitee with a real token, MySQL/PostgreSQL against real servers (SQLite verified).
+- Upgrade note: signed with the same release certificate as v1.1.4+, installs over it; if you are on v1.1.1–v1.1.3 (debug-signing window), export your sync code, uninstall, install this build, then import.
 
 ## DSH 移动端 v1.1.14（versionCode: 33）· 首启语言选择 + 中英双语
 
