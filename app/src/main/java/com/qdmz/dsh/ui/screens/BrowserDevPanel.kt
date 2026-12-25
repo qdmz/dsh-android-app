@@ -74,7 +74,7 @@ fun BrowserDevPanel(modifier: Modifier = Modifier, onClose: (() -> Unit)? = null
                 val r = (dev ?: throw IllegalStateException(L.t("还没有连上宿主", "Not connected to a host yet"))).browserEval(expression.trim())
                 val v = r["result"] ?: r["value"] ?: r["output"]
                 evalResult = if (v != null) devtoolsCellText(v).ifBlank { "undefined" }
-                    else r.entries.filterKeys { it != "ok" }.joinToString("\n") { (k, x) -> "$k = ${devtoolsCellText(x)}" }
+                    else r.entries.filter { it.key != "ok" }.joinToString("\n") { (k, x) -> "$k = ${devtoolsCellText(x)}" }
                         .ifBlank { L.t("执行完成（宿主没有回返回值）", "Done (the host returned no value)") }
                 if (tab == DevTab.Console) tick++
             } catch (e: Exception) {

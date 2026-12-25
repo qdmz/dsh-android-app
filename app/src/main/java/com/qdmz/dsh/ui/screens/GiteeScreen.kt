@@ -28,7 +28,7 @@ import java.net.URLEncoder
 
 /**
  * Gitee 页：仓库列表 → 点仓库看 PR / Issues / 流水线 tab。
- * 数据走宿主独立扩展 dsh-mobile-devtools 的 /gitee/*（经 DevtoolsApi 转发），
+ * 数据走宿主独立扩展 dsh-mobile-devtools 的 /gitee/ 路由（经 DevtoolsApi 转发），
  * token 在服务器凭据库（credentialRef=gitee），手机不碰；未连接时明确提示去「连接器」页配置。
  * 流水线（Gitee Go）无公开 OpenAPI：tab 里是状态占位 + 跳转 Gitee 网页链接，不编造状态。
  * 抽屉挂载由协调者在 Nav/Root 集成，本文件只提供 GiteeScreen()。

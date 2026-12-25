@@ -270,7 +270,7 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
                 uploading?.let { item { AssistChip(onClick = {}, label = { Text(it) }, leadingIcon = { CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp) }) } }
             }
             // 离线草稿（三期）：断网排队、恢复自动发送
-            OfflineDraftsBanner(com.qdmz.dsh.data.OfflineDraftQueue.get(ctx), sessionId) { d -> c.send(d.text, emptyList(), d.mode, clientMessageId = d.clientMessageId) }
+            OfflineDraftsBanner(com.qdmz.dsh.data.OfflineDraftQueue.get(ctx), sessionId, onSend = { d -> c.send(d.text, emptyList(), d.mode, clientMessageId = d.clientMessageId) })
             // 输入区
             ChatInputBar(
                 input = input, onInput = { input = it }, running = c.running, isSub = isSub, steer = steer, onSteer = { steer = it },

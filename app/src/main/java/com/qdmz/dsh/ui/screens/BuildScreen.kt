@@ -71,7 +71,7 @@ fun BuildScreen(initialWorkspaceId: String? = null) {
             jobId = s.str("jobId").ifBlank { s.str("id") }.ifBlank { null }
         } catch (e: Exception) {
             if (DevtoolsApi.isNotInstalled(e)) notInstalled = true
-            else if ((e as? ApiError)?.status != 404) error = e.userText()
+            else if ((e as? ApiError)?.httpStatus != 404) error = e.userText()
         }
         loadingStatus = false
     }
