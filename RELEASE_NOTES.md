@@ -1,3 +1,23 @@
+## DSH 移动端 v1.1.16（versionCode: 35）· 真机反馈修复
+
+宿主侧配套：Gitee 连接器需宿主 Companion 更新到含 Gitee 的版本；快照需宿主快照补丁/插件权限未被每日升级覆盖；构建最近状态需独立扩展 dsh-mobile-devtools 新版（旧扩展本版已兼容不报错）。
+
+Host side: the Gitee connector needs a host Companion build that includes Gitee; snapshots need the host snapshot patch/plugin permissions intact after daily upgrades; build latest-status needs the new dsh-mobile-devtools (this app already tolerates the old extension without erroring).
+
+**中文**
+
+- 连接器：宿主 Companion 过旧不含 Gitee 时补占位卡并提示更新 Companion，不再整行消失。
+- 构建：进页拉最近状态不再报「需要 jobId」；输入框改构建类型（auto/android/harmony/maven/node），与扩展白名单 kind 对齐。
+- 项目记忆：技能列表 key 唯一化，修同名技能（宿主+工作区两处）点「技能」闪退。
+- 快照：工作区正常但快照单独 401 时提示宿主快照补丁/权限被升级覆盖，不再误报设备凭据失效、不用重新配对。
+
+**English**
+
+- Connectors: when the host Companion is too old to include Gitee, show a placeholder card prompting a Companion update instead of hiding the row.
+- Build: entering the page no longer errors with "jobId required"; the input is now the build kind (auto/android/harmony/maven/node), matching the extension whitelist.
+- Project memory: unique skill list keys fix the crash when the same skill exists in both host and workspace skill roots.
+- Snapshots: a snapshot-only 401 while workspaces load now points at the host snapshot patch/permissions being overwritten by an upgrade, instead of wrongly claiming the device credential is invalid.
+
 ## DSH 移动端 v1.1.15（versionCode: 34）· 功能补齐一至三期 + Gitee 连接器
 
 **中文**

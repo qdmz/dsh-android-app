@@ -139,7 +139,7 @@ fun ProjectMemoryScreen(initialWorkspaceId: String? = null) {
                                 Icons.Default.Psychology,
                             )
                         }
-                        itemsIndexed(shown, key = { index, m -> m.str("id").ifBlank { "m-$index" } }) { _, m ->
+                        itemsIndexed(shown, key = { index, m -> "m-$index-${m.str("id")}" }) { _, m ->
                             val id = m.str("id")
                             val expanded = expandedId == id && id.isNotBlank()
                             ListItem(
@@ -208,7 +208,10 @@ fun ProjectMemoryScreen(initialWorkspaceId: String? = null) {
                                 Icons.Default.AutoAwesome,
                             )
                         }
-                        itemsIndexed(skills, key = { index, s -> s.str("name").ifBlank { "s-$index" } }) { _, s ->
+                        // key 必须唯一：同名技能可同时出现在宿主 skills 与工作区 .dsh/skills
+                        // 两处（扩展两根都扫），只用 name 做 key 会重复 key 直接闪退
+                        // （2026-12-26 真机反馈：点「技能」tab 退出 App）
+                        itemsIndexed(skills, key = { index, s -> "s-$index-${s.str("source")}-${s.str("path")}-${s.str("name")}" }) { _, s ->
                             ListItem(
                                 leadingContent = { Icon(Icons.Default.AutoAwesome, null) },
                                 headlineContent = { Text(s.str("name"), fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -219,7 +222,8 @@ fun ProjectMemoryScreen(initialWorkspaceId: String? = null) {
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                         if (s.str("path").isNotBlank()) Text(
-                                            s.str("path"), fontFamily = FontFamily.Monospace,
+                                            listOf(s.str("source"), s.str("path")).filter { it.isNotBlank() }.joinToString(" · "),
+                                            fontFamily = FontFamily.Monospace,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1, overflow = TextOverflow.Ellipsis,

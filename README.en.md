@@ -11,6 +11,13 @@ Start with the **[beginner guide](docs/beginner-guide.en.md)**: deploy the host
 ([Linux one-click script](scripts/install-linux.sh) / [Windows one-click script](scripts/install-windows.ps1))
 → install the app → pair by scan or album import → FAQ.
 
+## v1.1.16 Real-device feedback fixes
+
+- Connectors: placeholder card prompting a Companion update when the host Companion lacks Gitee, instead of hiding the row (connecting Gitee needs the host Companion updated).
+- Build: no more "jobId required" on entering the page; build kind matches the extension whitelist.
+- Project memory: fix crash tapping Skills when duplicate skill names exist.
+- Snapshots: snapshot-only 401 now points at the host snapshot patch/permissions, not a bogus invalid-credential claim.
+
 ## v1.1.15 Feature parity phases 1-3 + Gitee connector
 
 - **Phase 1 part 2**: new drawer entries Database (read-only SQLite/MySQL/PostgreSQL, schema, CSV export, passwords via credential store) and Code search (host ripgrep, tap to locate line); server browser gains console/network/cookies panel and JS eval; Git panel completed with status/diff/add/commit/log and GitHub Actions (host plugin dsh-mobile-devtools 0.3.0).

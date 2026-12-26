@@ -12,6 +12,13 @@
 
 第一次用？看 **[新手使用指南](docs/beginner-guide.md)**：服务器部署（[Linux 一键脚本](scripts/install-linux.sh) / [Windows 一键脚本](scripts/install-windows.ps1)）→ 手机装 App → 扫码/相册导入配对 → 常见问题。
 
+## v1.1.16 真机反馈修复
+
+- 连接器：宿主 Companion 过旧不含 Gitee 时补占位卡提示更新，不再整行消失（真能连 Gitee 需更新宿主 Companion）。
+- 构建：进页不再报「需要 jobId」，构建类型与扩展白名单 kind 对齐。
+- 项目记忆：修同名技能点「技能」闪退。
+- 快照：单独 401 时提示宿主快照补丁/权限被升级覆盖，不再误报设备凭据失效。
+
 ## v1.1.15 功能补齐一至三期 + Gitee 连接器
 
 - **一期第二版**：抽屉新增「数据库」（SQLite/MySQL/PostgreSQL 只读查询、表结构、CSV 导出，密码走凭据库）、「代码搜索」（宿主 ripgrep 全文搜索点击定位行）；服务器浏览器新增控制台/网络/Cookie 面板与 JS 执行；Git 面板补全 status/diff/add/commit/log 与 GitHub Actions（宿主独立扩展 dsh-mobile-devtools 0.3.0）。

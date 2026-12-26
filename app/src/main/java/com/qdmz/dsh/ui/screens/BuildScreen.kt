@@ -67,11 +67,17 @@ fun BuildScreen(initialWorkspaceId: String? = null) {
         jobId = null; status = null; error = null; notInstalled = false; loadingStatus = true
         try {
             val s = fetchStatus(id, null)
-            status = s
-            jobId = s.str("jobId").ifBlank { s.str("id") }.ifBlank { null }
+            // 扩展无构建记录回 status:idle：当没记录，不显示空日志/产物区
+            if (s.str("status") == "idle") { status = null; jobId = null }
+            else {
+                status = s
+                jobId = s.str("jobId").ifBlank { s.str("id") }.ifBlank { null }
+            }
         } catch (e: Exception) {
             if (DevtoolsApi.isNotInstalled(e)) notInstalled = true
-            else if ((e as? ApiError)?.httpStatus != 404) error = e.userText()
+            // 旧版扩展 build/status 无 jobId 回 400「需要 jobId」：进页拉最近状态
+            // 本就可能没有 job，这不是错误，静默当无构建记录（2026-12-26 真机反馈）
+            else if ((e as? ApiError)?.httpStatus != 404 && !isNoJobError(e)) error = e.userText()
         }
         loadingStatus = false
     }
@@ -106,11 +112,10 @@ fun BuildScreen(initialWorkspaceId: String? = null) {
         starting = true; error = null; notInstalled = false
         scope.launch {
             try {
-                val r = dev.postWs(
-                    "build/run", id,
-                    "target" to target.trim().ifBlank { null },
-                    "command" to target.trim().ifBlank { null },
-                )
+                // 扩展只认白名单 kind（auto/android/harmony/maven/node），不收任意命令；
+                // 输入框填的是这几个词才当 kind 传，其余留空走 auto 自动识别
+                val kind = target.trim().lowercase().takeIf { it in setOf("auto", "android", "harmony", "maven", "node") }
+                val r = dev.postWs("build/run", id, "kind" to kind)
                 val job = r.str("jobId").ifBlank { r.str("id") }
                 if (job.isBlank()) {
                     // 宿主没回 jobId：可能同步跑完直接回了状态，整包当状态显示
@@ -165,9 +170,13 @@ fun BuildScreen(initialWorkspaceId: String? = null) {
                 sel.reload()
                 val id = ws
                 if (id != null) scope.launch {
-                    try { status = fetchStatus(id, jobId); error = null }
-                    catch (e: Exception) {
-                        if (DevtoolsApi.isNotInstalled(e)) notInstalled = true else error = e.userText()
+                    try {
+                        val s = fetchStatus(id, jobId)
+                        status = if (s.str("status") == "idle") null else s
+                        error = null
+                    } catch (e: Exception) {
+                        if (DevtoolsApi.isNotInstalled(e)) notInstalled = true
+                        else if (!isNoJobError(e)) error = e.userText()
                     }
                 }
             }) { Icon(Icons.Default.Refresh, L.t("刷新", "Refresh")) }
@@ -183,9 +192,12 @@ fun BuildScreen(initialWorkspaceId: String? = null) {
                     notInstalled = false
                     val id = ws
                     if (id != null) scope.launch {
-                        try { status = fetchStatus(id, null) }
-                        catch (e: Exception) {
-                            if (DevtoolsApi.isNotInstalled(e)) notInstalled = true else error = e.userText()
+                        try {
+                            val s = fetchStatus(id, null)
+                            status = if (s.str("status") == "idle") null else s
+                        } catch (e: Exception) {
+                            if (DevtoolsApi.isNotInstalled(e)) notInstalled = true
+                            else if (!isNoJobError(e)) error = e.userText()
                         }
                     }
                 }
@@ -198,8 +210,8 @@ fun BuildScreen(initialWorkspaceId: String? = null) {
                         Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                             OutlinedTextField(
                                 value = target, onValueChange = { target = it },
-                                label = { Text(L.t("构建目标 / 命令（可留空，宿主默认）", "Build target / command (optional, host default)")) },
-                                placeholder = { Text(L.t("如：assembleRelease / npm run build", "e.g. assembleRelease / npm run build"), fontFamily = FontFamily.Monospace) },
+                                label = { Text(L.t("构建类型（可留空，宿主自动识别）", "Build kind (optional, host auto-detects)")) },
+                                placeholder = { Text("auto / android / harmony / maven / node", fontFamily = FontFamily.Monospace) },
                                 singleLine = true, enabled = !running,
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -307,6 +319,12 @@ fun BuildScreen(initialWorkspaceId: String? = null) {
             }
         }
     }
+}
+
+/** 旧版扩展 build/status 无 jobId 时的 400：等价于「还没有构建记录」，不当错误显示。 */
+private fun isNoJobError(e: Exception): Boolean {
+    val a = e as? ApiError ?: return false
+    return a.httpStatus == 400 && (a.code == "BAD_REQUEST" || a.hostMessage.contains("jobId"))
 }
 
 /** 产物路径定位：绝对路径原样用，相对路径拼工作区路径，拼不了回 null。 */
