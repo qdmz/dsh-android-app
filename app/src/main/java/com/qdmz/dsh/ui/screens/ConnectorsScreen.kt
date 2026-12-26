@@ -4,7 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -72,7 +72,16 @@ fun ConnectorsScreen() {
         LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(bottom = 32.dp)) {
             item { InfoBanner(L.t("token / refresh token 只存在服务器的扩展包凭据库里（加密、仅本机），不在手机上、也不会出现在 agent 的对话里。连上后点「加到 DSH」，新会话里 agent 就有 mcp__<名称>__* 工具。",
                 "Tokens live only in the companion vault on the server (encrypted, local only), not on the phone or in the agent's chat. Once connected, tap \"Add to DSH\" and new sessions get mcp__<name>__* tools."), "info") }
-            items(rows, key = { it.str("id") }) { r ->
+            // 列表来自宿主 Companion：旧版 Companion 不含 gitee 时真机上整行消失、
+            // 无从知道要更新。缺 gitee 就补一张占位卡说明需更新宿主 Companion
+            // （2026-12-26 真机反馈：连接器页没有 Gitee）
+            val shownRows = if (rows.isNotEmpty() && rows.none { it.str("id") == "gitee" })
+                rows + jsonOf(
+                    "id" to "gitee", "name" to "Gitee", "connected" to false, "hostTooOld" to true,
+                    "error" to L.t("宿主 Companion 版本过旧，未包含 Gitee 连接器：更新服务器上的 Companion 后刷新本页",
+                        "The host Companion is too old and has no Gitee connector: update the Companion on the server, then refresh"),
+                ) else rows
+            itemsIndexed(shownRows, key = { index, r -> "c-$index-${r.str("id")}" }) { _, r ->
                 val id = r.str("id")
                 val connected = r.bool("connected")
                 val added = DshCompanion.mcpAdded(settings, r.str("mcpName").ifBlank { id })
@@ -90,7 +99,8 @@ fun ConnectorsScreen() {
                         }
                         if (busyId == id) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp))
                         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (!connected) Button(onClick = { dialog = r }) { Text(L.t("连接", "Connect")) }
+                            if (r.bool("hostTooOld")) AssistChip(onClick = {}, label = { Text(L.t("需更新 Companion", "Update Companion")) })
+                            else if (!connected) Button(onClick = { dialog = r }) { Text(L.t("连接", "Connect")) }
                             else {
                                 OutlinedButton(onClick = { action(id, "test") { t -> toast(ctx, L.t("测试通过 ", "Test passed ") + t.str("account")) } }) { Text(L.t("测试", "Test")) }
                                 OutlinedButton(onClick = { action(id, "disconnect", L.t("已断开", "Disconnected")) }) { Text(L.t("断开", "Disconnect")) }

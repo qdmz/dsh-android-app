@@ -57,6 +57,11 @@ fun SnapshotsScreen(r: Route.Snapshots) {
         if (id.isNullOrBlank()) jsonOf() else api.snapshotsList(id)
     }
     val oldHost = (loader.state.cause as? ApiError)?.isOldHostFeature == true
+    // 快照走宿主原生 /snapshots/* 路由：工作区列表能拉到（配对凭据有效）但快照
+    // 单独 401 时，多半是宿主每日升级覆盖了 profile 插件副本、快照路由/权限登记
+    // 丢失，不是手机配对失效——不要误报「设备凭据失效」让用户重新配对
+    // （2026-12-26 真机反馈；2026-12-25 Demo3 已实踩同因 401）
+    val snapshot401 = (loader.state.cause as? ApiError)?.httpStatus == 401 && items.isNotEmpty()
     val data = loader.state.data
     val snapshots = data?.objs("snapshots") ?: emptyList()
     val config = data?.o("config")
@@ -119,6 +124,11 @@ fun SnapshotsScreen(r: Route.Snapshots) {
             }
             workspaces.state.error?.let { Text(it, Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error) }
             when {
+                snapshot401 -> EmptyBox(
+                    L.t("宿主拒绝了快照请求（401），但工作区列表正常，说明手机配对没失效。多半是宿主升级覆盖了移动插件的快照补丁 / 权限登记：在服务器上更新 dsh-mobile-plugin 并重启 DSH（或重打快照补丁）后点右上角刷新。不要重新扫码配对。",
+                        "The host refused the snapshot request (401) while the workspace list works, so phone pairing is still valid. A host upgrade likely overwrote the mobile plugin's snapshot patch / permission registration: update dsh-mobile-plugin on the server and restart DSH (or re-apply the snapshot patch), then tap refresh. Do not re-pair."),
+                    Icons.Default.History, L.t("快照接口被宿主拒绝", "Snapshot endpoint refused by host"),
+                )
                 oldHost -> EmptyBox(
                     L.t("宿主版本过旧：电脑上的移动插件还没有快照接口。升级 dsh-mobile-plugin 后重启 DSH，再回来用快照与回滚。", "Host version too old: the mobile plugin on the computer doesn't have the snapshot endpoints yet. Upgrade dsh-mobile-plugin and restart DSH, then come back for snapshots and rollback."),
                     Icons.Default.History, L.t("宿主版本过旧", "Host version too old"),
