@@ -79,6 +79,10 @@ function github(ctx) {
         handler: async (a) => { const i = await gh(`/repos/${a.owner}/${a.repo}/issues`, { method: 'POST', body: JSON.stringify({ title: a.title, body: a.body || '', labels: a.labels || [] }) }); return { number: i.number, url: i.html_url }; } },
       { name: 'add_issue_comment', description: '在 issue / PR 下评论（写操作）', inputSchema: S({ owner: str(''), repo: str(''), number: num(''), body: str('') }, ['owner', 'repo', 'number', 'body']),
         handler: async (a) => { const c = await gh(`/repos/${a.owner}/${a.repo}/issues/${a.number}/comments`, { method: 'POST', body: JSON.stringify({ body: a.body }) }); return { id: c.id, url: c.html_url }; } },
+      { name: 'github_actions_runs', description: '列出仓库 GitHub Actions 运行记录', inputSchema: S({ owner: str(''), repo: str(''), perPage: num('默认 20') }, ['owner', 'repo']), annotations: { readOnlyHint: true },
+        handler: async (a) => { const d = await gh(`/repos/${encodeURIComponent(a.owner)}/${encodeURIComponent(a.repo)}/actions/runs?per_page=${Math.min(100, Math.max(1, +a.perPage || 20))}`); return { runs: (d.workflow_runs || []).map((run) => ({ id: run.id, name: run.name || '', displayTitle: run.display_title || '', workflowId: run.workflow_id ?? null, runNumber: run.run_number ?? null, event: run.event || '', status: run.status || '', conclusion: run.conclusion ?? null, branch: run.head_branch || '', headSha: run.head_sha || '', htmlUrl: run.html_url || '', createdAt: run.created_at || '', updatedAt: run.updated_at || '', actor: run.actor && typeof run.actor.login === 'string' ? run.actor.login : '' })) }; } },
+      { name: 'github_actions_dispatch', description: '触发 GitHub Actions workflow（写操作）', inputSchema: S({ owner: str(''), repo: str(''), workflow: str('workflow 文件名如 ci.yml 或数字 id'), ref: str('分支或 tag 名') }, ['owner', 'repo', 'workflow', 'ref']), annotations: { readOnlyHint: false },
+        handler: async (a) => { await gh(`/repos/${encodeURIComponent(a.owner)}/${encodeURIComponent(a.repo)}/actions/workflows/${encodeURIComponent(a.workflow)}/dispatches`, { method: 'POST', body: JSON.stringify({ ref: a.ref }) }); return { dispatched: true, workflow: a.workflow, ref: a.ref }; } },
     ],
   };
 }
@@ -144,7 +148,7 @@ function gitee(ctx) {
       { name: 'gitee_pull_detail', description: 'Pull Request 详情', inputSchema: S({ owner: str(''), repo: str(''), number: num('PR 编号') }, ['owner', 'repo', 'number']), annotations: { readOnlyHint: true },
         handler: async (a) => { const p = await gt(`/repos/${enc(a.owner)}/${enc(a.repo)}/pulls/${enc(a.number)}`); return { ...pullLite(p), body: p.body, merged_at: p.merged_at, closed_at: p.closed_at, changed_files: p.changed_files, additions: p.additions, deletions: p.deletions }; } },
       { name: 'gitee_issues', description: '列出仓库的 Issue', inputSchema: S({ owner: str('仓库所属空间（个人/组织 path）'), repo: str('仓库 path'), state: str('open|progressing|closed|rejected|all，默认 open'), page: num(''), perPage: num('默认 20') }, ['owner', 'repo']), annotations: { readOnlyHint: true },
-        handler: async (a) => (await gt(`/repos/${enc(a.owner)}/issues`, { repo: a.repo, state: issueState(a.state), ...pageParams(a) })).map(issueLite) },
+        handler: async (a) => (await gt(`/repos/${enc(a.owner)}/${enc(a.repo)}/issues`, { state: issueState(a.state), ...pageParams(a) })).map(issueLite) },
     ],
   };
 }

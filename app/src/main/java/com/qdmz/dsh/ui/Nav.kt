@@ -33,6 +33,7 @@ sealed interface Route {
     data object LocalFiles : Route
     data object LocalCode : Route
     data object Gitee : Route
+    data object SshKeys : Route
     data object Plugins : Route
     data object Channels : Route
     data object HostSettings : Route

@@ -1,4 +1,26 @@
-## 未发布修复（2026-12-26 真机反馈）
+## DSH 移动端 v1.1.17（versionCode: 36）· 一键克隆 + SSH 密钥 + GitHub Actions 修复
+
+宿主侧配套：需独立扩展 dsh-mobile-devtools 0.3.3（克隆/SSH 接口）与含 github_actions_runs/dispatch 工具的 Companion；旧扩展/旧 Companion 时相关入口会报未装或未连接，不影响其他功能。
+
+Host side: needs dsh-mobile-devtools 0.3.3 (clone/SSH APIs) and a Companion with the github_actions_runs/dispatch tools; with older host pieces those entries report not-installed/not-connected and nothing else breaks.
+
+**中文**
+
+- Gitee 页仓库卡片新增「克隆到工作区」：克隆到宿主机 ~/code/<repo>（SSH 钥匙优先、公开仓 HTTPS），成功显示路径并提示添加工作区；已克隆提示已有路径；私有仓弹窗给公钥（可复制）+ Gitee SSH 设置页入口。
+- 新增抽屉「SSH 密钥」页：Gitee/GitHub 各一把宿主机钥匙，生成/公钥复制/指纹/测试连接/打开平台 SSH 设置页；页内可手动填 owner/repo 克隆 GitHub 仓库（GitHub 无仓库列表页）。
+- GitHub Actions 查看/触发改走 Companion 本机 MCP（令牌在加密保险库，旧口径读约定文件真机必报未连接，同 Gitee 修复）。
+
+**English**
+
+- Gitee repo cards gain "Clone to workspace": clones into ~/code/<repo> on the host (SSH key first, HTTPS for public repos), shows the path and how to add it as a workspace; already-cloned shows the existing path; private repos pop the public key (copyable) plus a link to Gitee SSH settings.
+- New drawer page "SSH keys": one host key each for Gitee/GitHub with generate/copy public key/fingerprint/test connection/open platform SSH settings; manual owner/repo GitHub clone lives on this page (GitHub has no repo list page).
+- GitHub Actions view/dispatch now go through the Companion local MCP channel (token in the encrypted vault; the old credential-file path always reported not-connected on a real device — same fix as Gitee).
+
+## DSH 移动端 v1.1.16（versionCode: 35）· 真机反馈修复
+
+宿主侧配套：Gitee 连接器需宿主 Companion 更新到含 Gitee 的版本；快照需宿主快照补丁/插件权限未被每日升级覆盖；构建最近状态需独立扩展 dsh-mobile-devtools 新版（旧扩展本版已兼容不报错）。
+
+Host side: the Gitee connector needs a host Companion build that includes Gitee; snapshots need the host snapshot patch/plugin permissions intact after daily upgrades; build latest-status needs the new dsh-mobile-devtools (this app already tolerates the old extension without erroring).
 
 **中文**
 

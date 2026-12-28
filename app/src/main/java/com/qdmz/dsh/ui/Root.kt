@@ -116,6 +116,7 @@ private val drawerItems = listOf(
     DrawerItem("本地文件", "Local files", Icons.Default.PhoneAndroid, Route.LocalFiles, 0),
     DrawerItem("本地代码", "Local code", Icons.Default.Code, Route.LocalCode, 0),
     DrawerItem("Gitee", "Gitee", Icons.Default.Cloud, Route.Gitee, 0),
+    DrawerItem("SSH 密钥", "SSH keys", Icons.Default.Key, Route.SshKeys, 0),
     DrawerItem("扩展页", "Extensions", Icons.Default.Widgets, Route.Extensions, 0),
     DrawerItem("收藏", "Favorites", Icons.Default.Star, Route.Favorites, 0),
     DrawerItem("产物文件", "Artifacts", Icons.Default.FolderOpen, Route.Artifacts, 0),
@@ -277,6 +278,7 @@ private fun RouteContent(r: Route) {
         Route.LocalFiles -> LocalFilesScreen()
         Route.LocalCode -> LocalCodeScreen()
         Route.Gitee -> GiteeScreen()
+        Route.SshKeys -> SshKeysScreen()
         is Route.CodeSearch -> key(r.workspaceId) { CodeSearchScreen(r.workspaceId) { path, line -> Nav.push(Route.FilePreview(path, line = line)) } }
         Route.Plugins -> PluginsScreen()
         Route.Channels -> ChannelsScreen()

@@ -107,6 +107,25 @@ class DevtoolsApi(private val api: DshApi) {
     suspend fun browserCookieDelete(name: String, domain: String, path: String) =
         call("POST", "browser/cookies/delete", jsonOf("name" to name, "domain" to domain, "path" to path))
 
+    /* ── Gitee / GitHub 一键克隆 + SSH 密钥（扩展 0.3.3） ── */
+
+    /** 克隆到宿主机 ~/code/<repo>：成功回 { path, via, head }；已存在抛 ALREADY_CLONED（details 带 path），私有仓抛 AUTH_FAILED（details 带 publicKey/settingsUrl）。 */
+    suspend fun giteeClone(owner: String, repo: String) =
+        call("POST", "gitee/clone", jsonOf("owner" to owner, "repo" to repo))
+
+    suspend fun githubClone(owner: String, repo: String) =
+        call("POST", "github/clone", jsonOf("owner" to owner, "repo" to repo))
+
+    /** 两平台钥匙状态：{ platforms: { gitee: { exists, publicKey, fingerprint, settingsUrl }, github: {...} } }。 */
+    suspend fun sshStatus() = call("GET", "ssh/status")
+
+    suspend fun sshGenerate(platform: String) =
+        call("POST", "ssh/generate", jsonOf("platform" to platform))
+
+    /** 回 { authorized, detail, settingsUrl }。 */
+    suspend fun sshTest(platform: String) =
+        call("POST", "ssh/test", jsonOf("platform" to platform))
+
     companion object {
         const val SERVICE = "dsh-mobile-devtools"
         const val PREFIX = "/api/dsh-mobile-devtools"
@@ -131,7 +150,8 @@ class DevtoolsApi(private val api: DshApi) {
                     .ifBlank { if (status == 404) "not-found" else if (status == 0) "upstream-unreachable" else "" }
                 val msg = eo.str("message").ifBlank { inner.str("message") }
                     .ifBlank { if (inner == null && text.isNotEmpty()) text.take(160) else Tr.t("请求失败（HTTP $status）", "Request failed (HTTP $status)") }
-                throw ApiError(status, code, msg).also { it.endpoint = tag; if (inner == null) it.endpoint += " (non-JSON)" }
+                // details 带上整个 error 对象：克隆的 path / publicKey / settingsUrl 在里面（扩展 0.3.3 起）。
+                throw ApiError(status, code, msg, eo).also { it.endpoint = tag; if (inner == null) it.endpoint += " (non-JSON)" }
             }
             return inner
         }

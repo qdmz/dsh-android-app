@@ -54,6 +54,9 @@ fun GiteeScreen() {
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var notInstalled by remember { mutableStateOf(false) }
+    var cloningFor by remember { mutableStateOf<String?>(null) }
+    var cloneDonePath by remember { mutableStateOf<String?>(null) }
+    var cloneAuthKey by remember { mutableStateOf<Pair<String, String>?>(null) } // publicKey to settingsUrl
 
     fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
     fun open(url: String) {
@@ -92,6 +95,28 @@ fun GiteeScreen() {
                 }
             } catch (e: Exception) { failWith(e) }
             loading = false
+        }
+    }
+
+    fun cloneRepo(repo: JsonObject) {
+        val owner = repo.str("owner").ifBlank { repo.str("fullName").substringBefore('/') }
+        val name = repo.str("name").ifBlank { repo.str("fullName").substringAfter('/') }
+        if (owner.isBlank() || name.isBlank() || cloningFor != null) return
+        cloningFor = repo.str("fullName")
+        scope.launch {
+            try {
+                val r = dev.giteeClone(owner, name)
+                cloneDonePath = r.str("path")
+            } catch (e: ApiError) {
+                when {
+                    e.code == "ALREADY_CLONED" -> cloneDonePath = e.details.str("path")
+                    e.code == "AUTH_FAILED" && e.details.str("publicKey").isNotBlank() ->
+                        cloneAuthKey = e.details.str("publicKey") to e.details.str("settingsUrl")
+                            .ifBlank { "https://gitee.com/profile/sshkeys" }
+                    else -> failWith(e)
+                }
+            } catch (e: Exception) { failWith(e) }
+            cloningFor = null
         }
     }
 
@@ -155,6 +180,22 @@ fun GiteeScreen() {
                                         L.t("未关 Issue ${r.int("openIssues")}", "${r.int("openIssues")} open issues"),
                                     ).filter { it.isNotBlank() }.joinToString(" · ")
                                     Text(meta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+                                    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        OutlinedButton(
+                                            onClick = { cloneRepo(r) },
+                                            enabled = cloningFor == null,
+                                        ) {
+                                            if (cloningFor == r.str("fullName")) {
+                                                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(L.t("克隆中…", "Cloning…"))
+                                            } else {
+                                                Icon(Icons.Default.Download, null, Modifier.size(16.dp))
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(L.t("克隆到工作区", "Clone to workspace"))
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -242,6 +283,57 @@ fun GiteeScreen() {
                 }
             }
         }
+    }
+
+    cloneDonePath?.let { path ->
+        AlertDialog(
+            onDismissRequest = { cloneDonePath = null },
+            title = { Text(L.t("已在宿主机上", "On the host")) },
+            text = {
+                Column {
+                    Text(L.t("仓库目录：", "Repository directory:"))
+                    Text(path, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        L.t("去「工作区与文件」把这个目录添加为工作区，就能改代码、提交、推送了。",
+                            "Add this directory as a workspace under Workspaces & files to edit, commit and push."),
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { copyText(ctx, "path", path); toast(ctx, L.t("已复制路径", "Path copied")) }) {
+                    Text(L.t("复制路径", "Copy path"))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { cloneDonePath = null }) { Text(L.t("知道了", "OK")) }
+            },
+        )
+    }
+
+    cloneAuthKey?.let { (publicKey, settingsUrl) ->
+        AlertDialog(
+            onDismissRequest = { cloneAuthKey = null },
+            title = { Text(L.t("私有仓库需要 SSH 公钥", "Private repo needs an SSH key")) },
+            text = {
+                Column {
+                    Text(L.t("已在宿主机生成 SSH 密钥。把下面这把公钥加到 Gitee 的 SSH 设置页，再点一次「克隆到工作区」。",
+                        "An SSH key was generated on the host. Add this public key on Gitee's SSH settings page, then tap Clone again."))
+                    Text(publicKey, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { copyText(ctx, "ssh-public-key", publicKey); toast(ctx, L.t("已复制公钥", "Public key copied")) }) {
+                    Text(L.t("复制公钥", "Copy key"))
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { open(settingsUrl) }) { Text(L.t("打开 Gitee SSH 设置", "Open Gitee SSH settings")) }
+                    TextButton(onClick = { cloneAuthKey = null }) { Text(L.t("关闭", "Close")) }
+                }
+            },
+        )
     }
 }
 
