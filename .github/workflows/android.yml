@@ -35,13 +35,19 @@ jobs:
 
       - name: Version name
         id: ver
+        env:
+          INPUT_TAG: ${{ inputs.release_tag }}
         run: |
-          REF="${{ github.event.inputs.release_tag }}"
+          REF="$INPUT_TAG"
           if [ -z "$REF" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then REF="${GITHUB_REF#refs/tags/}"; fi
-          if [ -n "$REF" ]; then NAME="${REF#v}"; else NAME="1.1.11"; fi
+          if [ -n "$REF" ]; then
+            if [[ ! "$REF" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+              echo '::error::发布标签格式错误，示例：v1.1.17 或 v1.1.17-rc.1'
+              exit 1
+            fi
+            echo "DSH_VERSION_NAME=${REF#v}" >> "$GITHUB_ENV"
+          fi
           echo "tag=$REF" >> "$GITHUB_OUTPUT"
-          echo "name=$NAME" >> "$GITHUB_OUTPUT"
-          echo "DSH_VERSION_NAME=$NAME" >> "$GITHUB_ENV"
 
       - name: Server browser installer check (payload in sync + syntax)
         run: bash host-tools/server-browser/verify-payload.sh
@@ -64,7 +70,12 @@ jobs:
       - name: Lint release (Error severity blocks the build)
         run: ./gradlew --no-daemon :app:lintRelease || (cat app/build/reports/lint-results-release.txt 2>/dev/null | head -n 200; exit 1)
 
+      - name: Build pull request without release credentials
+        if: github.event_name == 'pull_request'
+        run: ./gradlew --no-daemon :app:assembleDebug
+
       - name: Decode signing keystore
+        if: github.event_name != 'pull_request'
         id: sign
         env:
           KEYSTORE_B64: ${{ secrets.DSH_KEYSTORE_BASE64 }}
@@ -85,9 +96,14 @@ jobs:
           fi
 
       - name: Build release APK
+        if: github.event_name != 'pull_request'
         run: ./gradlew --no-daemon :app:assembleRelease
 
       - name: Verify signature & collect APK
+        if: github.event_name != 'pull_request'
+        id: apk
+        env:
+          RELEASE_TAG: ${{ steps.ver.outputs.tag }}
         run: |
           APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
           CERTS=$("$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/apksigner verify --print-certs "$APK")
@@ -106,24 +122,38 @@ jobs:
             exit 1
           fi
           echo "签名证书指纹断言通过：$ACTUAL_FMT"
-          mkdir -p dist
-          cp "$APK" "dist/dsh-android-${{ steps.ver.outputs.name }}.apk"
-          sha256sum dist/*.apk | tee dist/SHA256SUMS.txt
-          for f in dist/*.apk; do sha256sum "$f" | awk -v n="$(basename "$f")" '{print $1"  "n}' > "$f.sha256"; done
-          APKF=$(ls dist/*.apk | head -1)
-          python3 - "$APKF" "${{ steps.ver.outputs.tag }}" "${{ steps.ver.outputs.name }}" <<'PY'
-          import json, os, sys, hashlib, re
-          apk, tag, name = sys.argv[1], sys.argv[2] or ("v" + sys.argv[3]), sys.argv[3]
-          code = int(re.search(r'\?: "(\d+)"\)\.toInt\(\)', open("app/build.gradle.kts").read()).group(1))
-          notes = open("RELEASE_NOTES.md", encoding="utf-8").read() if os.path.exists("RELEASE_NOTES.md") else ""
-          json.dump({"tag": tag, "versionName": name, "versionCode": code, "apk": os.path.basename(apk), "size": os.path.getsize(apk),
-                     "sha256": hashlib.sha256(open(apk, "rb").read()).hexdigest(), "notes": notes},
-                    open("dist/latest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+          # 以本次 APK 的元数据为准，不从构建脚本猜测版本。
+          python3 - "$APK" <<'PY'
+          import hashlib, json, os, pathlib, re, shutil, sys
+          source = pathlib.Path(sys.argv[1])
+          metadata = json.loads(source.with_name('output-metadata.json').read_text(encoding='utf-8'))
+          entry = next(e for e in metadata['elements'] if e['outputFile'] == source.name)
+          name, code = entry['versionName'], int(entry['versionCode'])
+          if not re.fullmatch(r'[0-9][0-9A-Za-z.-]*', name):
+              raise SystemExit('Invalid APK version name')
+          tag = os.environ.get('RELEASE_TAG') or 'v' + name
+          if tag.removeprefix('v') != name:
+              raise SystemExit('Tag and APK version do not match')
+          dist = pathlib.Path('dist')
+          dist.mkdir(exist_ok=True)
+          apk = dist / f'dsh-android-{name}.apk'
+          shutil.copyfile(source, apk)
+          digest = hashlib.sha256(apk.read_bytes()).hexdigest()
+          checksum = f'{digest}  {apk.name}\n'
+          (dist / 'SHA256SUMS.txt').write_text(checksum, encoding='utf-8')
+          apk.with_suffix('.apk.sha256').write_text(checksum, encoding='utf-8')
+          notes = pathlib.Path('RELEASE_NOTES.md')
+          data = {'tag': tag, 'versionName': name, 'versionCode': code, 'apk': apk.name, 'size': apk.stat().st_size,
+                  'sha256': digest, 'notes': notes.read_text(encoding='utf-8') if notes.exists() else ''}
+          (dist / 'latest.json').write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding='utf-8')
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
+              print('name=' + name, file=out)
           PY
 
       - uses: actions/upload-artifact@v4
+        if: steps.apk.outcome == 'success'
         with:
-          name: dsh-android-${{ steps.ver.outputs.name }}
+          name: dsh-android-${{ steps.apk.outputs.name }}
           path: dist/*
 
       - uses: actions/upload-artifact@v4

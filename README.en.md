@@ -5,11 +5,20 @@ English | [简体中文](README.md)
 A native Android client for [DeepSeek Harness (DSH)](https://github.com/WNLUO/dsh-mobile-plugin), built with Kotlin, Jetpack Compose and Material 3.
 Pair your phone with DSH running on your computer or server over an end-to-end encrypted channel, then chat, approve tool calls, and manage plugins, model channels, messaging channels, MCP servers, skills, host settings, schedules, workspaces and Git, and **start a group** of agents (Claude Code, Codex, Gemini CLI, Qwen Code, OpenCode, Pi and DSH) working on one goal — all from the app.
 
+## Local testing
+
+With JDK 17 and Android SDK 35, run `./gradlew :core:test :app:testReleaseUnitTest :app:assembleDebug` (`gradlew.bat` on Windows). Install `app/build/outputs/apk/debug/app-debug.apk` as DSH Debug (`com.qdmz.dsh.debug`). It installs alongside the release app and needs a separate pairing. The debug signing key is public; only use this build for testing.
+
 ## New here?
 
 Start with the **[beginner guide](docs/beginner-guide.en.md)**: deploy the host
 ([Linux one-click script](scripts/install-linux.sh) / [Windows one-click script](scripts/install-windows.ps1))
 → install the app → pair by scan or album import → FAQ.
+
+## v1.1.18 Chat retries and offline drafts
+
+- Retries keep the original message ID, images, steering mode and model selection. Offline drafts are isolated by host and parent session. Unassigned legacy drafts can be copied to the input field but are never sent automatically.
+- Sending waits for all attachments. Large images are downsampled. Interrupted connections during Companion startup are now retried.
 
 ## v1.1.17 One-tap clone + SSH keys + GitHub Actions fix
 
@@ -45,7 +54,7 @@ Start with the **[beginner guide](docs/beginner-guide.en.md)**: deploy the host
 - **Snapshots** (new "Snapshots" entry in the drawer's Work group; also reachable from a workspace's menu): pick a workspace to see its snapshots (newest first, auto/manual tag, time, file count), take one manually (optional label), diff a snapshot against the current workspace (file list A/M/D/R with +/- counts; tap a file for the line diff), and roll back in one tap (with confirmation explaining that files added since will be deleted and a pre-rollback snapshot is taken automatically). The automatic-snapshot switch and keep count (1–200, default on/20) are settable on the page; manual snapshots are never auto-deleted. Snapshots live in a shadow git repo on the host, never touching the workspace's own `.git`, and work for non-git workspaces too; automatic snapshots are taken before a message is sent from the phone.
 - **Git pull**: a Pull button on the Git Changes tab, fast-forward only, never an automatic merge; it reports "already up to date" or how many files were updated. Dirty tree / no upstream / diverged / remote auth failure each get an actionable message.
 - **Old-host degradation**: when the mobile plugin on the computer doesn't have the snapshot / Git pull endpoints yet (404), the app says the host version is too old and how to upgrade, without crashing; everything else keeps working.
-- **Standalone plugin `dsh-mobile-devtools` (0.3.0)**: snapshots/rollback + git pull/push now live in a standalone plugin that coexists with the mobile plugin, so daily mobile-plugin upgrades only replace that plugin and no longer overwrite the snapshot features; both share the same shadow snapshot store. Install: put the tgz in the persistent `~/.dsh/packages/` directory, then `dsh plugin --profile web add ~/.dsh/packages/dsh-mobile-devtools-0.3.0.tgz` (or run the one-click script with `--with-devtools`), make sure the package name is registered in `dsh.profile.bundles` in the profile `package.json`, restart DSH, and pull-to-refresh the app's extension page to install "Snapshots & Pull". The plugin is not on npm or a public release yet; keep the tgz safe.
+- **Standalone plugin `dsh-mobile-devtools` (0.3.3, including SSH keys and cloning)**: snapshots/rollback + git pull/push now live in a standalone plugin that coexists with the mobile plugin, so daily mobile-plugin upgrades only replace that plugin and no longer overwrite the snapshot features; both share the same shadow snapshot store. Install: put the tgz in the persistent `~/.dsh/packages/` directory, then `dsh plugin --profile web add ~/.dsh/packages/dsh-mobile-devtools-0.3.3.tgz` (or run the one-click script with `--with-devtools`), make sure the package name is registered in `dsh.profile.bundles` in the profile `package.json`, restart DSH, and pull-to-refresh the app's extension page to install "Snapshots & Pull". The plugin is not on npm or a public release yet; keep the tgz safe.
 
 ## v1.1.12 Custom model / custom channel save fix
 

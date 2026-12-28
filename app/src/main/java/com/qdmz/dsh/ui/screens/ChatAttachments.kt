@@ -22,6 +22,26 @@ import java.io.ByteArrayOutputStream
 
 private const val INLINE_IMAGE_MAX = 1_500_000
 
+/** 文件提供者可能不报告大小或报告错误，最多读上限加一字节。 */
+internal fun readInlineImage(stream: java.io.InputStream): ByteArray? {
+    val out = ByteArrayOutputStream()
+    val buf = ByteArray(16 * 1024)
+    while (out.size() <= INLINE_IMAGE_MAX) {
+        val count = stream.read(buf, 0, minOf(buf.size, INLINE_IMAGE_MAX + 1 - out.size()))
+        if (count < 0) return if (out.size() > 0) out.toByteArray() else null
+        if (count == 0) return null
+        out.write(buf, 0, count)
+    }
+    return null
+}
+
+/** 解码前以 2 的幂次下采样，长边不超过 3072，再缩放到发送尺寸。 */
+internal fun imageSample(width: Int, height: Int): Int {
+    var sample = 1
+    while (maxOf(width, height) > 3072L * sample) sample *= 2
+    return sample
+}
+
 fun queryName(ctx: Context, uri: Uri): Pair<String, Long> {
     var name = uri.lastPathSegment?.substringAfterLast('/') ?: "file"
     var size = -1L
@@ -47,17 +67,29 @@ suspend fun prepareAttachment(ctx: Context, api: DshApi, uri: Uri, asImage: Bool
         val mime = ctx.contentResolver.getType(uri) ?: "application/octet-stream"
         val id = System.nanoTime().toString()
         if (asImage && mime.startsWith("image/")) {
-            var bytes = ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
-            var mediaType = if (mime in listOf("image/png", "image/jpeg", "image/webp", "image/gif")) mime else "image/jpeg"
-            if (bytes.size > INLINE_IMAGE_MAX || mediaType != mime) {
-                val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                if (bmp != null) {
+            fun openImage() = ctx.contentResolver.openInputStream(uri)
+                ?: throw java.io.IOException(L.t("无法打开图片", "Cannot open image"))
+            val original = if (mime in listOf("image/png", "image/jpeg", "image/webp", "image/gif") && size0 <= INLINE_IMAGE_MAX) {
+                openImage().use { readInlineImage(it) }
+            } else null
+            val mediaType = if (original != null) mime else "image/jpeg"
+            val bytes = original ?: run {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                openImage().use { BitmapFactory.decodeStream(it, null, bounds) }
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw java.io.IOException(L.t("无法解码图片", "Cannot decode image"))
+                val options = BitmapFactory.Options().apply { inSampleSize = imageSample(bounds.outWidth, bounds.outHeight) }
+                val bmp = openImage().use { BitmapFactory.decodeStream(it, null, options) }
+                    ?: throw java.io.IOException(L.t("无法解码图片", "Cannot decode image"))
+                try {
                     val scale = minOf(1f, 2048f / maxOf(bmp.width, bmp.height))
-                    val scaled = if (scale < 1f) Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt(), (bmp.height * scale).toInt(), true) else bmp
-                    val out = ByteArrayOutputStream()
-                    scaled.compress(Bitmap.CompressFormat.JPEG, 85, out)
-                    bytes = out.toByteArray(); mediaType = "image/jpeg"
-                }
+                    val scaled = if (scale < 1f) Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt().coerceAtLeast(1),
+                        (bmp.height * scale).toInt().coerceAtLeast(1), true) else bmp
+                    try {
+                        val out = ByteArrayOutputStream()
+                        if (!scaled.compress(Bitmap.CompressFormat.JPEG, 85, out)) throw java.io.IOException(L.t("图片压缩失败", "Image compression failed"))
+                        out.toByteArray()
+                    } finally { if (scaled !== bmp) scaled.recycle() }
+                } finally { bmp.recycle() }
             }
             val preview = bytes.takeIf { it.size < 4_000_000 }
             if (bytes.size <= INLINE_IMAGE_MAX) {

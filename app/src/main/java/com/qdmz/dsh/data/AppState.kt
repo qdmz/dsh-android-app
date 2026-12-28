@@ -18,6 +18,8 @@ import kotlinx.coroutines.withContext
 object AppState {
     lateinit var store: Store
         private set
+    lateinit var offlineDrafts: OfflineDraftQueue
+        private set
 
     private val _host = MutableStateFlow<HostSession?>(null)
     val host: StateFlow<HostSession?> = _host
@@ -53,6 +55,7 @@ object AppState {
 
     fun init(context: Context) {
         store = Store(context)
+        offlineDrafts = OfflineDraftQueue.open(context)
         OfflineCache.init(context)
         theme.value = store.theme
         dynamicColor.value = store.dynamicColor
@@ -68,6 +71,7 @@ object AppState {
     /** 只装偏好、不读宿主凭据（截图测试 / 预览用；Robolectric 里没有 Android Keystore）。 */
     internal fun initPrefsOnly(context: Context) {
         store = Store(context)
+        offlineDrafts = OfflineDraftQueue.open(context)
         theme.value = store.theme
         dynamicColor.value = store.dynamicColor
     }
@@ -111,6 +115,7 @@ object AppState {
         _hosts.value = list
         store.saveHosts(list)
         OfflineCache.clearHost(instanceId)
+        offlineDrafts.clearHost(instanceId)
         if (_host.value?.instanceId == instanceId) activate(list.firstOrNull())
     }
 

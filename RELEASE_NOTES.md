@@ -1,3 +1,21 @@
+## DSH 移动端 v1.1.18（versionCode: 37）· 聊天重试与离线草稿修复
+
+**中文**
+
+- 消息重试沿用首次发送的消息 ID、图片、插话模式和模型选择。只有网络失败的纯文本消息会进入自动重试队列。
+- 离线草稿按电脑、会话和父会话隔离。升级前无法确定所属电脑的旧草稿不会自动发送，请展开草稿栏，核对目标后复制到输入框。
+- 多个附件逐个准备，全部处理完再允许发送；大图先下采样，减少内存占用。
+- 修复 Companion 冷启动时部分连接中断未重试的问题，安装引导对齐 dsh-mobile-devtools 0.3.3。
+- 正式版包名仍为 `com.qdmz.dsh`；DSH Debug 是独立测试应用，数据不互通。
+
+**English**
+
+- Retries preserve message IDs, images, steering mode and model selection. Only text-only messages with network failures are queued automatically.
+- Drafts are scoped to the host, session and parent session. Older drafts without a known host can be copied into the input field for review, but are never auto-sent.
+- Attachments are prepared sequentially before sending. Large images are downsampled before full decoding.
+- Fixed retry handling for connections interrupted during Companion startup. Setup instructions now reference dsh-mobile-devtools 0.3.3.
+- The release package remains `com.qdmz.dsh`. DSH Debug is a separate test app with separate data.
+
 ## DSH 移动端 v1.1.17（versionCode: 36）· 一键克隆 + SSH 密钥 + GitHub Actions 修复
 
 宿主侧配套：需独立扩展 dsh-mobile-devtools 0.3.3（克隆/SSH 接口）与含 github_actions_runs/dispatch 工具的 Companion；旧扩展/旧 Companion 时相关入口会报未装或未连接，不影响其他功能。

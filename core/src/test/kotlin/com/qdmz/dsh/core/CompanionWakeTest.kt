@@ -20,6 +20,17 @@ class CompanionWakeTest {
         for (r in listOf("pipe", "foreign", "error", "")) assertFalse(r, CompanionWake.retryable(r))
     }
 
+    @Test fun connectionAbortedAfterConnectIsRetryable() {
+        for (message in listOf("你的主机中的软件中止了一个已建立的连接。", "Software caused connection abort",
+                "远程主机强迫关闭了一个现有的连接。", "write failed: EPIPE (Broken pipe)", "recv failed: ECONNRESET")) {
+            assertTrue(message, DshCompanion.isEof(java.io.IOException(java.net.SocketException(message))))
+        }
+        assertFalse(DshCompanion.isEof(java.net.ConnectException("Connection refused")))
+        assertFalse(DshCompanion.isEof(java.net.SocketTimeoutException("timeout")))
+        assertFalse(DshCompanion.isEof(java.net.SocketException("Socket closed")))
+        assertFalse(DshCompanion.isEof(IllegalStateException("Broken pipe")))
+    }
+
     @Test fun parseStandaloneWake() {
         val r = CompanionWake.unwrapOuter(outer(200, """{"ok":true,"service":"dsh-mobile-companion-wake","role":"waker","standalone":{"confDir":"/etc/dsh-companion","system":true,"version":"1.0.9"},"hubUp":true,"mode":"standalone","code":"ok","output":"  ✓ hub 在线\n","browserInstalled":false}"""))
         assertTrue(r.available); assertTrue(r.ok); assertEquals("standalone", r.mode); assertEquals("waker", r.role)
@@ -94,7 +105,8 @@ class CompanionWakeTest {
         try {
             val c = DshCompanion.Client("http://127.0.0.1:${s.port}")
             val first = c.status()
-            assertFalse(first.installed); assertTrue(CompanionWake.retryable(first.reason))
+            assertFalse(first.installed)
+            assertTrue("${first.reason}: ${first.error}", CompanionWake.retryable(first.reason))
             val st = CompanionWake.retry(delays = listOf(10L, 10L, 10L, 10L)) { i -> if (i == 0) null else c.status().takeIf { it.installed } }
             assertTrue(st != null && st.installed && st.version == "1.0.9")
         } finally { s.shutdown() }

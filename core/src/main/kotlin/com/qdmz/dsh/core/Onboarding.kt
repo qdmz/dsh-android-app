@@ -55,7 +55,8 @@ object Onboarding {
 
     /** 快照/回滚 + git pull/push 独立插件（与移动插件并存，移动插件升级不覆盖它）。 */
     const val DEVTOOLS_NAME = "dsh-mobile-devtools"
-    const val DEVTOOLS_VERSION = "0.3.0"
+    // 0.3.3 增加 SSH 密钥和仓库克隆；不要再推荐缺少这些路由的旧包。
+    const val DEVTOOLS_VERSION = "0.3.3"
 
     /**
      * devtools 暂未上 npm / 公开 Release，安装口径是本地 tgz：先把

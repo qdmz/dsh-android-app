@@ -29,7 +29,9 @@ class OnboardingTest {
         assertEquals("https://github.com/WNLUO/dsh-mobile-plugin", Onboarding.PLUGIN_REPO)
         assertTrue(Onboarding.companionInstall().endsWith("| sudo bash -s -- --all"))
         assertTrue(Onboarding.channelsInstall.contains("dsh-mobile-channels"))
-        assertTrue(Onboarding.devtoolsInstall().contains("dsh plugin --profile web add ~/.dsh/packages/dsh-mobile-devtools-0.3.0.tgz"))
+        assertEquals("0.3.3", Onboarding.DEVTOOLS_VERSION)
+        assertEquals("dsh plugin --profile web add ~/.dsh/packages/dsh-mobile-devtools-0.3.3.tgz",
+            Onboarding.devtoolsInstall().substringAfterLast('\n'))
     }
 
     /** 引导里的脚本路径必须真实存在（仓库里改名会在这里先失败）。 */
@@ -46,7 +48,9 @@ class OnboardingTest {
         // 快照插件：一键脚本可选开关与指南命令口径一致（tgz 持久目录 ~/.dsh/packages/）
         assertTrue(File(root, "scripts/install-linux.sh").readText().contains("--with-devtools"))
         assertTrue(File(root, "scripts/install-windows.ps1").readText().contains("-WithDevtools"))
-        assertTrue(File(root, "docs/beginner-guide.md").readText().contains("dsh plugin --profile web add ~/.dsh/packages/dsh-mobile-devtools-0.3.0.tgz"))
-        assertTrue(File(root, "docs/beginner-guide.en.md").readText().contains("dsh plugin --profile web add ~/.dsh/packages/dsh-mobile-devtools-0.3.0.tgz"))
+        val command = Onboarding.devtoolsInstall().substringAfterLast('\n')
+        for (guide in listOf("docs/beginner-guide.md", "docs/beginner-guide.en.md", "README.md", "README.en.md")) {
+            assertTrue(guide, File(root, guide).readText().contains(command))
+        }
     }
 }

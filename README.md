@@ -8,9 +8,18 @@
 > 功能蓝本与协议实现移植自本作者的鸿蒙客户端 [qdmz/dsh-harmony-app](https://github.com/qdmz/dsh-harmony-app)（E2EE 与配对已在真宿主上验证），
 > 后端契约来自 [WNLUO/dsh-mobile-plugin](https://github.com/WNLUO/dsh-mobile-plugin)（MIT）的 `docs/mobile-api-contract.md` 与 `lib/mobile/*`。
 
+## 本地调试
+
+使用 JDK 17 和 Android SDK 35，运行 `./gradlew :core:test :app:testReleaseUnitTest :app:assembleDebug`（Windows 用 `gradlew.bat`）。调试包位于 `app/build/outputs/apk/debug/app-debug.apk`，显示名为 DSH Debug，包名 `com.qdmz.dsh.debug`，与正式版分开安装、独立配对。仓库内的调试密钥是公开的，仅用于测试，请勿用于生产。
+
 ## 新手入口
 
 第一次用？看 **[新手使用指南](docs/beginner-guide.md)**：服务器部署（[Linux 一键脚本](scripts/install-linux.sh) / [Windows 一键脚本](scripts/install-windows.ps1)）→ 手机装 App → 扫码/相册导入配对 → 常见问题。
+
+## v1.1.18 聊天重试与离线草稿修复
+
+- 重试沿用原消息 ID、图片、插话模式和模型选择。不同电脑和父会话的离线草稿不再混用。旧草稿若无法确认所属电脑，只能手动复制到输入框。
+- 等待多附件准备完毕再发送，大图先下采样；修复 Companion 冷启动连接中断时未重试的问题。
 
 ## v1.1.17 一键克隆 + SSH 密钥 + GitHub Actions 修复
 
@@ -46,7 +55,7 @@
 - **快照**（抽屉「工作」组新增「快照」，工作区菜单也可直达）：选工作区看快照列表（新→旧，自动/手动标记、时间、文件数），手动打快照（可加标签），点快照对比当前工作区（文件清单 A/M/D/R + 增删行数，点文件看行级 diff），一键回滚（二次确认，说明新增文件会被删、回滚前自动打点可再滚回）。自动快照开关与保留数（1–200，默认开/20）可在页内设置；手动快照永不自动删。快照存宿主影子 git 仓库，不碰工作区自己的 `.git`，非 git 工作区也能用；自动快照在从手机发送消息前打点。
 - **Git 拉取**：Git 页「变更」新增「拉取」按钮，只做 fast-forward，绝不自动合并；已是最新、拉到多少个文件都有提示。脏工作区 / 无上游 / 本地与远端分叉 / 远端认证失败四类错误给中文可照做提示。
 - **旧宿主降级**：电脑上的移动插件还没有快照 / Git 拉取接口时（404），提示「宿主版本过旧」并说明升级方法，不崩溃、其它功能不受影响。
-- **独立插件 `dsh-mobile-devtools`（0.3.0）**：快照/回滚 + git pull/push 已抽成与移动插件并存的独立插件，移动插件每日升级只换它自己那一份、不再覆盖快照功能；两边共用同一份影子快照库。安装：tgz 放持久目录 `~/.dsh/packages/` 后 `dsh plugin --profile web add ~/.dsh/packages/dsh-mobile-devtools-0.3.0.tgz`（或一键脚本带 `--with-devtools`），确认包名登记进 profile `package.json` 的 `dsh.profile.bundles`，重启 DSH 后 App 扩展页刷新即可安装「快照与拉取」。插件暂未上 npm/公开 Release，tgz 需自行保管。
+- **独立插件 `dsh-mobile-devtools`（0.3.3，含 SSH 密钥和仓库克隆）**：快照/回滚 + git pull/push 已抽成与移动插件并存的独立插件，移动插件每日升级只换它自己那一份、不再覆盖快照功能；两边共用同一份影子快照库。安装：tgz 放持久目录 `~/.dsh/packages/` 后 `dsh plugin --profile web add ~/.dsh/packages/dsh-mobile-devtools-0.3.3.tgz`（或一键脚本带 `--with-devtools`），确认包名登记进 profile `package.json` 的 `dsh.profile.bundles`，重启 DSH 后 App 扩展页刷新即可安装「快照与拉取」。插件暂未上 npm/公开 Release，tgz 需自行保管。
 
 ## v1.1.12 自定义模型/自建渠道保存修复
 

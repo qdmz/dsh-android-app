@@ -4,10 +4,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.qdmz.dsh.core.*
+import com.qdmz.dsh.data.DraftTarget
+import com.qdmz.dsh.data.SendResult
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
 
 /** 待发送附件：图片（内联 base64 或已上传的 uploadId）或已落到宿主收件箱的文件路径。 */
 data class Outgoing(val id: String, val name: String, val mediaType: String, val size: Long, val base64: String? = null,
@@ -73,8 +74,9 @@ class ChatController(val api: DshApi, val sessionId: String, private val scope: 
 
     fun stop() {
         active = false
+        currentGen = null
         stream?.close(); stream = null
-        pollJob?.cancel(); watchdog?.cancel(); reconnectJob?.cancel()
+        pollJob?.cancel(); watchdog?.cancel(); reconnectJob?.cancel(); pullJob?.cancel()
     }
 
     private suspend fun fetch(afterSeq: Long? = null, beforeSeq: Long? = null, limit: Int? = null): JsonObject =
@@ -103,7 +105,7 @@ class ChatController(val api: DshApi, val sessionId: String, private val scope: 
         }
         try {
             val r = fetch(limit = 60)
-            messages = r.objs("items")
+            messages = reconcileSnapshot(r.objs("items"), messages)
             lastSeq = r.long("lastSeq")
             hasMore = r.bool("hasMore")
             loadError = null
@@ -144,15 +146,16 @@ class ChatController(val api: DshApi, val sessionId: String, private val scope: 
             if (offlineSince > 0 || loadError != null || r.bool("resyncRequired")) {
                 // 从离线缓存回到在线：缓存与宿主可能对不上，整页重取一次
                 val full = if (r.bool("resyncRequired") || lastSeq == 0L || loadError != null) fetch(limit = 60) else null
-                if (full != null) { messages = full.objs("items"); lastSeq = full.long("lastSeq"); hasMore = full.bool("hasMore") }
+                if (full != null) { messages = reconcileSnapshot(full.objs("items"), messages); lastSeq = full.long("lastSeq"); hasMore = full.bool("hasMore") }
                 else { if (merge(r.objs("items"))) Unit; lastSeq = maxOf(lastSeq, r.long("lastSeq")) }
                 offlineSince = 0L; offlineError = null; loadError = null
                 tailVersion++
                 persist()
                 return
             }
-            if (merge(r.objs("items"))) { tailVersion++; persist() }
+            val changed = merge(r.objs("items"))
             lastSeq = maxOf(lastSeq, r.long("lastSeq"))
+            if (changed) { tailVersion++; persist() }
         } catch (_: Exception) {}
     }
 
@@ -274,38 +277,47 @@ class ChatController(val api: DshApi, val sessionId: String, private val scope: 
         try { models = api.models(sessionId) } catch (_: Exception) {}
     }
 
-    /** 发送（首次与重试共用同一个 clientMessageId，宿主按它去重）。 */
-    suspend fun send(text: String, attachments: List<Outgoing>, mode: String, retryOf: JsonObject? = null, clientMessageId: String? = null): Boolean {
-        val cm = clientMessageId ?: retryOf?.str("clientMessageId") ?: DshApi.newClientMessageId()
-        var body = text
-        attachments.filter { it.hostPath != null }.forEach { body = (if (body.isBlank()) "" else "$body\n") + "@${it.hostPath}" }
-        val blocks = mutableListOf<JsonObject>()
-        attachments.filter { it.isImage }.forEach { blocks += DshApi.imageBlock(it.mediaType, it.base64, it.uploadId, it.name) }
-        if (body.isNotBlank()) blocks += DshApi.textBlock(body)
-        if (blocks.isEmpty()) return false
-        if (retryOf == null) {
-            val optimistic = buildJsonObject {
-                put("id", JsonPrimitive("local-$cm")); put("role", JsonPrimitive("user")); put("text", JsonPrimitive(body))
-                put("clientMessageId", JsonPrimitive(cm)); put("time", JsonPrimitive(System.currentTimeMillis())); put("localState", JsonPrimitive("sending"))
-                put("localBlocks", kotlinx.serialization.json.JsonArray(blocks))
+    val draftTarget = DraftTarget(instanceId, sessionId, parentSessionId)
+
+    /** 首发、手动重试和离线回放共用同一份内容和去重 ID。排队后只保留横幅一个重试入口。 */
+    internal suspend fun send(request: ChatRequest, fromQueue: Boolean = false): SendResult {
+        val cm = request.id
+        if (cm.isBlank() || request.blocks.isEmpty()) return SendResult.FAILED
+        fun existing() = messages.firstOrNull { it.str("clientMessageId") == cm }
+        val previous = existing()
+        if (previous != null) {
+            when (previous.str("localState")) {
+                "", "sent" -> return SendResult.SENT
+                "sending" -> return SendResult.FAILED
             }
-            messages = messages + optimistic
-        } else setLocalState(cm, "sending")
-        tailVersion++
-        return try {
-            val wasRunning = running
-            if (isSub) api.subagentPrompt(parentSessionId!!, sessionId, blocks, cm)
-            else api.send(sessionId, blocks, cm, mode, pendingSelection)
-            pendingSelection = null
-            if (wasRunning && !isSub) marks = marks + (cm to (if (mode == "steer") "steer" else "queue"))
-            running = true
-            setLocalState(cm, "sent")
-            pullIncremental()
-            true
-        } catch (e: Exception) {
-            setLocalState(cm, "failed:" + e.userText())
-            false
+            setLocalState(cm, "sending")
+        } else {
+            messages = messages + request.localRow()
         }
+        tailVersion++
+        val wasRunning = running
+        try {
+            if (isSub) api.subagentPrompt(parentSessionId!!, sessionId, request.blocks, cm)
+            else api.send(sessionId, request.blocks, cm, request.mode, request.selection)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // 若流里已收到宿主回显，丢失 HTTP 回执不算失败。
+            if (existing()?.str("localState") == "") return SendResult.SENT
+            val result = e.sendFailure()
+            if (fromQueue || (request.canQueue && result == SendResult.OFFLINE && draftTarget.valid)) {
+                messages = messages.filterNot { it.str("clientMessageId") == cm && it.str("localState").isNotEmpty() }
+            } else {
+                setLocalState(cm, "failed:" + e.userText())
+            }
+            return result
+        }
+        if (!fromQueue && pendingSelection === request.selection) pendingSelection = null
+        if (wasRunning && !isSub) marks = marks + (cm to request.mode)
+        running = true
+        setLocalState(cm, "sent")
+        schedulePull()
+        return SendResult.SENT
     }
 
     fun setLocalState(cm: String, state: String) {

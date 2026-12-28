@@ -24,13 +24,13 @@ android {
         applicationId = "com.qdmz.dsh"
         minSdk = 26
         targetSdk = 35
-        versionCode = (System.getenv("DSH_VERSION_CODE") ?: "36").toInt()
-        versionName = System.getenv("DSH_VERSION_NAME") ?: "1.1.17"
+        versionCode = (System.getenv("DSH_VERSION_CODE") ?: "37").toInt()
+        versionName = System.getenv("DSH_VERSION_NAME") ?: "1.1.18"
         resourceConfigurations += listOf("zh-rCN", "en")
     }
 
     signingConfigs {
-        // 固定 debug keystore 入仓：CI 无正式密钥时用它签，保证每次构建签名一致、可覆盖升级（仅 debug 用途）
+        // 公开的固定密钥仅用于调试；独立包名便于测试，不覆盖已配对的正式版。
         getByName("debug") {
             storeFile = file("debug.keystore")
             storePassword = "android"
@@ -51,7 +51,13 @@ android {
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+            manifestPlaceholders["appLabel"] = "DSH Debug"
+        }
         release {
+            manifestPlaceholders["appLabel"] = "@string/app_name"
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

@@ -4,14 +4,10 @@ import com.qdmz.dsh.ui.L
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
-import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -27,22 +23,22 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.qdmz.dsh.core.*
 import com.qdmz.dsh.data.AppState
+import com.qdmz.dsh.data.SendResult
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import com.qdmz.dsh.notify.Notifier
 import com.qdmz.dsh.ui.Nav
 import com.qdmz.dsh.ui.Route
 import com.qdmz.dsh.ui.components.*
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
-import java.io.ByteArrayOutputStream
 
 @Composable
 fun ChatScreen(sessionId: String, initialTitle: String) {
@@ -59,10 +55,28 @@ fun SubagentChatScreen(r: Route.SubagentChat) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSessionId: String?, subMode: String?) {
+    key(api, sessionId, parentSessionId, subMode) {
+        ChatContent(api, sessionId, initialTitle, parentSessionId, subMode)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChatContent(api: DshApi, sessionId: String, initialTitle: String, parentSessionId: String?, subMode: String?) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val isSub = parentSessionId != null
-    val c = remember(sessionId) { ChatController(api, sessionId, scope, parentSessionId, subMode) }
+    val c = remember { ChatController(api, sessionId, scope, parentSessionId, subMode) }
+    val drafts = AppState.offlineDrafts
+    fun submit(request: ChatRequest) {
+        scope.launch {
+            if (c.send(request) == SendResult.OFFLINE && request.canQueue && c.draftTarget.valid) {
+                drafts.enqueue(c.draftTarget, request.text, request.mode, request.id, request.selection)
+                if (c.pendingSelection === request.selection) c.pendingSelection = null
+                toast(ctx, L.t("网络不可用，已存离线草稿", "Offline. Message saved to the queue."))
+            }
+        }
+    }
     DisposableEffect(c) {
         c.start()
         if (!isSub) { AppState.openSessionId = sessionId; Notifier.cancel(ctx, sessionId) }
@@ -120,13 +134,25 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
         }
     }
 
+    // 逐个准备，避免多张大图并行解码；最后一个附件完成前不能发送半组内容。
+    val uploadMutex = remember { Mutex() }
+    var pendingUploads by remember { mutableIntStateOf(0) }
     fun addUri(uri: Uri, asImage: Boolean) {
+        pendingUploads++
         scope.launch {
             try {
-                uploading = L.t("准备附件…", "Preparing attachment…")
-                attachments += prepareAttachment(ctx, api, uri, asImage, sessionId.takeIf { !isSub }) { uploading = it }
-            } catch (e: Exception) { toast(ctx, L.t("附件失败：", "Attachment failed: ") + e.userText()) }
-            uploading = null
+                uploadMutex.withLock {
+                    uploading = L.t("准备附件…", "Preparing attachment…")
+                    attachments += prepareAttachment(ctx, api, uri, asImage, sessionId.takeIf { !isSub }) { uploading = it }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toast(ctx, L.t("附件失败：", "Attachment failed: ") + e.userText())
+            } finally {
+                pendingUploads--
+                if (pendingUploads == 0) uploading = null
+            }
         }
     }
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(6)) { uris -> uris.forEach { addUri(it, true) } }
@@ -205,7 +231,7 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
                     if (c.hasMore) item { TextButton(onClick = { followTail = false; scope.launch { c.loadOlder() } }, Modifier.fillMaxWidth()) { Text(L.t("加载更早的消息", "Load earlier messages")) } }
                     items(c.messages, key = { it.str("id") + it.str("localState").take(4) }) { m ->
                         MessageItem(m, api, sessionId, onStep = { stepFor = it }, onRetry = { mm ->
-                            scope.launch { c.send(mm.str("text"), emptyList(), "queue", retryOf = mm) }
+                            submit(ChatRequest.retry(mm))
                         }, mark = c.marks[m.str("clientMessageId")])
                     }
                     if (!c.running && !isSub && c.summary != null) item(key = "summary-" + c.summary!!.turn) { RunSummaryCard(c, sessionId) }
@@ -262,35 +288,34 @@ fun ChatView(api: DshApi, sessionId: String, initialTitle: String, parentSession
                     InputChip(selected = false, onClick = { attachments.remove(a) },
                         label = { Text(a.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 140.dp)) },
                         avatar = {
-                            val bmp = remember(a.id) { a.preview?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }
-                            if (bmp != null) Image(bmp, null, Modifier.size(24.dp), contentScale = ContentScale.Crop) else Icon(Icons.Default.AttachFile, null, Modifier.size(18.dp))
+                            if (a.preview != null) coil.compose.AsyncImage(model = a.preview, contentDescription = null,
+                                modifier = Modifier.size(24.dp), contentScale = ContentScale.Crop)
+                            else Icon(Icons.Default.AttachFile, null, Modifier.size(18.dp))
                         },
                         trailingIcon = { Icon(Icons.Default.Close, L.t("移除", "Remove"), Modifier.size(16.dp)) })
                 }
                 uploading?.let { item { AssistChip(onClick = {}, label = { Text(it) }, leadingIcon = { CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp) }) } }
             }
             // 离线草稿（三期）：断网排队、恢复自动发送
-            OfflineDraftsBanner(com.qdmz.dsh.data.OfflineDraftQueue.get(ctx), sessionId, onSend = { d -> c.send(d.text, emptyList(), d.mode, clientMessageId = d.clientMessageId) })
+            OfflineDraftsBanner(drafts, c.draftTarget,
+                onSend = { d -> c.send(ChatRequest.replay(d), fromQueue = true) },
+                onRestore = { text -> input = if (input.isBlank()) text else "$input\n$text" },
+            )
             // 输入区
             ChatInputBar(
                 input = input, onInput = { input = it }, running = c.running, isSub = isSub, steer = steer, onSteer = { steer = it },
                 listening = voice.listening, partial = voice.partial, onVoice = { if (voice.listening) voice.stop() else voice.start() },
                 showStop = c.running && input.isBlank() && attachments.isEmpty(), stopping = c.stopping,
-                canSend = (input.isNotBlank() || attachments.isNotEmpty()) && uploading == null,
+                canSend = (input.isNotBlank() || attachments.isNotEmpty()) && pendingUploads == 0,
                 onPickImage = { pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 onPickFile = { pickFile.launch(arrayOf("*/*")) },
                 onStop = { scope.act(ctx) { c.stopTurn() } },
                 onSend = {
-                    val text = input; val att = attachments.toList()
-                    input = ""; attachments.clear(); followTail = true
-                    val mode = if (steer) "steer" else "queue"
-                    steer = false // 发出后复位为排队（对齐鸿蒙）
-                    scope.launch {
-                        val ok = c.send(text, att, mode)
-                        if (!ok && att.isEmpty() && text.isNotBlank()) {
-                            com.qdmz.dsh.data.OfflineDraftQueue.get(ctx).enqueue(sessionId, text, mode)
-                            toast(ctx, L.t("发送失败，已存离线草稿，恢复后自动发送", "Send failed; saved as offline draft and will auto-send when back online"))
-                        }
+                    if (pendingUploads == 0 && (input.isNotBlank() || attachments.isNotEmpty())) {
+                        val request = ChatRequest.create(input, attachments.toList(), if (steer) "steer" else "queue", c.pendingSelection)
+                        input = ""; attachments.clear(); followTail = true
+                        steer = false
+                        submit(request)
                     }
                 },
             )
