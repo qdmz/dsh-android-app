@@ -26,7 +26,7 @@ import kotlinx.serialization.json.JsonObject
 /**
  * SSH 密钥页：Gitee / GitHub 各一把宿主机钥匙（~/.ssh/dsh_<platform>_ed25519）。
  * 私有仓克隆/推送靠它（连接器令牌在 Companion 保险库，扩展拿不到）；
- * 私钥不出宿主机，这里只显示公钥与指纹。数据走扩展 /ssh/* 路由。
+ * 私钥不出宿主机，这里只显示公钥与指纹。数据走扩展 ssh 路由。
  * GitHub 没有仓库列表页：克隆入口在本页底部手动填 owner/repo。
  */
 @OptIn(ExperimentalMaterial3Api::class)
