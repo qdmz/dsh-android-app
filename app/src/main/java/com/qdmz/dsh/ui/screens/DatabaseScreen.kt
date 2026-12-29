@@ -360,12 +360,19 @@ fun DevtoolsMissingBox(onRetry: (() -> Unit)? = null) {
             "The devtools extension isn't installed on the host: this DSH doesn't have dsh-mobile-devtools yet (or DSH hasn't restarted since installing it), so Database / Code search / Browser tools are unavailable for now; everything else still works. Install the extension into the profile DSH actually runs, restart DSH on the computer, then come back and retry."),
         Icons.Default.Extension,
         L.t("宿主未装 devtools 扩展", "Devtools extension not installed on host"),
-        action = if (onRetry != null) ({
-            FilledTonalButton(onClick = onRetry) {
-                Icon(Icons.Default.Refresh, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp))
-                Text(L.t("装好了，重新检测", "Installed — check again"))
+        action = {
+            val ctx = LocalContext.current
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                if (onRetry != null) FilledTonalButton(onClick = onRetry) {
+                    Icon(Icons.Default.Refresh, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp))
+                    Text(L.t("装好了，重新检测", "Installed — check again"))
+                }
+                // v1.1.19：降级卡直接给安装命令（之前只有说明，没写怎么装）
+                CollapsibleSection(L.t("安装命令（在电脑上运行）", "Install command (run on the computer)")) {
+                    CompanionCmdBox(ctx, Onboarding.devtoolsInstall())
+                }
             }
-        }) else null,
+        },
     )
 }
 

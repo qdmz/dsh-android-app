@@ -1,3 +1,23 @@
+## DSH 移动端 v1.1.19（versionCode: 38）· 快照/拉取回落扩展 + 稳定性修复
+
+**中文**
+
+- 快照与 Git 拉取：官方移动插件 dsh-mobile-plugin 不带 `/snapshots/*` 与 `/git/pull`，此前没打快照补丁的宿主即使装了 dsh-mobile-devtools 也只显示「宿主版本过旧」。现在移动插件回 404 时自动改走 devtools 扩展（同一套接口），两边都没有才提示安装扩展，并直接给安装命令与「重新检测」。
+- 服务器浏览器「控制台 / 网络 / Cookie」：扩展默认连 CDP 9223，本项目服务器浏览器在 9222，连不上时（BROWSER_UNAVAILABLE）说明设 `DSH_BROWSER_CDP=http://127.0.0.1:9222` 后重启 DSH。
+- devtools 未安装的降级卡（数据库/代码搜索/项目/依赖/记忆/构建等）补上可复制的安装命令。
+- 列表防闪退：Gitee 仓库/PR/Issues、快照列表与对比、本地文件/本地代码的列表 key 加序号，返回重复或缺字段的数据不再因重复 key 崩溃；回滚确认在快照没标签时显示快照 ID。
+- 扩展包 Companion 抬版到 1.0.10（Gitee 连接器、GitHub Actions 工具此前未抬版本），连接器页的「需更新 Companion」提示写明 1.0.10+。
+- 构建：CI 新增 Kotlin 未闭合注释检查（`scripts/check-kotlin-comments.py`，不需要 JDK，注释里写 `/*` 导致的编译失败已出现三次）；Release 正文与 App 内更新说明只取本版一段，latest.json 自带 publishedAt。
+
+**English**
+
+- Snapshots and Git pull: the official mobile plugin has no `/snapshots/*` or `/git/pull`, so hosts without the snapshot patch showed "host too old" even with dsh-mobile-devtools installed. When the mobile plugin returns 404 the app now switches to the devtools extension (same API); only when neither exists does it ask you to install the extension, with a copyable command and a Check again button.
+- Server browser Console / Network / Cookies: the extension defaults to CDP port 9223 while this project's server browser uses 9222; on BROWSER_UNAVAILABLE the app now explains setting `DSH_BROWSER_CDP=http://127.0.0.1:9222` and restarting DSH.
+- The "devtools not installed" card (Database / Code search / Project / Dependencies / Memory / Build…) now includes a copyable install command.
+- Crash hardening: Gitee repos/PRs/issues, snapshot list and diff, local files and local code lists use index-qualified keys, so duplicate or missing fields no longer crash on duplicate keys; the rollback confirmation shows the snapshot ID when it has no label.
+- Companion bumped to 1.0.10 (the Gitee connector and GitHub Actions tools had shipped without a version bump); the Connectors "Update Companion" hint now says 1.0.10+.
+- Build: CI checks Kotlin for unclosed comments (`scripts/check-kotlin-comments.py`, no JDK needed — `/*` inside a comment has broken the build three times); the release body and in-app update notes now contain only this version's section, and latest.json carries publishedAt.
+
 ## DSH 移动端 v1.1.18（versionCode: 37）· 聊天重试与离线草稿修复
 
 **中文**

@@ -81,7 +81,8 @@ class ApiError(val httpStatus: Int, val code: String, message: String, val detai
         (endpoint.startsWith("/snapshots/") || endpoint == "/git/pull")
 
     fun userText(): String = when {
-        isOldHostFeature -> Tr.t("宿主版本过旧：电脑上的移动插件还没有快照 / Git 拉取接口，请升级 dsh-mobile-plugin 后重启 DSH 再试", "Host version too old: the mobile plugin on the computer doesn't have the snapshot / Git pull endpoints yet; upgrade dsh-mobile-plugin and restart DSH, then retry")
+        isOldHostFeature -> Tr.t("宿主没有快照 / Git 拉取接口：官方移动插件不带这两项，请在电脑上装独立扩展 dsh-mobile-devtools（装进 DSH 实际运行的 profile）并重启 DSH 后再试", "The host has no snapshot / Git pull endpoints: the official mobile plugin doesn't include them. Install the standalone extension dsh-mobile-devtools on the computer (into the profile DSH actually runs) and restart DSH, then retry")
+        code == "BROWSER_UNAVAILABLE" -> Tr.t("devtools 扩展连不上服务器浏览器的调试端口（CDP）。扩展默认连 127.0.0.1:9223，而本项目的服务器浏览器默认在 9222：在电脑上给 DSH 设环境变量 DSH_BROWSER_CDP=http://127.0.0.1:9222 后重启 DSH；并确认服务器浏览器在运行（dsh-browser status）。${message ?: ""}", "The devtools extension can't reach the server browser's debugging port (CDP). The extension defaults to 127.0.0.1:9223 while this project's server browser uses 9222: set DSH_BROWSER_CDP=http://127.0.0.1:9222 for DSH on the computer and restart DSH, and make sure the server browser is running (dsh-browser status). ${message ?: ""}")
         else -> when (code) {
         "e2ee-clock-skew" -> Tr.t("时钟偏差过大，已自动校准并重试", "Clock skew too large; recalibrated and retried")
         "legacy-pairing-retired" -> Tr.t("这张二维码已过期，请重新扫码", "This QR code has expired; please scan again")

@@ -49,6 +49,9 @@ jobs:
           fi
           echo "tag=$REF" >> "$GITHUB_OUTPUT"
 
+      - name: Kotlin unclosed-comment check (nested /* in comments)
+        run: python3 scripts/check-kotlin-comments.py
+
       - name: Server browser installer check (payload in sync + syntax)
         run: bash host-tools/server-browser/verify-payload.sh
 
@@ -143,8 +146,15 @@ jobs:
           (dist / 'SHA256SUMS.txt').write_text(checksum, encoding='utf-8')
           apk.with_suffix('.apk.sha256').write_text(checksum, encoding='utf-8')
           notes = pathlib.Path('RELEASE_NOTES.md')
+          full = notes.read_text(encoding='utf-8') if notes.exists() else ''
+          # 只取本版一段（第一个「## 」标题到下一个「## 」之前），App 内更新与 Release 正文都用它。
+          parts = re.split(r'(?m)^(?=## )', full)
+          section = next((x for x in parts if x.startswith('## ')), full).strip() + '\n'
+          (dist / 'release-body.md').write_text(section, encoding='utf-8')
+          import datetime
+          published = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
           data = {'tag': tag, 'versionName': name, 'versionCode': code, 'apk': apk.name, 'size': apk.stat().st_size,
-                  'sha256': digest, 'notes': notes.read_text(encoding='utf-8') if notes.exists() else ''}
+                  'sha256': digest, 'notes': section, 'publishedAt': published}
           (dist / 'latest.json').write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding='utf-8')
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
               print('name=' + name, file=out)
@@ -171,7 +181,7 @@ jobs:
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
           name: DSH 移动端 ${{ steps.ver.outputs.tag }}
-          body_path: RELEASE_NOTES.md
+          body_path: dist/release-body.md
           files: |
             dist/*.apk
             dist/*.apk.sha256

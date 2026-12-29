@@ -15,6 +15,11 @@ Start with the **[beginner guide](docs/beginner-guide.en.md)**: deploy the host
 ([Linux one-click script](scripts/install-linux.sh) / [Windows one-click script](scripts/install-windows.ps1))
 → install the app → pair by scan or album import → FAQ.
 
+## v1.1.19 Snapshot/pull fallback to the extension + stability fixes
+
+- Snapshots and Git pull switch to the standalone dsh-mobile-devtools extension when the mobile plugin lacks them (404); only when neither exists does the app ask you to install it, with the command. The server-browser dev panel explains the 9222/9223 CDP port fix when it can't connect.
+- The devtools-missing card includes the install command; Gitee / snapshot / local-file lists are hardened against duplicate-key crashes; Companion 1.0.10; CI checks Kotlin for unclosed comments.
+
 ## v1.1.18 Chat retries and offline drafts
 
 - Retries keep the original message ID, images, steering mode and model selection. Offline drafts are isolated by host and parent session. Unassigned legacy drafts can be copied to the input field but are never sent automatically.

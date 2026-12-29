@@ -12,6 +12,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -471,7 +472,7 @@ fun LocalFilesScreen() {
             when {
                 current == null -> LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
                     item { SectionHeader(L.t("位置", "Locations")) }
-                    items(roots, key = { it.node.key }) { root ->
+                    itemsIndexed(roots, key = { i, it -> "root-$i-${it.node.key}" }) { _, root ->
                         ListItem(
                             modifier = Modifier.combinedClickable(
                                 onClick = { stack = listOf(root.node) },
@@ -515,7 +516,7 @@ fun LocalFilesScreen() {
                     if (children.isEmpty() && !loading) item {
                         EmptyBox(L.t("空目录：可新建文本文件，或从宿主下载文件到这里", "Empty folder: create a text file, or download one from the host"))
                     }
-                    items(children, key = { it.key }) { node ->
+                    itemsIndexed(children, key = { i, it -> "c-$i-${it.key}" }) { _, node ->
                         ListItem(
                             modifier = Modifier.combinedClickable(
                                 onClick = { if (node.isDir) stack = stack + node else openFile(node) },

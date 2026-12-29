@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -152,7 +153,7 @@ fun GiteeScreen() {
                         EmptyBox(L.t("这个账号下没有可见仓库。", "No visible repositories under this account."), Icons.Default.AccountTree)
                     }
                     LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
-                        items(repos, key = { it.str("fullName") }) { r ->
+                        itemsIndexed(repos, key = { i, it -> "r-$i-${it.str("fullName")}" }) { _, r ->
                             DshCard(
                                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
                                 onClick = {
@@ -349,7 +350,7 @@ private fun GiteeItemList(
         return
     }
     LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
-        items(items, key = { "${it.int("number")}-${it.str("title")}" }) { item -> row(item) }
+        itemsIndexed(items, key = { i, it -> "n-$i-${it.int("number")}" }) { _, item -> row(item) }
     }
 }
 

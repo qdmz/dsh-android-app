@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -36,6 +37,7 @@ import kotlinx.serialization.json.JsonObject
 @Composable
 fun SnapshotsScreen(r: Route.Snapshots) {
     val api = AppState.api ?: return
+    val snap = remember(api) { com.qdmz.dsh.data.SnapshotsClient(api) }
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val workspaces = rememberLoader { api.workspaces().objs("items") }
@@ -54,7 +56,7 @@ fun SnapshotsScreen(r: Route.Snapshots) {
     val current = items.firstOrNull { it.str("workspaceId") == ws }
     val loader = rememberLoader(ws) {
         val id = ws
-        if (id.isNullOrBlank()) jsonOf() else api.snapshotsList(id)
+        if (id.isNullOrBlank()) jsonOf() else snap.list(id)
     }
     val oldHost = (loader.state.cause as? ApiError)?.isOldHostFeature == true
     // 快照走宿主原生 /snapshots/* 路由：工作区列表能拉到（配对凭据有效）但快照
@@ -129,10 +131,20 @@ fun SnapshotsScreen(r: Route.Snapshots) {
                         "The host refused the snapshot request (401) while the workspace list works, so phone pairing is still valid. A host upgrade likely overwrote the mobile plugin's snapshot patch / permission registration: update dsh-mobile-plugin on the server and restart DSH (or re-apply the snapshot patch), then tap refresh. Do not re-pair."),
                     Icons.Default.History, L.t("快照接口被宿主拒绝", "Snapshot endpoint refused by host"),
                 )
-                oldHost -> EmptyBox(
-                    L.t("宿主版本过旧：电脑上的移动插件还没有快照接口。升级 dsh-mobile-plugin 后重启 DSH，再回来用快照与回滚。", "Host version too old: the mobile plugin on the computer doesn't have the snapshot endpoints yet. Upgrade dsh-mobile-plugin and restart DSH, then come back for snapshots and rollback."),
-                    Icons.Default.History, L.t("宿主版本过旧", "Host version too old"),
-                )
+                oldHost -> Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    EmptyBox(
+                        L.t("这台宿主还没有快照接口：官方移动插件 dsh-mobile-plugin 不带快照，需在电脑上装独立扩展 dsh-mobile-devtools（${Onboarding.DEVTOOLS_VERSION}+，装进 DSH 实际运行的 profile 并重启 DSH）。装好后点「重新检测」，快照、回滚与 Git 拉取都会自动改走扩展。",
+                            "This host has no snapshot endpoints yet: the official mobile plugin dsh-mobile-plugin doesn't include snapshots. Install the standalone extension dsh-mobile-devtools (${Onboarding.DEVTOOLS_VERSION}+) into the profile DSH actually runs and restart DSH, then tap Check again — snapshots, rollback and Git pull switch to the extension automatically."),
+                        Icons.Default.History, L.t("宿主没有快照接口", "No snapshot endpoints on host"),
+                        action = {
+                            FilledTonalButton(onClick = { workspaces.reload(); loader.reload() }) {
+                                Icon(Icons.Default.Refresh, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp))
+                                Text(L.t("装好了，重新检测", "Installed — check again"))
+                            }
+                        },
+                    )
+                    Box(Modifier.padding(horizontal = 16.dp)) { CompanionCmdBox(ctx, Onboarding.devtoolsInstall()) }
+                }
                 ws.isNullOrBlank() -> EmptyBox(
                     if (items.isEmpty() && !workspaces.state.loading) L.t("还没有工作区：先到「工作区与文件」添加一个项目目录", "No workspaces yet: add a project folder under Workspaces & files first")
                     else L.t("选一个工作区看它的快照", "Pick a workspace to see its snapshots"),
@@ -151,7 +163,7 @@ fun SnapshotsScreen(r: Route.Snapshots) {
                                     trailingContent = {
                                         Switch(autoSnapshot, onCheckedChange = { v ->
                                             act(if (v) L.t("自动快照已开", "Automatic snapshots on") else L.t("自动快照已关", "Automatic snapshots off")) {
-                                                api.snapshotConfig(ws!!, autoSnapshot = v)
+                                                snap.config(ws!!, autoSnapshot = v)
                                             }
                                         }, enabled = !busy)
                                     },
@@ -171,7 +183,7 @@ fun SnapshotsScreen(r: Route.Snapshots) {
                     if (snapshots.isEmpty()) item {
                         EmptyBox(L.t("这个工作区还没有快照：点右下角「打快照」，或开自动快照后从手机发一条消息", "No snapshots for this workspace yet: tap Snapshot now, or send a message from the phone with automatic snapshots on"), Icons.Default.History)
                     }
-                    items(snapshots, key = { it.str("id") }) { s ->
+                    itemsIndexed(snapshots, key = { i, it -> "s-$i-${it.str("id")}" }) { _, s ->
                         ListItem(
                             modifier = Modifier.clickable { diffFor = s },
                             leadingContent = { Icon(Icons.Default.History, null) },
@@ -210,7 +222,7 @@ fun SnapshotsScreen(r: Route.Snapshots) {
         L.t("打快照", "Take a snapshot"), label = L.t("标签（可留空）", "Label (optional)"),
         confirm = L.t("打快照", "Snapshot"), onDismiss = { creating = false },
     ) { label ->
-        act(L.t("快照已创建", "Snapshot created")) { api.snapshotCreate(ws!!, label) }
+        act(L.t("快照已创建", "Snapshot created")) { snap.create(ws!!, label) }
     }
     if (editingRetention) InputDialog(
         L.t("自动快照保留数", "Automatic snapshots to keep"), initial = "$retention",
@@ -218,19 +230,19 @@ fun SnapshotsScreen(r: Route.Snapshots) {
     ) { text ->
         val n = text.trim().toIntOrNull()
         if (n == null || n !in 1..200) toast(ctx, L.t("保留数要是 1 到 200 的整数", "Keep count must be an integer from 1 to 200"))
-        else act(L.t("保留数已改为 $n", "Keep count set to $n")) { api.snapshotConfig(ws!!, retention = n) }
+        else act(L.t("保留数已改为 $n", "Keep count set to $n")) { snap.config(ws!!, retention = n) }
     }
     restoreFor?.let { s ->
         ConfirmDialog(
             L.t("回滚到这个快照？", "Roll back to this snapshot?"),
             L.t(
-                "工作区会恢复成「${s.str("label")}」（${formatTime(isoToMs(s.str("createdAt")))}）的样子：快照之后新增的文件会被删掉，改过的文件会还原。回滚前宿主会自动再打一个快照，误滚还能滚回来。被 .gitignore 排除的文件（如 node_modules）不受影响。",
-                "The workspace will be restored to \"${s.str("label")}\" (${formatTime(isoToMs(s.str("createdAt")))}): files added since will be deleted and changed files reverted. The host takes an automatic snapshot first, so a mistaken rollback can itself be rolled back. Files excluded by .gitignore (e.g. node_modules) are untouched.",
+                "工作区会恢复成「${s.str("label").ifBlank { s.str("id").take(8) }}」（${formatTime(isoToMs(s.str("createdAt")))}）的样子：快照之后新增的文件会被删掉，改过的文件会还原。回滚前宿主会自动再打一个快照，误滚还能滚回来。被 .gitignore 排除的文件（如 node_modules）不受影响。",
+                "The workspace will be restored to \"${s.str("label").ifBlank { s.str("id").take(8) }}\" (${formatTime(isoToMs(s.str("createdAt")))}): files added since will be deleted and changed files reverted. The host takes an automatic snapshot first, so a mistaken rollback can itself be rolled back. Files excluded by .gitignore (e.g. node_modules) are untouched.",
             ),
             L.t("回滚", "Roll back"), danger = true, onDismiss = { restoreFor = null },
         ) {
             act(L.t("已回滚（回滚前快照已自动保存）", "Rolled back (a pre-rollback snapshot was saved automatically)")) {
-                api.snapshotRestore(ws!!, s.str("id"))
+                snap.restore(ws!!, s.str("id"))
             }
         }
     }
@@ -242,7 +254,7 @@ fun SnapshotsScreen(r: Route.Snapshots) {
 @Composable
 private fun SnapshotDiffSheet(api: DshApi, ws: String, snapshot: JsonObject, onDismiss: () -> Unit) {
     val id = snapshot.str("id")
-    val loader = rememberLoader(ws, id) { api.snapshotDiff(ws, id) }
+    val loader = rememberLoader(ws, id) { com.qdmz.dsh.data.SnapshotsClient(api).diff(ws, id) }
     var fileFor by remember { mutableStateOf<JsonObject?>(null) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().heightIn(min = 240.dp, max = 680.dp)) {
@@ -257,7 +269,7 @@ private fun SnapshotDiffSheet(api: DshApi, ws: String, snapshot: JsonObject, onD
                 d == null -> Text(loader.state.error ?: "", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
                 d.objs("files").isEmpty() -> EmptyBox(L.t("当前工作区与这个快照完全一致，没有差异", "The current workspace matches this snapshot exactly"))
                 else -> LazyColumn {
-                    items(d.objs("files"), key = { it.str("path") }) { f ->
+                    itemsIndexed(d.objs("files"), key = { i, it -> "f-$i-${it.str("path")}" }) { _, f ->
                         val status = f.str("status")
                         ListItem(
                             modifier = Modifier.clickable { fileFor = f },
@@ -294,7 +306,7 @@ private fun SnapshotDiffSheet(api: DshApi, ws: String, snapshot: JsonObject, onD
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SnapshotFileDiffSheet(api: DshApi, ws: String, id: String, path: String, onDismiss: () -> Unit) {
-    val loader = rememberLoader(ws, id, path) { api.snapshotDiff(ws, id, path) }
+    val loader = rememberLoader(ws, id, path) { com.qdmz.dsh.data.SnapshotsClient(api).diff(ws, id, path) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().heightIn(min = 240.dp, max = 680.dp).padding(horizontal = 8.dp)) {
             Text(path, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(8.dp))

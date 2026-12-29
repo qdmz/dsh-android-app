@@ -78,8 +78,8 @@ fun ConnectorsScreen() {
             val shownRows = if (rows.isNotEmpty() && rows.none { it.str("id") == "gitee" })
                 rows + jsonOf(
                     "id" to "gitee", "name" to "Gitee", "connected" to false, "hostTooOld" to true,
-                    "error" to L.t("宿主 Companion 版本过旧，未包含 Gitee 连接器：更新服务器上的 Companion 后刷新本页",
-                        "The host Companion is too old and has no Gitee connector: update the Companion on the server, then refresh"),
+                    "error" to L.t("宿主 Companion 版本过旧，未包含 Gitee 连接器：把服务器上的 Companion 更新到 1.0.10+（重新运行安装命令）后刷新本页",
+                        "The host Companion is too old and has no Gitee connector: update it on the server to 1.0.10+ (re-run the installer), then refresh"),
                 ) else rows
             itemsIndexed(shownRows, key = { index, r -> "c-$index-${r.str("id")}" }) { _, r ->
                 val id = r.str("id")

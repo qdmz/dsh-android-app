@@ -137,7 +137,7 @@ private fun GitChanges(api: DshApi, ws: String, repo: String?, onChanged: () -> 
                                 busy = true
                                 scope.launch {
                                     try {
-                                        val p = api.gitPull(ws, repo)
+                                        val p = com.qdmz.dsh.data.SnapshotsClient(api).gitPull(ws, repo)
                                         toast(ctx, if (p.int("changedFiles") == 0 || p.str("before") == p.str("after"))
                                             L.t("已是最新（${p.str("branch")}）", "Already up to date (${p.str("branch")})")
                                         else L.t("已拉取 ${p.str("branch")}：${p.int("changedFiles")} 个文件更新到 ${p.str("after").take(7)}", "Pulled ${p.str("branch")}: ${p.int("changedFiles")} files updated to ${p.str("after").take(7)}"))

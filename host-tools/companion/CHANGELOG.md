@@ -1,5 +1,21 @@
 # DSH Mobile Companion 更新记录 / Changelog
 
+## 1.0.10（2026-12-29）· Gitee 连接器 + GitHub Actions 工具 / Gitee connector + GitHub Actions tools
+
+**中文**
+
+- 补记版本号：App v1.1.15–v1.1.17 期间加进扩展包的改动此前没有抬版本（仍显示 1.0.9），无法分辨是否含 Gitee，本版统一记为 1.0.10。重新运行安装命令即可升级，保留模块、端口、凭据库与手机配对。
+- **Gitee 连接器**：私人令牌存加密凭据库（连接时校验 `/user`），MCP 工具 `gitee_user`、`gitee_repos`、`gitee_pulls`、`gitee_pull_detail`、`gitee_issues` 等；令牌只拼进请求 URL，不进日志与回包。Gitee Go 流水线没有公开 OpenAPI，不提供工具。
+- **GitHub Actions**：GitHub 连接器新增 `github_actions_runs`（列运行记录）与 `github_actions_dispatch`（触发 workflow，写操作）；独立扩展 dsh-mobile-devtools 0.3.3 的 `/git/actions*` 优先经这两个工具取数。
+- App 连接器页：Companion 不含 Gitee 时显示「需更新 Companion」占位卡。
+
+**English**
+
+- Version catch-up: changes added to the companion during app v1.1.15–v1.1.17 never bumped its version (still 1.0.9), so there was no way to tell whether Gitee was included; they are now released as 1.0.10. Re-run the installer to upgrade; modules, ports, vault and phone pairing are kept.
+- **Gitee connector**: personal access token kept in the encrypted vault (verified against `/user` on connect); MCP tools `gitee_user`, `gitee_repos`, `gitee_pulls`, `gitee_pull_detail`, `gitee_issues` and more. The token only goes into request URLs, never into logs or replies. Gitee Go pipelines have no public OpenAPI, so there is no tool for them.
+- **GitHub Actions**: the GitHub connector gains `github_actions_runs` (list runs) and `github_actions_dispatch` (trigger a workflow, write action); the standalone dsh-mobile-devtools 0.3.3 `/git/actions*` routes use them first.
+- App Connectors page: a "Update Companion" placeholder card appears when the companion lacks Gitee.
+
 ## 1.0.9（2026-12-22）· 自动拉起 / auto-start
 
 **中文**

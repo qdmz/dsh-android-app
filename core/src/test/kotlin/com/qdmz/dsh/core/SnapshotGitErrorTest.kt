@@ -26,10 +26,18 @@ class SnapshotGitErrorTest {
     @Test fun oldHost404Degrades() {
         val snap = err(404, "", "/snapshots/list")
         assertTrue(snap.isOldHostFeature)
-        assertTrue(snap.userText().contains("宿主版本过旧"))
+        assertTrue(snap.userText().contains("dsh-mobile-devtools"))
         val pull = err(404, "not-found", "/git/pull")
         assertTrue(pull.isOldHostFeature)
-        assertTrue(pull.userText().contains("宿主版本过旧"))
+        assertTrue(pull.userText().contains("dsh-mobile-devtools"))
+    }
+
+    /** v1.1.19：devtools 默认 CDP 9223 与服务器浏览器 9222 不一致时给出可照做的修法。 */
+    @Test fun browserUnavailableExplainsCdpPort() {
+        val e = err(503, "BROWSER_UNAVAILABLE", "devtools browser/console")
+        assertTrue(e.userText().contains("DSH_BROWSER_CDP=http://127.0.0.1:9222"))
+        // devtools 通路自己的 404 不能再被当成「移动插件旧」去回落，避免来回绕
+        assertFalse(err(404, "not-found", "devtools snapshots/list").isOldHostFeature)
     }
 
     @Test fun other404IsNotOldHost() {

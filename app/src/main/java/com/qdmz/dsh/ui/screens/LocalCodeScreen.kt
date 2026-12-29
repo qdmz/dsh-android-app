@@ -184,7 +184,7 @@ fun LocalCodeScreen(
             if (root == null) {
                 LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
                     item { SectionHeader(L.t("选择要搜索的目录", "Choose a folder to search")) }
-                    itemsIndexed(roots, key = { _, r -> r.node.key }) { _, r ->
+                    itemsIndexed(roots, key = { i, r -> "root-$i-${r.node.key}" }) { _, r ->
                         ListItem(
                             modifier = Modifier.clickable { root = r.node },
                             leadingContent = { Icon(if (r.removable) Icons.Default.FolderOpen else Icons.Default.Storage, null) },
