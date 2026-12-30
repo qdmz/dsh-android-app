@@ -139,6 +139,8 @@ jobs:
           mkdir -p dist
           find art -type f -exec cp {} dist/ \;
           python3 desktop/packaging/release_files.py "$TAG" "$V" dist desktop/CHANGELOG.md
+          # 正文文件不作为附件上传
+          mv dist/release-body.md release-body.md
           ls -la dist
           cat dist/SHA256SUMS.txt
       - name: Create GitHub Release (not Latest)
@@ -149,7 +151,7 @@ jobs:
           V="${TAG#desktop-v}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber
-            gh release edit "$TAG" --notes-file dist/release-body.md --latest=false
+            gh release edit "$TAG" --notes-file release-body.md --latest=false
           else
-            gh release create "$TAG" dist/* --title "DSH 桌面版 $V（Windows / Linux）" --notes-file dist/release-body.md --latest=false --verify-tag
+            gh release create "$TAG" dist/* --title "DSH 桌面版 $V（Windows / Linux）" --notes-file release-body.md --latest=false --verify-tag
           fi
