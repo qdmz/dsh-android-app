@@ -23,5 +23,3 @@ fun DeskPendingScreen(title: String, why: String) {
     }
 }
 
-@Composable fun LocalFilesScreen() = DeskPendingScreen(L.t("本地文件", "Local files"), L.t("桌面版将直接浏览本机目录并上传到宿主。", "Desktop will browse local folders directly and upload to the host."))
-@Composable fun LocalCodeScreen() = DeskPendingScreen(L.t("本地代码", "Local code"), L.t("桌面版将在本机目录里全文搜索。", "Desktop will search local folders."))

@@ -92,7 +92,7 @@ fun DshRoot() {
 private data class DrawerItem(val zh: String, val en: String, val icon: ImageVector, val route: Route, val group: Int)
 
 /** 桌面版当前版本还没做的页面：先不进侧栏（见 desktop/README.md）。 */
-private val deskHidden: Set<Route> = setOf(Route.LocalFiles, Route.LocalCode)
+private val deskHidden: Set<Route> = emptySet()
 
 private val drawerItemsAll = listOf(
     DrawerItem("概览", "Overview", Icons.Default.Dashboard, Route.Home, 0),

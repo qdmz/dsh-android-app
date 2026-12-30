@@ -901,7 +901,7 @@ private fun McTestSend(kind: String, onTest: (String, String?, String) -> Unit) 
     var target by remember { mutableStateOf("") }
     val keys = ChannelFields.targetKeys(kind)
     var key by remember(kind) { mutableStateOf(keys.first()) }
-    var text by remember { mutableStateOf(L.t("来自 DSH 移动端的测试消息", "Test message from DSH Mobile")) }
+    var text by remember { mutableStateOf(com.qdmz.dsh.AppFlavor.pick(L.t("来自 DSH 移动端的测试消息", "Test message from DSH Mobile"), L.t("来自 DSH 桌面版的测试消息", "Test message from DSH Desktop"))) }
     val isWx = ChannelFields.normalize(kind) == "wechat"
     DshCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp), padding = PaddingValues(14.dp)) {
         if (keys.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 4.dp)) {

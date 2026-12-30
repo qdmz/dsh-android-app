@@ -174,7 +174,7 @@ fun AboutGroups() {
     SettingsGroup(L.t("关于", "About")) {
         // v1.1.6（与鸿蒙 1.1.1 对齐）：版本一行、协议另起一行小字，长说明精简为一行提示
         ListItem(colors = cardListItemColors(), leadingContent = { Icon(Icons.Default.Info, null) },
-            headlineContent = { Text(L.t("DSH 移动端", "DSH Mobile") + " v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · " + L.t("安卓版", "Android")) },
+            headlineContent = { Text(com.qdmz.dsh.AppFlavor.appName + " v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · " + com.qdmz.dsh.AppFlavor.platformName) },
             supportingContent = {
                 Column {
                     Text(L.t("协议 dsh-mobile v2（端到端加密信封）· 更新经 GitHub Releases", "Protocol dsh-mobile v2 (end-to-end encrypted envelope) · updates via GitHub Releases"),

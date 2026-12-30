@@ -23,7 +23,7 @@
 sha256sum -c SHA256SUMS.txt --ignore-missing        # Linux
 ```
 ```powershell
-Get-FileHash .\DSH-Desktop-0.1.0-windows-x64.msi -Algorithm SHA256   # Windows，与 SHA256SUMS.txt 对照
+Get-FileHash .\DSH-Desktop-0.2.0-windows-x64.msi -Algorithm SHA256   # Windows，与 SHA256SUMS.txt 对照
 ```
 
 ## 安装与卸载
@@ -40,9 +40,9 @@ Get-FileHash .\DSH-Desktop-0.1.0-windows-x64.msi -Algorithm SHA256   # Windows�
 
 ```bash
 # Debian / Ubuntu 系
-sudo apt install ./dsh-desktop_0.1.0_amd64.deb
+sudo apt install ./dsh-desktop_0.2.0_amd64.deb
 # Fedora / RHEL 系
-sudo dnf install ./dsh-desktop-0.1.0.x86_64.rpm
+sudo dnf install ./dsh-desktop-0.2.0.x86_64.rpm
 ```
 
 安装到 `/opt/dsh-desktop`，应用菜单「开发」分类里出现 DSH-Desktop，也可在终端运行 `/opt/dsh-desktop/bin/DSH-Desktop`。
@@ -80,10 +80,12 @@ sudo dnf install ./dsh-desktop-0.1.0.x86_64.rpm
 | 系统通知 / 前台保活服务 | 托盘通知；「App 设置 → 后台保持连接」打开后关窗留在托盘 |
 | 分享到 App | 把文件 / 文字拖进窗口：发到新对话或上传到工作区 |
 | 语音输入（手机或宿主识别） | 只支持宿主识别（本机录音交给 DSH 识别） |
-| 本地文件（手机存储） | 直接浏览本机目录（0.2.0 起） |
+| 本地文件（手机沙盒 + 授权目录） | 直接浏览本机目录：主目录、桌面 / 文档 / 下载、磁盘根，加上自己添加的常用目录（0.2.0 起） |
+| 本地代码（在手机目录里搜） | 在本机目录里全文搜索、预览、编辑、上传到宿主（0.2.0 起） |
+| 划词「发送到 DSH」（系统选字菜单） | 「划词入口」页读剪贴板：发到新对话 / 存收藏；或把选中的文字拖进窗口（0.2.0 起） |
 | 检查更新（APK） | 只读 `desktop-v*` Release，按系统下载 .msi / .deb / .rpm / 便携包，SHA-256 取自 GitHub API |
 
-**不适用、已略过**：桌面小组件（Widget）、划词「发送到 DSH」（Android ProcessText）、屏幕方向设置、壁纸取色。
+**不适用、已略过**：桌面小组件（Widget）、系统选字菜单里的「发送到 DSH」（Android ProcessText，用「划词入口」页代替）、屏幕方向设置、壁纸取色。
 
 ## 数据位置
 
@@ -106,7 +108,7 @@ sudo dnf install ./dsh-desktop-0.1.0.x86_64.rpm
 ./gradlew -p desktop packageMsi packageExe                       # Windows（需在 Windows 上）
 ```
 
-产物在 `desktop/build/compose/binaries/main/`。打包后的程序支持自检：`DSH-Desktop --self-test 结果.txt`（协议向量、加密存储、二维码、扩展页服务、离屏渲染），CI 每次都跑。
+产物在 `desktop/build/compose/binaries/main/`。打包后的程序支持自检：`DSH-Desktop --self-test 结果.txt`（协议向量、加密存储、二维码、扩展页服务、本地文件读写、离屏渲染），CI 每次都跑。
 
 ### 代码结构
 

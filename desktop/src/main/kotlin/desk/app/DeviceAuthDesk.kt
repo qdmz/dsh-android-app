@@ -5,6 +5,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -18,12 +19,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
  */
 class DeviceAuth internal constructor(private val ctx: Context) {
     fun require(reason: String, onFail: (String) -> Unit = { toast(ctx, it) }, onOk: () -> Unit) {
-        DeskAuthPrompt.pending.value = DeskAuthPrompt.Req(reason, onOk, { onFail(L.t("已取消", "Cancelled")) })
+        DeskAuthPrompt.pending.value = DeskAuthPrompt.Req(reason, onOk, { onFail(L.t("已取消", "Cancelled")) }, this)
     }
 }
 
 object DeskAuthPrompt {
-    class Req(val reason: String, val ok: () -> Unit, val cancel: () -> Unit)
+    class Req(val reason: String, val ok: () -> Unit, val cancel: () -> Unit, val owner: Any? = null)
     val pending = MutableStateFlow<Req?>(null)
 
     @Composable
@@ -43,5 +44,10 @@ object DeskAuthPrompt {
 @Composable
 fun rememberDeviceAuth(): DeviceAuth {
     val ctx = LocalContext.current
-    return remember { DeviceAuth(ctx) }
+    val auth = remember { DeviceAuth(ctx) }
+    // 发起验证的页面离开时，撤掉它还没回答的确认框（不回调，页面已不在）
+    DisposableEffect(auth) {
+        onDispose { if (DeskAuthPrompt.pending.value?.owner === auth) DeskAuthPrompt.pending.value = null }
+    }
+    return auth
 }

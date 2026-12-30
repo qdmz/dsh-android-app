@@ -168,7 +168,7 @@ fun LocalCodeScreen(
 
     ScreenScaffold(
         title = L.t("本地代码", "Local code"),
-        subtitle = root?.displayPath ?: L.t("在手机本地目录里搜代码", "Search code in folders on this phone"),
+        subtitle = root?.displayPath ?: LocalTexts.codeSubtitle,
         navigationIcon = {
             if (onBack != null) IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, L.t("返回", "Back"))
@@ -197,8 +197,7 @@ fun LocalCodeScreen(
                     }
                     item {
                         Text(
-                            L.t("没有想要的目录？先到「本地文件」页授权一个目录，再回来搜。",
-                                "Folder not listed? Authorize it on the Local files page first, then come back."),
+                            LocalTexts.codeHint,
                             Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

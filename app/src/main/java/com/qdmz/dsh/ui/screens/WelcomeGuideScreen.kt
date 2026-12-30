@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.qdmz.dsh.core.Onboarding
 import com.qdmz.dsh.ui.L
+import com.qdmz.dsh.AppFlavor
 import com.qdmz.dsh.ui.components.*
 import kotlinx.coroutines.launch
 
@@ -148,10 +149,10 @@ private fun openUrl(ctx: Context, url: String) { try { ctx.startActivity(Intent(
 // ---------- 1. DSH 是什么 ----------
 @Composable
 private fun GuideIntro() {
-    GuideHero(Icons.Default.Hub, L.t("欢迎使用 DSH 移动端", "Welcome to DSH Mobile"),
-        L.t("DSH（DeepSeek Harness）是跑在你自己电脑或服务器上的 AI 编程助手。手机不直连大模型，而是加密连到你的 DSH：对话、审批、文件和 Git 都在你的机器上执行。",
-            "DSH (DeepSeek Harness) is an AI coding agent that runs on your own computer or server. The phone never talks to the model directly — it connects to your DSH over an encrypted channel, and chats, approvals, files and Git all run on your machine."))
-    SettingsGroup(L.t("手机上可以做", "On your phone you can")) {
+    GuideHero(Icons.Default.Hub, AppFlavor.pick(L.t("欢迎使用 DSH 移动端", "Welcome to DSH Mobile"), L.t("欢迎使用 DSH 桌面版", "Welcome to DSH Desktop")),
+        AppFlavor.pick(L.t("DSH（DeepSeek Harness）是跑在你自己电脑或服务器上的 AI 编程助手。手机不直连大模型，而是加密连到你的 DSH：对话、审批、文件和 Git 都在你的机器上执行。",
+            "DSH (DeepSeek Harness) is an AI coding agent that runs on your own computer or server. The phone never talks to the model directly — it connects to your DSH over an encrypted channel, and chats, approvals, files and Git all run on your machine."), L.t("DSH（DeepSeek Harness）是跑在你自己电脑或服务器上的 AI 编程助手。桌面版不直连大模型，而是加密连到你的 DSH（可以是另一台电脑、服务器，也可以就是这台电脑）：对话、审批、文件和 Git 都在 DSH 所在的机器上执行。", "DSH (DeepSeek Harness) is an AI coding agent that runs on your own computer or server. The desktop app never talks to the model directly — it connects to your DSH (another computer, a server, or this computer) over an encrypted channel, and chats, approvals, files and Git all run on that machine.")))
+    SettingsGroup(AppFlavor.pick(L.t("手机上可以做", "On your phone you can"), L.t("桌面版可以做", "In the desktop app you can"))) {
         FeatureRow(Icons.Default.Forum, L.t("随时对话与审批", "Chat and approve anywhere"), L.t("发任务、看进度、批准工具调用、语音输入、分享到 App", "Send tasks, watch progress, approve tool calls, voice input, share into the app"))
         RowDivider()
         FeatureRow(Icons.Default.Folder, L.t("文件、Git 与产物", "Files, Git and artifacts"), L.t("浏览工作区、预览与下载产物、查看提交和改动", "Browse workspaces, preview and download artifacts, review commits and diffs"))
@@ -161,7 +162,7 @@ private fun GuideIntro() {
         FeatureRow(Icons.Default.Lock, L.t("端到端加密", "End-to-end encrypted"), L.t("配对与每条请求都加密签名，中转服务器看不到内容", "Pairing and every request are encrypted and signed; relays can't read them"))
     }
     Spacer(Modifier.height(12.dp))
-    InfoBanner(L.t("接下来三步：在电脑装好 DSH → 打开配对二维码 → 用手机扫码。大约 5 分钟。", "Next: install DSH on the computer → open the pairing QR code → scan it with your phone. About 5 minutes."), "info",
+    InfoBanner(AppFlavor.pick(L.t("接下来三步：在电脑装好 DSH → 打开配对二维码 → 用手机扫码。大约 5 分钟。", "Next: install DSH on the computer → open the pairing QR code → scan it with your phone. About 5 minutes."), L.t("接下来三步：在电脑装好 DSH → 打开配对二维码 → 在桌面版里截屏识别或粘贴邀请文本。大约 5 分钟。", "Next: install DSH on the computer → open the pairing QR code → capture it from the screen or paste the invite text in the desktop app. About 5 minutes.")), "info",
         Modifier.padding(horizontal = 16.dp))
 }
 
@@ -216,8 +217,8 @@ private fun PluginRequiredCard(ctx: Context) {
             Column(Modifier.weight(1f)) {
                 Text(L.t("必须先装移动端插件", "The mobile plugin is required"), style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(4.dp))
-                Text(L.t("手机要连上，电脑上的 DSH 必须装 DSH 官方移动端插件 ${Onboarding.PLUGIN_NAME}（作者 ${Onboarding.PLUGIN_AUTHOR}）。没装它，手机扫码也连不上。下面的一键脚本会自动装好，不用另外操作。",
-                    "To connect the phone, DSH on the computer must have the official DSH mobile plugin ${Onboarding.PLUGIN_NAME} (by ${Onboarding.PLUGIN_AUTHOR}). Without it the phone can't connect, even after scanning. The one-line script below installs it for you."),
+                Text(AppFlavor.pick(L.t("手机要连上，电脑上的 DSH 必须装 DSH 官方移动端插件 ${Onboarding.PLUGIN_NAME}（作者 ${Onboarding.PLUGIN_AUTHOR}）。没装它，手机扫码也连不上。下面的一键脚本会自动装好，不用另外操作。",
+                    "To connect the phone, DSH on the computer must have the official DSH mobile plugin ${Onboarding.PLUGIN_NAME} (by ${Onboarding.PLUGIN_AUTHOR}). Without it the phone can't connect, even after scanning. The one-line script below installs it for you."), L.t("桌面版和手机一样经 DSH 官方移动端插件 ${Onboarding.PLUGIN_NAME}（作者 ${Onboarding.PLUGIN_AUTHOR}）连接，DSH 必须装它，否则配对码也连不上。下面的一键脚本会自动装好，不用另外操作。", "The desktop app connects through the official DSH mobile plugin ${Onboarding.PLUGIN_NAME} (by ${Onboarding.PLUGIN_AUTHOR}), just like the phone; DSH must have it or pairing won't work. The one-line script below installs it for you.")),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = { openUrl(ctx, Onboarding.PLUGIN_REPO) }, contentPadding = PaddingValues(0.dp)) {
                     Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp))
@@ -251,15 +252,15 @@ private fun PluginOnlySection(ctx: Context) {
 @Composable
 private fun GuidePair() {
     val ctx = LocalContext.current
-    GuideHero(Icons.Default.QrCode2, L.t("连接配对", "Pair your phone"),
-        L.t("电脑上打开配对二维码，手机扫一下就连上了。", "Open the pairing QR code on the computer and scan it with the phone."))
+    GuideHero(Icons.Default.QrCode2, AppFlavor.pick(L.t("连接配对", "Pair your phone"), L.t("连接配对", "Pair this app")),
+        AppFlavor.pick(L.t("电脑上打开配对二维码，手机扫一下就连上了。", "Open the pairing QR code on the computer and scan it with the phone."), L.t("DSH 那台电脑上打开配对二维码，桌面版截屏识别或粘贴邀请文本就连上了。", "Open the pairing QR code on the DSH computer, then capture it from the screen or paste the invite text here.")))
     SettingsGroup(L.t("步骤", "Steps")) {
         StepRow(1, L.t("电脑打开配对二维码", "Open the QR code on the computer"),
             L.t("浏览器打开 DSH（http://127.0.0.1:3080）→「移动端」插件面板 → 打开远程控制，配好中转地址或局域网直连，面板会显示二维码。", "Open DSH in a browser (http://127.0.0.1:3080) → Mobile plugin panel → turn on remote control, set a relay or LAN direct; the panel shows a QR code."))
         StepRow(2, L.t("没有图形界面的服务器", "Headless server"), L.t("在终端运行下面的命令，打印二维码和 dshpair:// 邀请文本：", "Run this in a terminal to print the QR code and the dshpair:// invite text:"))
         CompanionCmdBox(ctx, Onboarding.pairCommand())
-        StepRow(3, L.t("手机扫码，或从相册导入截图", "Scan, or import a screenshot"),
-            L.t("配对页点「扫码配对」；二维码截图已在相册里就点「从相册导入配对码」；也可以粘贴邀请文本。", "Tap \"Scan to pair\"; if the QR screenshot is in your album, tap \"Import pairing code from album\"; or paste the invite text."))
+        StepRow(3, AppFlavor.pick(L.t("手机扫码，或从相册导入截图", "Scan, or import a screenshot"), L.t("截屏识别、图片文件或粘贴邀请文本", "Screen capture, image file or invite text")),
+            AppFlavor.pick(L.t("配对页点「扫码配对」；二维码截图已在相册里就点「从相册导入配对码」；也可以粘贴邀请文本。", "Tap \"Scan to pair\"; if the QR screenshot is in your album, tap \"Import pairing code from album\"; or paste the invite text."), L.t("配对页点「扫描屏幕上的二维码」（二维码显示在这台电脑上时）；或「从图片文件识别」、把截图拖进窗口；也可以粘贴邀请文本。", "Use \"Scan a QR code on screen\" when the code is shown on this computer; or \"Recognize from an image file\" / drag a screenshot into the window; or paste the invite text.")))
         // v1.1.6：一台电脑可以配多部手机（插件有设备列表）
         FeatureRow(Icons.Default.Devices, L.t("一台电脑可以配对多部手机", "One computer can pair several phones"),
             L.t("每部手机各扫一次电脑上的配对码（码用过会自动换新）；在电脑端插件面板的设备列表里可以单独解绑某一部。", "Each phone scans the computer's pairing code once (the code refreshes after use); unpair any single phone from the device list in the computer's plugin panel."))

@@ -297,36 +297,67 @@ fun ArtifactsHomeScreen() {
     }
 }
 
-/** 划词入口说明：系统选字菜单「发送到 DSH」的用法（入口在其它 App 里，本页说明+直达收藏）。 */
+/**
+ * 「划词入口」桌面版：电脑上没有安卓的系统选字菜单，改为「复制 → 在这里发送 / 存收藏」，
+ * 也可以把选中的文字直接拖进窗口（与分享进来的文字走同一个对话框）。
+ */
 @Composable
 fun ClipHelpScreen() {
-    ScreenScaffold(L.t("划词入口", "Clip to DSH"), L.t("在其它 App 选字发送到 DSH", "Send selected text to DSH"),
+    val ctx = LocalContext.current
+    var clip by remember { mutableStateOf(readDeskClipboard()) }
+    ScreenScaffold(L.t("划词入口", "Clip to DSH"), L.t("复制文字后发到 DSH 或存收藏", "Send copied text to DSH or save it"),
         navigationIcon = { com.qdmz.dsh.ui.DrawerButton() }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
             Icon(Icons.Default.ContentCut, null, Modifier.size(44.dp), tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.height(12.dp))
-            Text(L.t("在微信、浏览器、文档等其它 App 里长按选中一段文字，在弹出的选字菜单里点「发送到 DSH」，可以选择：",
-                "Select text in WeChat, a browser or a doc, then tap “Send to DSH” in the selection menu. You can:"),
+            Text(L.t("电脑上没有手机那样的系统选字菜单。在浏览器、文档、微信电脑版等任何程序里选中文字后：",
+                "Desktop systems have no phone-style text selection menu. Select text in any program (browser, document, chat app), then:"),
                 style = MaterialTheme.typography.bodyLarge)
             Spacer(Modifier.height(12.dp))
             listOf(
-                L.t("发到新对话——带着这段文字开一个新会话", "Start a new chat with the clipped text"),
-                L.t("存收藏——存进收藏离线库，带「划词」标签，可全文搜索", "Save to Favorites with a “clipped” tag, full-text searchable"),
+                L.t("按 Ctrl+C 复制，回到这里点下面的按钮——发到新对话，或存进收藏（带「划词」标签，可全文搜索）", "Press Ctrl+C, come back here and use the buttons below: start a new chat, or save to Favorites (tagged “clipped”, full-text searchable)"),
+                L.t("或者直接把选中的文字拖进 DSH 窗口，选择发到新对话", "Or drag the selected text into the DSH window and choose “Start a new chat”"),
+                L.t("文件也能拖进窗口：发到新对话，或上传到某个工作区", "Files can be dragged in too: send them to a new chat, or upload to a workspace"),
             ).forEach { line ->
                 Row(Modifier.padding(vertical = 6.dp)) {
                     Icon(Icons.Default.CheckCircle, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(10.dp)); Text(line, style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Text(L.t("如果选字菜单里没有「发送到 DSH」：确认本 App 已安装到最新版；部分 App 的自绘选字菜单不开放系统入口，可改用分享菜单分享到 DSH。",
-                "If “Send to DSH” is missing: update this app; some apps use custom selection menus — use their Share menu to share to DSH instead."),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(16.dp))
+            DshCard {
+                Column(Modifier.padding(16.dp)) {
+                    Text(L.t("剪贴板", "Clipboard"), style = MaterialTheme.typography.titleSmall)
+                    Spacer(Modifier.height(6.dp))
+                    Text(if (clip.isBlank()) L.t("（剪贴板里没有文字）", "(no text on the clipboard)") else clip.take(400),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 8)
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { clip = readDeskClipboard() }) { Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(6.dp)); Text(L.t("重新读取", "Reload")) }
+                        Button(enabled = clip.isNotBlank(), onClick = {
+                            AppState.pendingShare.value = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, clip)
+                        }) { Icon(Icons.Default.AddComment, null); Spacer(Modifier.width(6.dp)); Text(L.t("发到新对话", "New chat")) }
+                        FilledTonalButton(enabled = clip.isNotBlank(), onClick = {
+                            com.qdmz.dsh.data.FavoritesStore.get(ctx).add(com.qdmz.dsh.data.Favorite(
+                                title = clip.lineSequence().firstOrNull()?.take(60) ?: clip.take(60),
+                                body = clip, kind = "text", tags = L.t("划词", "clipped")))
+                            toast(ctx, L.t("已存入收藏", "Saved to favorites"))
+                        }) { Icon(Icons.Default.Star, null); Spacer(Modifier.width(6.dp)); Text(L.t("存收藏", "Favorite")) }
+                    }
+                }
+            }
             Spacer(Modifier.height(20.dp))
-            Button(onClick = { com.qdmz.dsh.ui.Nav.root(Route.Favorites) }, Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = { com.qdmz.dsh.ui.Nav.root(Route.Favorites) }, Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.Star, null); Spacer(Modifier.width(8.dp))
                 Text(L.t("去看收藏", "Open Favorites"))
             }
         }
     }
 }
+
+/** 读系统剪贴板文字（读不到回空串）。 */
+internal fun readDeskClipboard(): String = try {
+    val cb = java.awt.Toolkit.getDefaultToolkit().systemClipboard
+    if (cb.isDataFlavorAvailable(java.awt.datatransfer.DataFlavor.stringFlavor))
+        (cb.getData(java.awt.datatransfer.DataFlavor.stringFlavor) as? String).orEmpty() else ""
+} catch (_: Throwable) { "" }

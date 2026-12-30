@@ -8,7 +8,7 @@ plugins {
 }
 
 // 桌面版版本号：推 tag desktop-vX.Y.Z 时由 CI 经 DSH_DESKTOP_VERSION 传入，本地默认值随发版更新。
-val desktopVersion: String = (System.getenv("DSH_DESKTOP_VERSION") ?: "0.1.0").removePrefix("desktop-v").removePrefix("v")
+val desktopVersion: String = (System.getenv("DSH_DESKTOP_VERSION") ?: "0.2.0").removePrefix("desktop-v").removePrefix("v")
 
 group = "com.qdmz.dsh"
 version = desktopVersion
@@ -30,6 +30,7 @@ val excludedShared = listOf(
     "com/qdmz/dsh/DshApp.kt",
     "com/qdmz/dsh/MainActivity.kt",
     "com/qdmz/dsh/ProcessTextActivity.kt",
+    "com/qdmz/dsh/AppFlavor.kt",
     "com/qdmz/dsh/widget/**",
     "com/qdmz/dsh/notify/Notifier.kt",
     "com/qdmz/dsh/notify/WatchService.kt",
@@ -47,8 +48,7 @@ val excludedShared = listOf(
     "com/qdmz/dsh/ui/screens/ServerBrowserScreen.kt",
     "com/qdmz/dsh/ui/screens/TerminalScreen.kt",
     "com/qdmz/dsh/ui/screens/ExtensionsScreen.kt",
-    "com/qdmz/dsh/ui/screens/LocalFilesScreen.kt",
-    "com/qdmz/dsh/ui/screens/LocalCodeScreen.kt",
+    "com/qdmz/dsh/ui/screens/LocalFilesIo.kt",
 )
 
 sourceSets {

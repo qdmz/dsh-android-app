@@ -62,6 +62,26 @@ object DeskSelfTest {
             if (!body.contains("ReactNativeWebView")) throw IllegalStateException("bridge not injected")
             url.substringBefore("/index")
         }
+        step("local-files") {
+            // 本地文件页的读写（桌面实现）：根目录、建 / 列 / 读 / 改名 / 删
+            val ctx = DesktopContext
+            val roots = com.qdmz.dsh.ui.screens.localRoots(ctx)
+            if (roots.isEmpty()) throw IllegalStateException("no roots")
+            val dir = com.qdmz.dsh.ui.screens.localNodeForFile(File(tmp, "lf").apply { mkdirs() })
+            kotlinx.coroutines.runBlocking {
+                val f = com.qdmz.dsh.ui.screens.createLocalFile(ctx, dir, "a.txt", "你好 desktop")
+                com.qdmz.dsh.ui.screens.createLocalDir(ctx, dir, "sub")
+                val kids = com.qdmz.dsh.ui.screens.listLocalChildren(ctx, dir)
+                if (kids.map { it.name } != listOf("sub", "a.txt")) throw IllegalStateException("list=" + kids.map { it.name })
+                val text = com.qdmz.dsh.ui.screens.readLocalBytes(ctx, f, 1024).decodeToString()
+                if (text != "你好 desktop") throw IllegalStateException("read=$text")
+                com.qdmz.dsh.ui.screens.renameLocalNode(ctx, f, "b.txt")
+                val b = com.qdmz.dsh.ui.screens.localNodeForFile(File(dir.file, "b.txt"))
+                com.qdmz.dsh.ui.screens.deleteLocalNode(ctx, b)
+                if (com.qdmz.dsh.ui.screens.listLocalChildren(ctx, dir).map { it.name } != listOf("sub")) throw IllegalStateException("delete")
+            }
+            "${roots.size} roots"
+        }
         step("render") {
             val scene = ImageComposeScene(1100, 760, Density(1f)) {
                 CompositionLocalProvider(LocalConfiguration provides Configuration(1100, 760)) { DshRoot() }
