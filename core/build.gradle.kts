@@ -23,5 +23,5 @@ dependencies {
 tasks.test {
     // 联调测试（真宿主）只在显式给出 DSH_PAIR_TEXT 时运行
     environment("DSH_PAIR_TEXT", System.getenv("DSH_PAIR_TEXT") ?: "")
-    testLogging { events("passed", "failed", "skipped"); showStandardStreams = true }
+    testLogging { events("passed", "failed", "skipped"); showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }

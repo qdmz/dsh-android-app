@@ -122,7 +122,7 @@ object DshCompanion {
             // 不将连接被拒、超时或用户主动关闭的 socket 归入可重试的 EOF。
             if (t is java.net.SocketException && t !is java.net.ConnectException && listOf(
                     "ECONNABORTED", "ECONNRESET", "Broken pipe", "Software caused connection abort",
-                    "aborted an established connection", "forcibly closed by the remote host",
+                    "aborted an established connection", "established connection was aborted", "forcibly closed by the remote host",
                     "中止了一个已建立的连接", "远程主机强迫关闭了一个现有的连接", "连接被重置",
                 ).any { m.contains(it, ignoreCase = true) }) return true
             t = t.cause

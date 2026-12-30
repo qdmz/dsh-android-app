@@ -22,7 +22,7 @@ class CompanionWakeTest {
 
     @Test fun connectionAbortedAfterConnectIsRetryable() {
         for (message in listOf("你的主机中的软件中止了一个已建立的连接。", "Software caused connection abort",
-                "远程主机强迫关闭了一个现有的连接。", "write failed: EPIPE (Broken pipe)", "recv failed: ECONNRESET")) {
+                "远程主机强迫关闭了一个现有的连接。", "An established connection was aborted by the software in your host machine", "write failed: EPIPE (Broken pipe)", "recv failed: ECONNRESET")) {
             assertTrue(message, DshCompanion.isEof(java.io.IOException(java.net.SocketException(message))))
         }
         assertFalse(DshCompanion.isEof(java.net.ConnectException("Connection refused")))
