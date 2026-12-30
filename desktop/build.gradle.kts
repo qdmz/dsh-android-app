@@ -1,0 +1,146 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+
+plugins {
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+    id("org.jetbrains.compose") version "1.7.3"
+}
+
+// 桌面版版本号：推 tag desktop-vX.Y.Z 时由 CI 经 DSH_DESKTOP_VERSION 传入，本地默认值随发版更新。
+val desktopVersion: String = (System.getenv("DSH_DESKTOP_VERSION") ?: "0.1.0").removePrefix("desktop-v").removePrefix("v")
+
+group = "com.qdmz.dsh"
+version = desktopVersion
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+kotlin { jvmToolchain(17) }
+
+// 共享 app/ 里与平台无关的界面与数据源码：不复制，直接编译同一份文件。
+// 下面排除的是安卓专有入口（Activity、小组件、前台服务、WebView 页等），桌面版在 src/main/kotlin/desk/ 下给出同包同名 API 的替代实现
+// （替代文件放在 desk/ 目录、以 Desk 结尾命名，路径不以 com/qdmz/dsh 开头，不会被这里的排除规则误伤）。
+// 安卓 API 的最小桌面兼容层在 src/main/kotlin/desk/compat/（android.content.Context、SharedPreferences、Uri、Toast 等）。
+val sharedAppSrc = "../app/src/main/java"
+val excludedShared = listOf(
+    // 安卓入口与系统组件
+    "com/qdmz/dsh/DshApp.kt",
+    "com/qdmz/dsh/MainActivity.kt",
+    "com/qdmz/dsh/ProcessTextActivity.kt",
+    "com/qdmz/dsh/widget/**",
+    "com/qdmz/dsh/notify/Notifier.kt",
+    "com/qdmz/dsh/notify/WatchService.kt",
+    "com/qdmz/dsh/update/**",
+    // 桌面版有自己的实现（同包同名 API）
+    "com/qdmz/dsh/ui/Root.kt",
+    "com/qdmz/dsh/data/AppState.kt",
+    "com/qdmz/dsh/data/Favorites.kt",
+    "com/qdmz/dsh/ui/components/VoiceInput.kt",
+    "com/qdmz/dsh/ui/components/DeviceAuth.kt",
+    "com/qdmz/dsh/ui/screens/ChatAttachments.kt",
+    "com/qdmz/dsh/ui/screens/PairScreen.kt",
+    "com/qdmz/dsh/ui/screens/ArtifactScreen.kt",
+    "com/qdmz/dsh/ui/screens/BrowserScreen.kt",
+    "com/qdmz/dsh/ui/screens/ServerBrowserScreen.kt",
+    "com/qdmz/dsh/ui/screens/TerminalScreen.kt",
+    "com/qdmz/dsh/ui/screens/ExtensionsScreen.kt",
+    "com/qdmz/dsh/ui/screens/LocalFilesScreen.kt",
+    "com/qdmz/dsh/ui/screens/LocalCodeScreen.kt",
+)
+
+sourceSets {
+    main {
+        kotlin {
+            srcDir(sharedAppSrc)
+            excludedShared.forEach { exclude(it) }
+        }
+    }
+}
+
+val genDir = layout.buildDirectory.dir("generated/buildconfig")
+val genBuildConfig by tasks.registering {
+    val v = desktopVersion
+    outputs.dir(genDir)
+    inputs.property("v", v)
+    doLast {
+        val parts = v.split('.', '-').mapNotNull { it.toIntOrNull() } + listOf(0, 0, 0)
+        val code = parts[0] * 10000 + parts[1] * 100 + parts[2]
+        val f = genDir.get().file("com/qdmz/dsh/BuildConfig.kt").asFile
+        f.parentFile.mkdirs()
+        f.writeText(
+            "package com.qdmz.dsh\n\n" +
+                "object BuildConfig {\n" +
+                "    const val VERSION_NAME: String = \"$v\"\n" +
+                "    const val VERSION_CODE: Int = $code\n" +
+                "    const val DEBUG: Boolean = false\n" +
+                "    const val PLATFORM: String = \"desktop\"\n" +
+                "}\n"
+        )
+    }
+}
+sourceSets.main { kotlin.srcDir(genDir) }
+tasks.named("compileKotlin") { dependsOn(genBuildConfig) }
+
+dependencies {
+    implementation(project(":core"))
+    implementation(compose.desktop.currentOs)
+    implementation(compose.material3)
+    implementation(compose.materialIconsExtended)
+    implementation(compose.foundation)
+    implementation(libs.kotlinx.coroutines.core)
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.9.0")
+    implementation("com.google.zxing:core:3.5.3")
+    implementation("com.google.zxing:javase:3.5.3")
+    testImplementation(libs.junit)
+}
+
+compose.desktop {
+    application {
+        mainClass = "com.qdmz.dsh.desktop.MainKt"
+        jvmArgs += listOf("-Dfile.encoding=UTF-8", "-Dsun.stdout.encoding=UTF-8")
+        nativeDistributions {
+            targetFormats(TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb, TargetFormat.Rpm)
+            packageName = "DSH-Desktop"
+            packageVersion = desktopVersion
+            description = "DSH 桌面客户端（连接电脑上的 DSH 宿主）"
+            vendor = "qdmz"
+            copyright = "© 2026 qdmz. MIT License."
+            licenseFile.set(project.file("../LICENSE"))
+            // jlink 精简运行时需要的模块（OkHttp/TLS、AWT、首选项、加密、桌面集成）
+            modules("java.net.http", "java.sql", "jdk.crypto.ec", "jdk.unsupported", "java.naming", "jdk.charsets", "java.prefs", "jdk.accessibility")
+            windows {
+                menuGroup = "DSH"
+                shortcut = true
+                menu = true
+                dirChooser = true
+                perUserInstall = true
+                upgradeUuid = "6a3f0c4e-6c2a-4d5e-9a7b-3e5d2f1c8b90"
+                iconFile.set(project.file("icons/dsh.ico"))
+            }
+            linux {
+                packageName = "dsh-desktop"
+                debMaintainer = "qdmz <qdmzhost@gmail.com>"
+                menuGroup = "Development"
+                appCategory = "Development"
+                shortcut = true
+                iconFile.set(project.file("icons/dsh.png"))
+            }
+        }
+        buildTypes.release.proguard { isEnabled.set(false) }
+    }
+}
+
+tasks.test { useJUnit() }
+
+// 沙箱/本地快速类型检查用：打印编译类路径
+tasks.register("printCp") {
+    val cp = configurations.named("compileClasspath")
+    doLast { println("CP=" + cp.get().resolve().joinToString(":")) }
+}
+tasks.register("printRuntimeCp") {
+    val cp = configurations.named("runtimeClasspath")
+    doLast { println("RCP=" + cp.get().resolve().joinToString(":")) }
+}

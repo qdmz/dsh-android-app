@@ -1,0 +1,9 @@
+package androidx.core.content
+
+import android.content.Context
+import android.net.Uri
+import java.io.File
+
+object FileProvider {
+    fun getUriForFile(ctx: Context, authority: String, file: File): Uri = Uri.fromFile(file)
+}
