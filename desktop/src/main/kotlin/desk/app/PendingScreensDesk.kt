@@ -23,9 +23,6 @@ fun DeskPendingScreen(title: String, why: String) {
     }
 }
 
-@Composable fun BrowserScreen() = DeskPendingScreen(L.t("内置浏览器", "Browser"), L.t("桌面版将改为：经加密通道把电脑端口映射到本机，再用系统浏览器打开。", "Desktop will map host ports through the encrypted tunnel and open them in your system browser."))
-@Composable fun ServerBrowserScreen() = DeskPendingScreen(L.t("服务器浏览器", "Server browser"), L.t("桌面版将用系统浏览器打开服务器浏览器查看页。", "Desktop will open the server-browser viewer in your system browser."))
-@Composable fun TerminalScreen() = DeskPendingScreen(L.t("终端", "Terminal"), L.t("桌面版将用系统浏览器打开扩展包终端页。", "Desktop will open the companion terminal in your system browser."))
 @Composable fun ExtensionsScreen() = DeskPendingScreen(L.t("扩展页", "Extensions"), L.t("扩展页宿主需要内嵌网页，桌面版后续提供。", "Extension pages need an embedded web view; coming later."))
 @Composable fun ExtensionPageScreen(r: Route.ExtensionPage) = ExtensionsScreen()
 @Composable fun LocalFilesScreen() = DeskPendingScreen(L.t("本地文件", "Local files"), L.t("桌面版将直接浏览本机目录并上传到宿主。", "Desktop will browse local folders directly and upload to the host."))

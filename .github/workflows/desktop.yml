@@ -79,6 +79,11 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq rpm fakeroot >/dev/null
           ./gradlew --no-daemon -p desktop packageDeb packageRpm createDistributable
 
+      - name: Packaging logs (on failure)
+        if: failure()
+        run: |
+          find desktop/build/compose/logs -type f 2>/dev/null | while read f; do echo "=== $f"; tail -n 80 "$f"; done || true
+
       - name: Self-test the packaged app (bundled JRE + Skia + crypto)
         run: |
           APP=desktop/build/compose/binaries/main/app/DSH-Desktop

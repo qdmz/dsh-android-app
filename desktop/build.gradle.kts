@@ -105,7 +105,8 @@ compose.desktop {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb, TargetFormat.Rpm)
             packageName = "DSH-Desktop"
             packageVersion = desktopVersion
-            description = "DSH 桌面客户端（连接电脑上的 DSH 宿主）"
+            // 安装包元数据用 ASCII：WiX 默认代码页 1252，中文会让 MSI 构建失败
+            description = "DSH Desktop - client for DeepSeek Harness hosts"
             vendor = "qdmz"
             copyright = "© 2026 qdmz. MIT License."
             licenseFile.set(project.file("../LICENSE"))
