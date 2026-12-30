@@ -14,7 +14,7 @@
 
 ## 新手入口
 
-第一次用？看 **[新手使用指南](docs/beginner-guide.md)**：服务器部署（[Linux 一键脚本](scripts/install-linux.sh) / [Windows 一键脚本](scripts/install-windows.ps1)）→ 手机装 App → 扫码/相册导入配对 → 常见问题。
+第一次用？看 **[新手使用指南](docs/beginner-guide.md)**：服务器部署（[Linux 一键脚本](scripts/install-linux.sh) / [Windows 一键脚本](scripts/install-windows.ps1)）→ 手机装 App → 扫码/相册导入配对 → 常见问题。想在电脑上用：见下方「[桌面版（Windows / Linux）](#桌面版windows--linux)」。
 
 ## v1.1.19 快照/拉取回落扩展 + 稳定性修复
 
@@ -174,6 +174,27 @@ QQ 机器人与探测提示（v1.0.11）：
 要求 Android 8.0（API 26）及以上。安装时需允许「安装未知来源应用」。
 
 **App 内更新（1.0.2 起）**：「App 设置 → 检查更新」查询 GitHub Releases，显示更新说明，下载 APK（直连慢或失败时自动换国内镜像，可在「下载线路」里指定），按大小与 `.sha256` 附件校验后交给系统安装器；也可开启「启动时自动检查（每天最多一次）」。所有 Release APK 用同一把密钥签名，可直接覆盖安装。
+
+## 桌面版（Windows / Linux）
+
+同一仓库的 `desktop/` 提供电脑客户端 **DSH 桌面版**（Compose Multiplatform，复用 `core/` 协议层和大部分界面），功能与安卓版对齐，单独发版（tag `desktop-vX.Y.Z`，Release 标题「DSH 桌面版」，**不是**页面上标 Latest 的那条——Latest 一直是安卓 APK）。详细说明见 [desktop/README.md](desktop/README.md)，更新记录见 [desktop/CHANGELOG.md](desktop/CHANGELOG.md)。
+
+当前版本：[desktop-v0.1.0](https://github.com/qdmz/dsh-android-app/releases/tag/desktop-v0.1.0)
+
+| 系统 | 下载哪个文件 |
+| --- | --- |
+| Windows 10 / 11 x64 | [`DSH-Desktop-0.1.0-windows-x64.msi`](https://github.com/qdmz/dsh-android-app/releases/download/desktop-v0.1.0/DSH-Desktop-0.1.0-windows-x64.msi)（推荐）；或 `-setup.exe` 安装程序、`-portable.zip` 免安装 |
+| Ubuntu / Debian / 统信 UOS / 深度 x64 | [`dsh-desktop_0.1.0_amd64.deb`](https://github.com/qdmz/dsh-android-app/releases/download/desktop-v0.1.0/dsh-desktop_0.1.0_amd64.deb) |
+| Fedora / RHEL / openSUSE x64 | [`dsh-desktop-0.1.0.x86_64.rpm`](https://github.com/qdmz/dsh-android-app/releases/download/desktop-v0.1.0/dsh-desktop-0.1.0.x86_64.rpm) |
+| 其它 Linux x64 | `DSH-Desktop-0.1.0-x86_64.AppImage` 或 `DSH-Desktop-0.1.0-linux-x64.tar.gz`（免安装） |
+
+安装包都内置 Java 运行时；`SHA256SUMS.txt` 可核对下载文件（Linux `sha256sum -c SHA256SUMS.txt --ignore-missing`）。
+
+- **Windows 安装 / 卸载**：双击 `.msi`，默认按当前用户安装、无需管理员；未做代码签名，SmartScreen 提示时点「更多信息 → 仍要运行」。卸载在「设置 → 应用 → 已安装的应用」。数据在 `%APPDATA%\DSH-Desktop`，卸载不删，要彻底清除手动删掉。
+- **Linux 安装 / 卸载**：`sudo apt install ./dsh-desktop_0.1.0_amd64.deb`（或 `sudo dnf install ./dsh-desktop-0.1.0.x86_64.rpm`），装到 `/opt/dsh-desktop`，应用菜单里出现 DSH-Desktop；卸载 `sudo apt remove dsh-desktop`（或 `sudo dnf remove dsh-desktop`）。数据在 `~/.config/dsh-desktop`。
+- **Linux 中文显示成方块**：装中文字体 `sudo apt install fonts-noto-cjk`（Fedora：`sudo dnf install google-noto-sans-cjk-fonts`）后重开程序。
+- **首次配对**：宿主 DSH「移动端」插件面板打开远程控制显示二维码 → 桌面版配对页任选：粘贴 `dshpair://` 邀请文本、「扫描屏幕上的二维码」（截屏识别）、「从图片文件识别」，或把二维码截图拖进窗口。一张码只用一次；桌面版与手机各自配对、互不影响。
+- 与安卓版的差异：浏览器 / 服务器浏览器 / 终端 / 扩展页在系统浏览器里打开（经加密通道映射到本机 127.0.0.1）；凭据页用确认框代替指纹；关窗可留在托盘保持连接。
 
 ## 宿主要求
 

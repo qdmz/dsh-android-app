@@ -120,6 +120,20 @@ OFM_<渠道ID大写>_KEY=sk-你的key
 2. 安装时允许「安装未知来源应用」。要求 Android 8.0+。
 3. 之后升级可在 App「设置 → 检查更新」里完成（同签名可覆盖安装）。
 
+### 想在电脑上用？装 DSH 桌面版（可选）
+
+除了手机 App，还有 Windows / Linux 的 **DSH 桌面版**，功能与手机版基本一致，可以和手机同时使用（各自配对）。
+
+1. 打开 [desktop-v0.1.0 发布页](https://github.com/qdmz/dsh-android-app/releases/tag/desktop-v0.1.0)（注意：Releases 列表最上面标 Latest 的是安卓 APK，桌面版是标题为「DSH 桌面版」的那条）。
+2. 按系统下载一个文件：
+   - Windows 10/11：`DSH-Desktop-0.1.0-windows-x64.msi`，双击安装（不需要管理员；SmartScreen 提示时点「更多信息 → 仍要运行」）；
+   - Ubuntu / Debian / 统信 UOS：`dsh-desktop_0.1.0_amd64.deb`，终端运行 `sudo apt install ./dsh-desktop_0.1.0_amd64.deb`；
+   - Fedora / RHEL：`dsh-desktop-0.1.0.x86_64.rpm`，运行 `sudo dnf install ./dsh-desktop-0.1.0.x86_64.rpm`；
+   - 不想安装：Windows 用 `-portable.zip`，Linux 用 `.AppImage` 或 `.tar.gz`。
+3. Linux 上中文显示成方块：`sudo apt install fonts-noto-cjk` 后重开程序。
+4. 卸载：Windows「设置 → 应用」；Linux `sudo apt remove dsh-desktop`（或 `sudo dnf remove dsh-desktop`）。配对数据在 `%APPDATA%\DSH-Desktop` 或 `~/.config/dsh-desktop`，卸载不删。
+5. 配对方法见下一步：桌面版没有摄像头扫码，改为「粘贴邀请文本」「扫描屏幕上的二维码」或「从图片文件识别」（也可把二维码截图拖进窗口）。
+
 ## 第三步：配对
 
 1. 电脑浏览器打开 DSH →「移动端」插件面板 → 打开远程控制，
@@ -129,6 +143,7 @@ OFM_<渠道ID大写>_KEY=sk-你的key
    - **扫码配对**：对准电脑上的二维码；
    - **从相册导入配对码**：二维码截图已在手机相册时选图识别（v1.1.2+）；
    - **粘贴邀请文本**：复制 `dshpair://v1?data=…` 粘进输入框。
+   - **桌面版**：粘贴邀请文本，或点「扫描屏幕上的二维码」（二维码就显示在这台电脑上时直接截屏识别），或「从图片文件识别」/把截图拖进窗口；
 3. 配对成功自动进会话列表。**一张码只能用一次**，配好后电脑自动换票据；
    二维码/邀请文本等于钥匙，不要转发、不要发群里。
 4. **一台电脑可以配对多部手机**：每部手机各扫一次配对码（码用过自动换新），在电脑端插件面板的设备列表里可单独解绑。

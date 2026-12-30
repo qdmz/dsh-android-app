@@ -13,7 +13,7 @@ With JDK 17 and Android SDK 35, run `./gradlew :core:test :app:testReleaseUnitTe
 
 Start with the **[beginner guide](docs/beginner-guide.en.md)**: deploy the host
 ([Linux one-click script](scripts/install-linux.sh) / [Windows one-click script](scripts/install-windows.ps1))
-→ install the app → pair by scan or album import → FAQ.
+→ install the app → pair by scan or album import → FAQ. On a computer? See [Desktop app (Windows / Linux)](#desktop-app-windows--linux).
 
 ## v1.1.19 Snapshot/pull fallback to the extension + stability fixes
 
@@ -167,6 +167,27 @@ QQ bot and probe notices (v1.0.11, Chinese UI):
 Requires Android 8.0 (API 26) or later. Allow "install unknown apps" when installing.
 
 **In-app update (since 1.0.2):** *App settings → Check for updates* queries GitHub Releases, shows the release notes, downloads the APK (falls back to China-friendly mirrors when the direct download is slow or fails; selectable under *Download route*), verifies size and the `.sha256` asset, then hands it to the system installer. Optionally checks silently on launch (at most once a day). All release APKs are signed with the same key, so updates install over the previous version.
+
+## Desktop app (Windows / Linux)
+
+The `desktop/` folder of this repo builds **DSH Desktop** (Compose Multiplatform, reusing the `core/` protocol layer and most of the UI) with the same features as the Android app. It is released separately (tag `desktop-vX.Y.Z`, release title "DSH 桌面版") and is **not** the release marked Latest — Latest is always the Android APK. Details: [desktop/README.md](desktop/README.md) (Chinese), changes: [desktop/CHANGELOG.md](desktop/CHANGELOG.md).
+
+Current version: [desktop-v0.1.0](https://github.com/qdmz/dsh-android-app/releases/tag/desktop-v0.1.0)
+
+| System | File to download |
+| --- | --- |
+| Windows 10 / 11 x64 | [`DSH-Desktop-0.1.0-windows-x64.msi`](https://github.com/qdmz/dsh-android-app/releases/download/desktop-v0.1.0/DSH-Desktop-0.1.0-windows-x64.msi) (recommended); or the `-setup.exe` installer, or the `-portable.zip` |
+| Ubuntu / Debian / UOS / Deepin x64 | [`dsh-desktop_0.1.0_amd64.deb`](https://github.com/qdmz/dsh-android-app/releases/download/desktop-v0.1.0/dsh-desktop_0.1.0_amd64.deb) |
+| Fedora / RHEL / openSUSE x64 | [`dsh-desktop-0.1.0.x86_64.rpm`](https://github.com/qdmz/dsh-android-app/releases/download/desktop-v0.1.0/dsh-desktop-0.1.0.x86_64.rpm) |
+| Other Linux x64 | `DSH-Desktop-0.1.0-x86_64.AppImage` or `DSH-Desktop-0.1.0-linux-x64.tar.gz` (no install) |
+
+All packages bundle a Java runtime. Verify downloads with `SHA256SUMS.txt` (Linux: `sha256sum -c SHA256SUMS.txt --ignore-missing`).
+
+- **Windows install / uninstall**: double-click the `.msi` (per-user, no admin needed). It is not code-signed yet; if SmartScreen warns, choose *More info → Run anyway*. Uninstall from *Settings → Apps → Installed apps*. Data lives in `%APPDATA%\DSH-Desktop` and is kept on uninstall; delete it manually to wipe everything.
+- **Linux install / uninstall**: `sudo apt install ./dsh-desktop_0.1.0_amd64.deb` (or `sudo dnf install ./dsh-desktop-0.1.0.x86_64.rpm`); it installs to `/opt/dsh-desktop` and adds DSH-Desktop to the app menu. Uninstall with `sudo apt remove dsh-desktop` (or `sudo dnf remove dsh-desktop`). Data: `~/.config/dsh-desktop`.
+- **Chinese text shows as boxes on Linux**: install a CJK font, e.g. `sudo apt install fonts-noto-cjk` (Fedora: `sudo dnf install google-noto-sans-cjk-fonts`), then restart the app.
+- **First pairing**: enable remote control in the host's dsh-mobile-plugin panel to show the QR code, then on the desktop pairing page either paste the `dshpair://` invite text, use *Scan a QR code on screen* (screen capture), *Recognize from an image file*, or drag a QR screenshot into the window. Each code is single-use; the desktop app and your phone pair independently.
+- Differences from Android: the browser, server browser, terminal and extension pages open in your system browser (mapped to 127.0.0.1 over the encrypted channel); the credentials page uses a confirmation dialog instead of a fingerprint; closing the window can keep the app connected in the tray.
 
 ## Requirements (host side)
 

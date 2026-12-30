@@ -111,6 +111,20 @@ snapshots are never auto-deleted, and a pre-rollback snapshot is always taken.
 Download the latest APK from [GitHub Releases](https://github.com/qdmz/dsh-android-app/releases/latest),
 allow "install unknown apps", Android 8.0+. Later upgrades work in-app (Settings → Check for updates).
 
+### Prefer a computer? Install DSH Desktop (optional)
+
+Besides the phone app there is **DSH Desktop** for Windows and Linux with nearly the same features; it can be used alongside the phone (each pairs separately).
+
+1. Open the [desktop-v0.1.0 release page](https://github.com/qdmz/dsh-android-app/releases/tag/desktop-v0.1.0) (the release marked Latest at the top of the Releases list is the Android APK; the desktop one is titled "DSH 桌面版").
+2. Download one file for your system:
+   - Windows 10/11: `DSH-Desktop-0.1.0-windows-x64.msi`, double-click to install (no admin; if SmartScreen warns, choose *More info → Run anyway*);
+   - Ubuntu / Debian / UOS: `dsh-desktop_0.1.0_amd64.deb`, then `sudo apt install ./dsh-desktop_0.1.0_amd64.deb`;
+   - Fedora / RHEL: `dsh-desktop-0.1.0.x86_64.rpm`, then `sudo dnf install ./dsh-desktop-0.1.0.x86_64.rpm`;
+   - No install: `-portable.zip` on Windows, `.AppImage` or `.tar.gz` on Linux.
+3. Chinese text shows as boxes on Linux: `sudo apt install fonts-noto-cjk` and restart the app.
+4. Uninstall: Windows *Settings → Apps*; Linux `sudo apt remove dsh-desktop` (or `sudo dnf remove dsh-desktop`). Pairing data in `%APPDATA%\DSH-Desktop` or `~/.config/dsh-desktop` is kept.
+5. Pairing is the next step: the desktop app has no camera, so paste the invite text, use *Scan a QR code on screen*, or *Recognize from an image file* (or drag the QR screenshot into the window).
+
 ## 3. Pair
 
 1. Open DSH in a browser → Mobile plugin panel → enable remote control, set a relay
@@ -118,6 +132,7 @@ allow "install unknown apps", Android 8.0+. Later upgrades work in-app (Settings
    `~/.dsh/profiles/web/node_modules/.bin/dsh-mobile-plugin-pair` in a terminal.
 2. In the app: **Scan to pair**, or **Import pairing code from album** (v1.1.2+, for
    QR screenshots already on the phone), or paste the `dshpair://v1?data=…` invite text.
+   On **DSH Desktop**: paste the invite text, use *Scan a QR code on screen* (when the code is shown on the same computer), or *Recognize from an image file* / drag the screenshot into the window.
 3. Each code works once; the host rotates it after pairing. Treat codes like keys.
    **One computer can pair several phones**: each phone scans a code once; unpair any single phone from the device list in the plugin panel. (The Linux Companion extension still serves one phone at a time.)
 

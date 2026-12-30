@@ -542,3 +542,24 @@ Hotfix: tapping "Verify to open" on Credentials showed "Must have USE_BIOMETRIC 
 - Not verified: all new pages on a real phone, a real systemd install on a server, real Google / Aliyun Drive authorization and file operations, the Aliyun share endpoint, installing via DSH web's Plugins page, relay routes.
 
 Signed with the same certificate; installs over any 1.0.x (or use "Check for updates" in the app). AI-generated content is labeled.
+
+## DSH 桌面版 0.1.0（desktop-v0.1.0，Windows / Linux）· 首个桌面版
+
+发布页：https://github.com/qdmz/dsh-android-app/releases/tag/desktop-v0.1.0 （非 Latest；安卓 Latest 不受影响）。
+
+- 平台：Windows 10/11 x64（.msi 安装包、.exe 安装程序、免安装 .zip）；Linux x64（.deb、.rpm、AppImage、免安装 .tar.gz）。均内置 Java 运行时，无需另装 Java。
+- 配对：粘贴 `dshpair://` 邀请文本；「扫描屏幕上的二维码」（截屏识别，配对码显示在本机或另一块屏上时可用）；「从图片文件识别」配对码截图；也可以把配对码图片直接拖进窗口。
+- 多宿主切换、设备与连接管理、解绑。
+- 会话列表与聊天：流式回复、工具审批 / 提问回答、排队与插话、停止、图片与文件附件（分片上传）、产物下载与预览（网页 / 音视频交给系统程序打开）、导出会话日志；把文件拖进窗口可发到新对话或上传到工作区。
+- 宿主管理：插件、模型渠道与默认模型、宿主设置、定时任务、工作区与文件、Git、子代理、MCP、技能、Agent 预设、消息通道、Agent 管理与协作群、凭据（本机确认框代替指纹）、连接器、用量统计、接口控制台、快照、数据库、代码搜索、项目信息、依赖、项目记忆、子代理任务、远端构建、Gitee、SSH 密钥、收藏、换机同步。
+- 设置：主题跟随系统 / 亮 / 暗、中文 / English、通知开关、关窗后留在托盘保持连接（「后台保持连接」）。
+- 通知：会话需要审批 / 回答、完成、出错时弹系统托盘通知。
+- 检查更新：只读桌面版自己的 Release（`desktop-v*`），按系统下载对应安装包并用 GitHub API 提供的 SHA-256 校验。
+- 本机存储：凭据与宿主密钥以 AES-256-GCM 加密存放在用户目录（Windows `%APPDATA%\DSH-Desktop`，Linux `~/.config/dsh-desktop`），密钥文件仅当前用户可读。
+- 浏览器（端口映射）：把宿主上的端口 / DSH 网页版经加密预览通道映射到本机 localhost，用系统浏览器打开；可映射宿主 HTTP 代理供系统浏览器经宿主上网。
+- 服务器浏览器（扩展包 server-browser）与终端（扩展包终端模块）：状态、唤醒、加到 DSH 同安卓；查看页 / 终端页映射到本机后在系统浏览器打开。
+- 扩展页：下载与 sha256 校验同安卓；页面由本机 127.0.0.1 上每个扩展独立端口的小服务提供，在系统浏览器打开，bridge（fetch / toast / close / chat.draft）白名单与路径校验同安卓。
+- 单实例：程序已在运行（含关窗留在托盘）时再启动会直接调出原窗口。
+- 打包后自检：`DSH-Desktop --self-test <文件>`（协议向量、加密存储、二维码、扩展页服务、离屏渲染），CI 在两个平台的安装产物上都跑。
+- 暂未提供（后续版本）：本地文件 / 本地代码（直接浏览本机目录）。
+- 不适用、已略过：桌面小组件、划词「发送到 DSH」、屏幕方向、壁纸取色；语音输入只支持由宿主识别。
