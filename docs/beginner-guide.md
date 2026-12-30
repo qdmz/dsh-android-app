@@ -124,11 +124,11 @@ OFM_<渠道ID大写>_KEY=sk-你的key
 
 除了手机 App，还有 Windows / Linux 的 **DSH 桌面版**，功能与手机版基本一致，可以和手机同时使用（各自配对）。
 
-1. 打开 [desktop-v0.1.0 发布页](https://github.com/qdmz/dsh-android-app/releases/tag/desktop-v0.1.0)（注意：Releases 列表最上面标 Latest 的是安卓 APK，桌面版是标题为「DSH 桌面版」的那条）。
+1. 打开 [desktop-v0.2.0 发布页](https://github.com/qdmz/dsh-android-app/releases/tag/desktop-v0.2.0)（注意：Releases 列表最上面标 Latest 的是安卓 APK，桌面版是标题为「DSH 桌面版」的那条）。
 2. 按系统下载一个文件：
-   - Windows 10/11：`DSH-Desktop-0.1.0-windows-x64.msi`，双击安装（不需要管理员；SmartScreen 提示时点「更多信息 → 仍要运行」）；
-   - Ubuntu / Debian / 统信 UOS：`dsh-desktop_0.1.0_amd64.deb`，终端运行 `sudo apt install ./dsh-desktop_0.1.0_amd64.deb`；
-   - Fedora / RHEL：`dsh-desktop-0.1.0.x86_64.rpm`，运行 `sudo dnf install ./dsh-desktop-0.1.0.x86_64.rpm`；
+   - Windows 10/11：`DSH-Desktop-0.2.0-windows-x64.msi`，双击安装（不需要管理员；SmartScreen 提示时点「更多信息 → 仍要运行」）；
+   - Ubuntu / Debian / 统信 UOS：`dsh-desktop_0.2.0_amd64.deb`，终端运行 `sudo apt install ./dsh-desktop_0.2.0_amd64.deb`；
+   - Fedora / RHEL：`dsh-desktop-0.2.0.x86_64.rpm`，运行 `sudo dnf install ./dsh-desktop-0.2.0.x86_64.rpm`；
    - 不想安装：Windows 用 `-portable.zip`，Linux 用 `.AppImage` 或 `.tar.gz`。
 3. Linux 上中文显示成方块：`sudo apt install fonts-noto-cjk` 后重开程序。
 4. 卸载：Windows「设置 → 应用」；Linux `sudo apt remove dsh-desktop`（或 `sudo dnf remove dsh-desktop`）。配对数据在 `%APPDATA%\DSH-Desktop` 或 `~/.config/dsh-desktop`，卸载不删。

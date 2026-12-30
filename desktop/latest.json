@@ -1,43 +1,43 @@
 {
- "tag": "desktop-v0.1.0",
- "version": "0.1.0",
- "notes": "## 0.1.0（desktop-v0.1.0）· 首个桌面版\n\n- 平台：Windows 10/11 x64（.msi 安装包、.exe 安装程序、免安装 .zip）；Linux x64（.deb、.rpm、AppImage、免安装 .tar.gz）。均内置 Java 运行时，无需另装 Java。\n- 配对：粘贴 `dshpair://` 邀请文本；「扫描屏幕上的二维码」（截屏识别，配对码显示在本机或另一块屏上时可用）；「从图片文件识别」配对码截图；也可以把配对码图片直接拖进窗口。\n- 多宿主切换、设备与连接管理、解绑。\n- 会话列表与聊天：流式回复、工具审批 / 提问回答、排队与插话、停止、图片与文件附件（分片上传）、产物下载与预览（网页 / 音视频交给系统程序打开）、导出会话日志；把文件拖进窗口可发到新对话或上传到工作区。\n- 宿主管理：插件、模型渠道与默认模型、宿主设置、定时任务、工作区与文件、Git、子代理、MCP、技能、Agent 预设、消息通道、Agent 管理与协作群、凭据（本机确认框代替指纹）、连接器、用量统计、接口控制台、快照、数据库、代码搜索、项目信息、依赖、项目记忆、子代理任务、远端构建、Gitee、SSH 密钥、收藏、换机同步。\n- 设置：主题跟随系统 / 亮 / 暗、中文 / English、通知开关、关窗后留在托盘保持连接（「后台保持连接」）。\n- 通知：会话需要审批 / 回答、完成、出错时弹系统托盘通知。\n- 检查更新：只读桌面版自己的 Release（`desktop-v*`），按系统下载对应安装包并用 GitHub API 提供的 SHA-256 校验。\n- 本机存储：凭据与宿主密钥以 AES-256-GCM 加密存放在用户目录（Windows `%APPDATA%\\DSH-Desktop`，Linux `~/.config/dsh-desktop`），密钥文件仅当前用户可读。\n- 浏览器（端口映射）：把宿主上的端口 / DSH 网页版经加密预览通道映射到本机 localhost，用系统浏览器打开；可映射宿主 HTTP 代理供系统浏览器经宿主上网。\n- 服务器浏览器（扩展包 server-browser）与终端（扩展包终端模块）：状态、唤醒、加到 DSH 同安卓；查看页 / 终端页映射到本机后在系统浏览器打开。\n- 扩展页：下载与 sha256 校验同安卓；页面由本机 127.0.0.1 上每个扩展独立端口的小服务提供，在系统浏览器打开，bridge（fetch / toast / close / chat.draft）白名单与路径校验同安卓。\n- 单实例：程序已在运行（含关窗留在托盘）时再启动会直接调出原窗口。\n- 打包后自检：`DSH-Desktop --self-test <文件>`（协议向量、加密存储、二维码、扩展页服务、离屏渲染），CI 在两个平台的安装产物上都跑。\n- 暂未提供（后续版本）：本地文件 / 本地代码（直接浏览本机目录）。\n- 不适用、已略过：桌面小组件、划词「发送到 DSH」、屏幕方向、壁纸取色；语音输入只支持由宿主识别。\n",
- "publishedAt": "2026-12-30T09:36:23Z",
+ "tag": "desktop-v0.2.0",
+ "version": "0.2.0",
+ "notes": "## 0.2.0（desktop-v0.2.0）· 本地文件与本地代码\n\n- 本地文件：直接浏览这台电脑的目录——主目录、桌面 / 文档 / 下载、磁盘根（Windows 各盘符，Linux `/`），以及「添加常用目录…」加进来的目录（可移除，不删文件）。可新建文件 / 文件夹、改名、删除、编辑文本文件（2 MB 以内）、上传到宿主工作区（分片上传）、从宿主下载到当前目录、复制路径；任一目录可直接「在此目录搜代码」。\n- 本地代码：在本机目录里全文搜索（跳过 .git / node_modules / build 等；最多扫 2000 个文件、单文件 1 MB、200 条结果），带行号预览、编辑保存、上传到宿主。\n- 「划词入口」改为桌面说明：读剪贴板文字一键发到新对话或存收藏（带「划词」标签）；也可把选中的文字 / 文件拖进窗口。\n- 新手引导、关于页、消息通道测试消息改为桌面版文案（关于页显示「DSH 桌面版 · 桌面版（Windows / Linux）」）。\n- 凭据等页面发起的本机确认框：离开页面时自动撤掉，不再残留到其它页面。\n- 打包后自检加「local-files」一步（建 / 列 / 读 / 改名 / 删）。\n- 逐页离屏渲染检查（连 LAN 测试宿主）：概览、会话 / 聊天、工作区与文件、Git、快照、数据库、代码搜索、项目信息 / 依赖 / 记忆、子代理与任务、远端构建、Gitee、SSH 密钥、插件、模型渠道、宿主设置、定时任务（含新建）、Agent 预设、设备与连接、接口控制台、设置、关于、自检、配对、用量、凭据、连接器、终端、消息通道 / QQ 机器人、Agent 管理、协作群、扩展页、收藏、换机同步、产物文件、划词入口、新手引导、浏览器、服务器浏览器、MCP、技能——均能打开、无崩溃；宿主缺扩展时显示安装说明。\n- 共享源码：安卓「本地文件」的 SAF 读写拆到 `LocalFilesIo.kt`，界面文件两端共用；新增 `AppFlavor`（安卓 / 桌面各一份）承载少量平台文案。安卓界面与行为不变。\n",
+ "publishedAt": "2026-12-30T09:52:28Z",
  "assets": [
   {
-   "name": "DSH-Desktop-0.1.0-linux-x64.tar.gz",
-   "size": 113148587,
-   "sha256": "47245a0d60cf954d0aab4c03dd767c96c0c0456cc6bf102a9a7bfb1232f35f4d"
+   "name": "DSH-Desktop-0.2.0-linux-x64.tar.gz",
+   "size": 113538313,
+   "sha256": "76d18166abc687898ac53a024ac962cbbc113745ef663a43b2f843d439b23602"
   },
   {
-   "name": "DSH-Desktop-0.1.0-windows-x64-portable.zip",
-   "size": 106785293,
-   "sha256": "c6384c810f8a3e23a1e3a027809de947bd1b83e4b7878d869072a1566e1e5802"
+   "name": "DSH-Desktop-0.2.0-windows-x64-portable.zip",
+   "size": 107171318,
+   "sha256": "b1a1d9164b2aa4b5ccd71a7dea71e3ae95fe11f6208cd547371427041affb8bc"
   },
   {
-   "name": "DSH-Desktop-0.1.0-windows-x64-setup.exe",
-   "size": 109259776,
-   "sha256": "d28f8b7336419854a00f4b225f6cd9f7ac3125af0c445fbbc88639e61e4969a4"
+   "name": "DSH-Desktop-0.2.0-windows-x64-setup.exe",
+   "size": 109648896,
+   "sha256": "3229b10521063b6a8b3611c916a0b90b726a08f3deb8a0ca181d693ab7c4dcd1"
   },
   {
-   "name": "DSH-Desktop-0.1.0-windows-x64.msi",
-   "size": 108679904,
-   "sha256": "b75e421ab642b6b69c50f3b37336f30cb22ee163eb3eb445598440e19dd47528"
+   "name": "DSH-Desktop-0.2.0-windows-x64.msi",
+   "size": 109069024,
+   "sha256": "9a9e467bfcd14088e140bd1c52694abad6d0f5752b14f2a18e981d30162a47d2"
   },
   {
-   "name": "DSH-Desktop-0.1.0-x86_64.AppImage",
-   "size": 110148088,
-   "sha256": "a31b7219ccbcd3f2acdffafd1e7d794fb263c901dcee85d2dd7f5a78b3aa2b90"
+   "name": "DSH-Desktop-0.2.0-x86_64.AppImage",
+   "size": 110537208,
+   "sha256": "a68ab047a62f9e8ac98e3d1cf6f6b630ef4461dddb1a465866183acd9ca5a1f0"
   },
   {
-   "name": "dsh-desktop-0.1.0.x86_64.rpm",
-   "size": 99999084,
-   "sha256": "3ffac1aac1e37a2e48f47a8df152872471ef9ca3678067d7ffe20fcf2251a04b"
+   "name": "dsh-desktop-0.2.0.x86_64.rpm",
+   "size": 100375360,
+   "sha256": "e86af448863fe54491c0a9cb228b045b4e0d15797f794510c68ab92c78bd6812"
   },
   {
-   "name": "dsh-desktop_0.1.0_amd64.deb",
-   "size": 99946188,
-   "sha256": "17fb335f7ce044b4807699fe74066f5bceabeef8007ce3a48a01b00fa1179a21"
+   "name": "dsh-desktop_0.2.0_amd64.deb",
+   "size": 100324946,
+   "sha256": "d800b28899e9899316eae66a0a7babba0119372563ff21ebf8a0d8ba7b01723f"
   }
  ]
 }
