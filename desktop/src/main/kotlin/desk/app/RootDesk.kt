@@ -92,7 +92,7 @@ fun DshRoot() {
 private data class DrawerItem(val zh: String, val en: String, val icon: ImageVector, val route: Route, val group: Int)
 
 /** 桌面版当前版本还没做的页面：先不进侧栏（见 desktop/README.md）。 */
-private val deskHidden: Set<Route> = setOf(Route.Browser, Route.ServerBrowser, Route.Terminal, Route.Extensions, Route.LocalFiles, Route.LocalCode)
+private val deskHidden: Set<Route> = setOf(Route.LocalFiles, Route.LocalCode)
 
 private val drawerItemsAll = listOf(
     DrawerItem("概览", "Overview", Icons.Default.Dashboard, Route.Home, 0),
@@ -114,7 +114,7 @@ private val drawerItemsAll = listOf(
     DrawerItem("扩展页", "Extensions", Icons.Default.Widgets, Route.Extensions, 0),
     DrawerItem("收藏", "Favorites", Icons.Default.Star, Route.Favorites, 0),
     DrawerItem("产物文件", "Artifacts", Icons.Default.FolderOpen, Route.Artifacts, 0),
-    DrawerItem("内置浏览器", "Browser", Icons.Default.Language, Route.Browser, 0),
+    DrawerItem("浏览器（端口映射）", "Browser (port mapping)", Icons.Default.Language, Route.Browser, 0),
     DrawerItem("服务器浏览器", "Server browser", Icons.Default.Computer, Route.ServerBrowser, 0),
     DrawerItem("终端", "Terminal", Icons.Default.Terminal, Route.Terminal, 0),
     DrawerItem("凭据", "Credentials", Icons.Default.Key, Route.Credentials, 0),

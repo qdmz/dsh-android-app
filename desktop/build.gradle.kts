@@ -111,7 +111,7 @@ compose.desktop {
             copyright = "© 2026 qdmz. MIT License."
             licenseFile.set(project.file("../LICENSE"))
             // jlink 精简运行时需要的模块（OkHttp/TLS、AWT、首选项、加密、桌面集成）
-            modules("java.net.http", "java.sql", "jdk.crypto.ec", "jdk.unsupported", "java.naming", "jdk.charsets", "java.prefs", "jdk.accessibility")
+            modules("java.desktop", "java.logging", "java.management", "java.net.http", "java.sql", "jdk.crypto.ec", "jdk.unsupported", "java.naming", "jdk.charsets", "java.prefs", "jdk.accessibility", "jdk.httpserver", "jdk.zipfs")
             windows {
                 menuGroup = "DSH"
                 shortcut = true

@@ -32,6 +32,11 @@ import java.io.File
 
 fun main(args: Array<String>) {
     if (args.firstOrNull() == "--self-test") kotlin.system.exitProcess(DeskSelfTest.run(args.getOrNull(1)?.let(::File)))
+    if (SingleInstance.forwardToRunning(args)) return
+    SingleInstance.listen { msg ->
+        if (msg.startsWith("dshpair://")) AppState.pendingPairText.value = msg
+        DeskTray.bringToFront.value++
+    }
     AppState.init(DesktopContext)
     LocalVault.init(DesktopContext)
     L.init(DesktopContext)
@@ -82,7 +87,7 @@ fun main(args: Array<String>) {
                 else false
             },
         ) {
-            LaunchedEffect(front) { if (front > 0) { visible = true; window.toFront() } }
+            LaunchedEffect(front) { if (front > 0) { visible = true; windowState.isMinimized = false; AppState.appInForeground = true; window.toFront(); window.requestFocus() } }
             DisposableEffect(window) {
                 DeskFiles.owner = window
                 window.minimumSize = java.awt.Dimension(720, 520)

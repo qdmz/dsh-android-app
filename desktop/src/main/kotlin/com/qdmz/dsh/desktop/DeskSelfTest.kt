@@ -53,6 +53,15 @@ object DeskSelfTest {
             if (back != text) throw IllegalStateException("decoded=$back")
             "ok"
         }
+        step("ext-server") {
+            val d = File(tmp, "ext").apply { mkdirs() }
+            File(d, "index.html").writeText("<html><head></head><body>ok</body></html>")
+            val url = DeskExtServer.open("selftest", d, "light", emptyMap())
+            val body = java.net.URL(url).readText()
+            DeskExtServer.stopAll()
+            if (!body.contains("ReactNativeWebView")) throw IllegalStateException("bridge not injected")
+            url.substringBefore("/index")
+        }
         step("render") {
             val scene = ImageComposeScene(1100, 760, Density(1f)) {
                 CompositionLocalProvider(LocalConfiguration provides Configuration(1100, 760)) { DshRoot() }
