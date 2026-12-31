@@ -124,6 +124,10 @@ OFM_<渠道ID大写>_KEY=sk-你的key
 
 除了手机 App，还有 Windows / Linux 的 **DSH 桌面版**，功能与手机版基本一致，可以和手机同时使用（各自配对）。
 
+<img src="screenshots/desktop-v0.2.0/dsh-desktop-linux-overview.png" width="720" alt="Linux 桌面版概览">
+
+上图为 Linux 桌面版连接宿主后的概览页；更多界面截图见 [desktop/README.md](../desktop/README.md#运行截图linux)。
+
 1. 打开 [desktop-v0.2.0 发布页](https://github.com/qdmz/dsh-android-app/releases/tag/desktop-v0.2.0)（注意：Releases 列表最上面标 Latest 的是安卓 APK，桌面版是标题为「DSH 桌面版」的那条）。
 2. 按系统下载一个文件：
    - Windows 10/11：`DSH-Desktop-0.2.0-windows-x64.msi`，双击安装（不需要管理员；SmartScreen 提示时点「更多信息 → 仍要运行」）；

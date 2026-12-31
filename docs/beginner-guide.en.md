@@ -115,6 +115,10 @@ allow "install unknown apps", Android 8.0+. Later upgrades work in-app (Settings
 
 Besides the phone app there is **DSH Desktop** for Windows and Linux with nearly the same features; it can be used alongside the phone (each pairs separately).
 
+<img src="screenshots/desktop-v0.2.0/dsh-desktop-linux-overview.png" width="720" alt="DSH Desktop on Linux - overview">
+
+Above: DSH Desktop on Linux connected to a host (UI in Chinese). More screenshots are in [desktop/README.md](../desktop/README.md) (Chinese).
+
 1. Open the [desktop-v0.2.0 release page](https://github.com/qdmz/dsh-android-app/releases/tag/desktop-v0.2.0) (the release marked Latest at the top of the Releases list is the Android APK; the desktop one is titled "DSH 桌面版").
 2. Download one file for your system:
    - Windows 10/11: `DSH-Desktop-0.2.0-windows-x64.msi`, double-click to install (no admin; if SmartScreen warns, choose *More info → Run anyway*);

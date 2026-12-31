@@ -174,6 +174,14 @@ The `desktop/` folder of this repo builds **DSH Desktop** (Compose Multiplatform
 
 Current version: [desktop-v0.2.0](https://github.com/qdmz/dsh-android-app/releases/tag/desktop-v0.2.0)
 
+DSH Desktop running on Linux (Ubuntu / XFCE, connected to a host; UI shown in Chinese):
+
+| Overview | Sessions | Connectors |
+| --- | --- | --- |
+| <img src="docs/screenshots/desktop-v0.2.0/dsh-desktop-linux-overview.png" width="420" alt="DSH Desktop on Linux - overview"> | <img src="docs/screenshots/desktop-v0.2.0/dsh-desktop-linux-sessions.png" width="420" alt="DSH Desktop on Linux - sessions"> | <img src="docs/screenshots/desktop-v0.2.0/dsh-desktop-linux-connectors.png" width="420" alt="DSH Desktop on Linux - connectors"> |
+
+More screenshots (groups, workspace & files, terminal, app settings) are in [desktop/README.md](desktop/README.md) (Chinese).
+
 | System | File to download |
 | --- | --- |
 | Windows 10 / 11 x64 | [`DSH-Desktop-0.2.0-windows-x64.msi`](https://github.com/qdmz/dsh-android-app/releases/download/desktop-v0.2.0/DSH-Desktop-0.2.0-windows-x64.msi) (recommended); or the `-setup.exe` installer, or the `-portable.zip` |

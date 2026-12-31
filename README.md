@@ -181,6 +181,14 @@ QQ 机器人与探测提示（v1.0.11）：
 
 当前版本：[desktop-v0.2.0](https://github.com/qdmz/dsh-android-app/releases/tag/desktop-v0.2.0)
 
+Linux 桌面版实际运行界面（Ubuntu / XFCE，连接宿主后）：
+
+| 概览 | 会话 | 连接器 |
+| --- | --- | --- |
+| <img src="docs/screenshots/desktop-v0.2.0/dsh-desktop-linux-overview.png" width="420" alt="Linux 桌面版概览"> | <img src="docs/screenshots/desktop-v0.2.0/dsh-desktop-linux-sessions.png" width="420" alt="Linux 桌面版会话"> | <img src="docs/screenshots/desktop-v0.2.0/dsh-desktop-linux-connectors.png" width="420" alt="Linux 桌面版连接器"> |
+
+更多截图（协作群、工作区与文件、终端、App 设置）见 [desktop/README.md](desktop/README.md#运行截图linux)。
+
 | 系统 | 下载哪个文件 |
 | --- | --- |
 | Windows 10 / 11 x64 | [`DSH-Desktop-0.2.0-windows-x64.msi`](https://github.com/qdmz/dsh-android-app/releases/download/desktop-v0.2.0/DSH-Desktop-0.2.0-windows-x64.msi)（推荐）；或 `-setup.exe` 安装程序、`-portable.zip` 免安装 |

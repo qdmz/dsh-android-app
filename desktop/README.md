@@ -7,6 +7,20 @@
 - 协议层直接复用仓库里的 `core/`（E2EE、配对、信封、SSE、分块下载、v3 分片上传）；界面直接编译 `app/` 里与平台无关的源码，安卓专有的部分由本目录提供桌面实现。
 - 版本独立于安卓版，tag 为 `desktop-vX.Y.Z`；更新记录见 [CHANGELOG.md](CHANGELOG.md)。
 
+## 运行截图（Linux）
+
+以下为桌面版 0.2.0 在 Ubuntu（XFCE）上连接宿主后的实际界面：
+
+| 概览 | 会话 |
+| --- | --- |
+| <img src="../docs/screenshots/desktop-v0.2.0/dsh-desktop-linux-overview.png" width="640" alt="Linux 桌面版概览"> | <img src="../docs/screenshots/desktop-v0.2.0/dsh-desktop-linux-sessions.png" width="640" alt="Linux 桌面版会话"> |
+| **协作群** | **工作区与文件** |
+| <img src="../docs/screenshots/desktop-v0.2.0/dsh-desktop-linux-groups.png" width="640" alt="Linux 桌面版协作群"> | <img src="../docs/screenshots/desktop-v0.2.0/dsh-desktop-linux-workspace.png" width="640" alt="Linux 桌面版工作区与文件"> |
+| **连接器** | **终端** |
+| <img src="../docs/screenshots/desktop-v0.2.0/dsh-desktop-linux-connectors.png" width="640" alt="Linux 桌面版连接器"> | <img src="../docs/screenshots/desktop-v0.2.0/dsh-desktop-linux-terminal.png" width="640" alt="Linux 桌面版终端"> |
+| **App 设置** | |
+| <img src="../docs/screenshots/desktop-v0.2.0/dsh-desktop-linux-settings.png" width="640" alt="Linux 桌面版 App 设置"> | |
+
 ## 下载哪个文件
 
 到 [Releases](https://github.com/qdmz/dsh-android-app/releases) 找标题为「DSH 桌面版」的条目（tag `desktop-v…`；注意页面最上面标着 Latest 的是安卓版）。
