@@ -14,6 +14,16 @@ try {
   const tok = (await j('/api/claim', { method: 'POST', body: '{"device":"ci"}' })).body.token; assert.ok(tok);
   assert.equal((await j('/api/claim', { method: 'POST', body: '{}' })).status, 409);
   const A = { 'x-companion-token': tok };
+  // 多设备（1.0.11）：已配对设备签发一次性设备码 → 新设备凭码认领；码只能用一次；错码 403；设备列表 / 移除
+  assert.ok((await j('/api/status')).body.features.includes('multi-device'));
+  const inv = (await j('/api/devices/invite', { method: 'POST', headers: A, body: '{}' })).body; assert.match(inv.code, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  assert.equal((await j('/api/claim', { method: 'POST', body: JSON.stringify({ device: 'x', code: 'AAAA-AAAA' }) })).status, 403);
+  const tok2 = (await j('/api/claim', { method: 'POST', body: JSON.stringify({ device: 'desk', code: inv.code.toLowerCase() }) })).body.token; assert.ok(tok2 && tok2 !== tok);
+  assert.equal((await j('/api/claim', { method: 'POST', body: JSON.stringify({ device: 'again', code: inv.code }) })).status, 403);
+  assert.ok(!fs.readFileSync(path.join(dir, 'device-invites.json'), 'utf8').includes(inv.code.replace('-', '')));
+  const devs = (await j('/api/devices', { headers: { 'x-companion-token': tok2 } })).body.items; assert.deepEqual(devs.map((d) => d.device), ['ci', 'desk']); assert.ok(devs[1].current && !devs[0].current);
+  assert.equal((await j('/api/devices/' + devs[1].id, { method: 'DELETE', headers: A })).status, 200);
+  assert.equal((await j('/api/credentials', { headers: { 'x-companion-token': tok2 } })).status, 401);
   await j('/api/credentials', { method: 'POST', headers: A, body: JSON.stringify({ id: 'a', site: 'https://www.example.com/login', username: 'u', password: 'TOP-SECRET-1', totp: 'JBSWY3DPEHPK3PXP', mode: 'both' }) });
   const raw = fs.readFileSync(path.join(dir, 'vault.json.enc')); assert.ok(!raw.includes('TOP-SECRET-1'), 'vault must be encrypted');
   assert.equal(fs.statSync(path.join(dir, 'vault.key')).mode & 0o777, 0o600);

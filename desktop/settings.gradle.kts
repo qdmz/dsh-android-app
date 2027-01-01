@@ -11,6 +11,10 @@ dependencyResolutionManagement {
     repositories {
         mavenCentral()
         google()
+        // 内置终端用的 JediTerm（JetBrains 终端模拟器，LGPL-3.0）只发布在 JetBrains 的仓库，仅从这里取它
+        maven("https://packages.jetbrains.team/maven/p/ij/intellij-dependencies") {
+            content { includeGroup("org.jetbrains.jediterm") }
+        }
     }
     versionCatalogs {
         create("libs") { from(files("../gradle/libs.versions.toml")) }

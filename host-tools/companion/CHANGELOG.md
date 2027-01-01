@@ -1,5 +1,19 @@
 # DSH Mobile Companion 更新记录 / Changelog
 
+## 1.0.11（2027-01-01）· 多设备 / Multiple devices
+
+**中文**
+
+- **多设备**：扩展包以前只认第一台认领的设备，手机配对后桌面版就只能清除配对。现在可以再加设备：在已配对的设备上生成一次性设备码（`POST /api/devices/invite`，DSH 桌面版 0.3.0「扩展包设备」里有按钮），或在服务器上运行 `sudo dsh-companion add-device`（非 root / 插件形态不加 sudo），10 分钟内在新设备上输入即可；码只存哈希、用一次即作废，连续输错 10 次限流 10 分钟。
+- 设备列表与移除：`GET /api/devices`、`DELETE /api/devices/<id>`；`/api/status` 的 features 多了 `multi-device`。`reset-pairing` 仍然清除全部设备（并作废未用的设备码）。
+- 首台设备的认领方式不变，安卓 App 无需更新。
+
+**English**
+
+- **Multiple devices**: the companion used to trust only the first device that claimed it, so once a phone was paired the desktop app had to reset the pairing. You can now add devices: generate a single-use device code on a paired device (`POST /api/devices/invite`; DSH Desktop 0.3.0 has a button under "Companion devices") or run `sudo dsh-companion add-device` on the server (no sudo for non-root / plugin installs), then enter it on the new device within 10 minutes. Codes are stored hashed and die after one use; 10 wrong attempts lock claiming for 10 minutes.
+- Device list and removal: `GET /api/devices`, `DELETE /api/devices/<id>`; `/api/status` features now include `multi-device`. `reset-pairing` still clears every device (and voids unused codes).
+- The first device claims exactly as before; the Android app needs no update.
+
 ## 1.0.10（2026-12-29）· Gitee 连接器 + GitHub Actions 工具 / Gitee connector + GitHub Actions tools
 
 **中文**

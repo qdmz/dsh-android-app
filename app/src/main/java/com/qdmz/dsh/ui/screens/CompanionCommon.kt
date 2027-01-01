@@ -177,6 +177,15 @@ class CompanionHandle {
 
     suspend fun refreshStatus() { client?.let { c -> status = withContext(Dispatchers.IO) { c.status() } } }
 
+    /** 凭一次性设备码加入已被别的设备认领的扩展包（扩展包 1.0.11+，桌面版用），成功后重新连接。 */
+    suspend fun joinWithCode(api: DshApi, instanceId: String, code: String) {
+        val c = client ?: throw IllegalStateException(L.t("扩展包未连接，请先重试连接", "Companion not connected; retry first"))
+        val dev = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
+        val t = withContext(Dispatchers.IO) { c.claimWithCode(dev, code.trim()) }
+        LocalVault.setToken(instanceId, t); c.token = t
+        connect(api, instanceId, allowWake = false)
+    }
+
     fun close() { proxy?.let { p -> Thread { p.close() }.start() }; proxy = null; client = null }
 }
 
@@ -236,6 +245,7 @@ fun CompanionGate(h: CompanionHandle, feature: String, modules: List<String>, mo
             Box(Modifier.fillMaxWidth().padding(16.dp)) { OutlinedButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(L.t("装好了，重新检测", "Installed — check again")) } }
         }
         CompPhase.NeedsPairing -> Column(modifier.fillMaxSize().verticalScrollCompat()) {
+            if (com.qdmz.dsh.AppFlavor.isDesktop) CompanionJoinWithCode(h)
             InfoBanner(L.t("这台服务器的扩展包已经和另一台手机（或这台手机重装前）配对。为安全起见，需要在服务器上清除配对后再连接：",
                 "The companion on this server is already paired with another phone (or this phone before a reinstall). For safety, clear the pairing on the server, then reconnect:"), "warn")
             CompanionCmdBox(ctx, "sudo dsh-companion reset-pairing")
@@ -328,5 +338,114 @@ fun CompanionInstallGuide(ctx: Context, modules: List<String>, header: Boolean =
         "Or install the plugin form from DSH web's Plugins page by spec (no root; the vault shares the agent's OS user, weaker isolation): ${DshCompanion.PLUGIN_SPEC}"), "info")
     TextButton(onClick = { try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(DshCompanion.DOCS_URL))) } catch (_: Exception) {} }, modifier = Modifier.padding(horizontal = 4.dp)) {
         Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(L.t("完整说明（GitHub）", "Full guide (GitHub)"))
+    }
+}
+
+/**
+ * 桌面版：扩展包已和手机配对时，凭一次性设备码加入（扩展包 1.0.11+），不用清除手机的配对。
+ * 设备码在服务器上 `sudo dsh-companion add-device` 生成，或在已配对的桌面版「扩展包设备」里生成。
+ */
+@Composable
+fun CompanionJoinWithCode(h: CompanionHandle) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var code by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var err by remember { mutableStateOf("") }
+    val st = h.status
+    DshCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), padding = PaddingValues(16.dp)) {
+        Text(L.t("用设备码加入（保留手机的配对）", "Join with a device code (keeps the phone's pairing)"), style = MaterialTheme.typography.titleSmall)
+        Spacer(Modifier.height(4.dp))
+        if (st != null && !st.multiDevice) {
+            Text(L.t("服务器上的扩展包是 ${st.version.ifBlank { "旧版" }}，需要升级到 1.0.11+ 才支持多台设备（重新运行安装命令即可，保留模块、数据与手机配对）：",
+                "The server's companion is ${st.version.ifBlank { "old" }}; multiple devices need 1.0.11+ (re-run the installer; modules, data and the phone pairing are kept):"),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            CompanionCmdBox(ctx, CompanionWake.upgradeCommand())
+            return@DshCard
+        }
+        Text(L.t("在 DSH 所在服务器上运行下面的命令（非 root / 插件形态去掉 sudo），把打印出的设备码填进来。设备码 10 分钟内有效、只能用一次。",
+            "Run this on the DSH server (drop sudo for non-root / plugin installs) and enter the printed code. Codes are valid for 10 minutes, single use."),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        CompanionCmdBox(ctx, DshCompanion.ADD_DEVICE_COMMAND)
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(code, { code = it.uppercase().take(12); err = "" }, singleLine = true, label = { Text(L.t("设备码", "Device code")) }, placeholder = { Text("ABCD-EFGH") },
+                textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace), modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
+            Button(enabled = !busy && code.count { it.isLetterOrDigit() } == 8, onClick = {
+                val api = AppState.api; val host = AppState.host.value
+                if (api != null && host != null) { busy = true; err = ""; scope.launch {
+                    try { h.joinWithCode(api, host.instanceId, code) }
+                    catch (e: Exception) { err = (e as? DshCompanion.HttpError)?.message ?: e.userText() }
+                    busy = false
+                } }
+            }) { Text(L.t("加入", "Join")) }
+        }
+        if (busy) { Spacer(Modifier.height(6.dp)); LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        if (err.isNotBlank()) { Spacer(Modifier.height(6.dp)); Text(err, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+    }
+    Text(L.t("或者清除所有设备的配对，重新认领（手机需要重新连接）：", "Or clear every device's pairing and claim again (the phone will need to reconnect):"),
+        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+}
+
+/**
+ * 桌面版「扩展包设备」：列出已配对的设备、生成设备码给另一台设备、移除设备（扩展包 1.0.11+）。
+ */
+@Composable
+fun CompanionDevicesCard(h: CompanionHandle) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var items by remember { mutableStateOf<List<kotlinx.serialization.json.JsonObject>>(emptyList()) }
+    var invite by remember { mutableStateOf<Pair<String, Long>?>(null) }
+    var err by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf<kotlinx.serialization.json.JsonObject?>(null) }
+    val st = h.status
+    fun reload() { val c = h.client ?: return; scope.launch { try { items = withContext(Dispatchers.IO) { c.devices() }; err = "" } catch (e: Exception) { err = e.message ?: e.userText() } } }
+    LaunchedEffect(h.version) { if (h.phase == CompPhase.Ready && st?.multiDevice == true) reload() }
+    if (h.phase != CompPhase.Ready) return
+    SectionHeader(L.t("扩展包设备", "Companion devices"))
+    DshCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), padding = PaddingValues(16.dp)) {
+        if (st?.multiDevice != true) {
+            Text(L.t("扩展包 ${st?.version ?: ""} 只认一台设备。升级到 1.0.11+ 后，手机和桌面版可以同时使用（重新运行安装命令即可）：",
+                "Companion ${st?.version ?: ""} trusts one device only. With 1.0.11+ the phone and the desktop app can both use it (re-run the installer):"), style = MaterialTheme.typography.bodySmall)
+            CompanionCmdBox(ctx, CompanionWake.upgradeCommand())
+            return@DshCard
+        }
+        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+        items.forEach { d ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Devices, null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(d.str("device").ifBlank { L.t("未命名设备", "Unnamed device") } + if (d.bool("current")) L.t("（本机）", " (this device)") else "", style = MaterialTheme.typography.bodyMedium)
+                    if (d.long("at") > 0) Text(L.t("配对于 ", "Paired ") + fmt.format(java.util.Date(d.long("at"))), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (!d.bool("current")) TextButton(onClick = { confirm = d }) { Text(L.t("移除", "Remove")) }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        val inv = invite
+        if (inv != null && inv.second > System.currentTimeMillis()) {
+            Text(L.t("在另一台设备的扩展包页面输入这个设备码（10 分钟内、只能用一次）：", "Enter this code on the other device's companion screen (within 10 minutes, single use):"), style = MaterialTheme.typography.bodySmall)
+            CompanionCmdBox(ctx, inv.first)
+        }
+        Row {
+            OutlinedButton(onClick = {
+                val c = h.client ?: return@OutlinedButton
+                scope.launch { try { val r = withContext(Dispatchers.IO) { c.inviteDevice() }; invite = r.str("code") to r.long("expiresAt"); err = "" } catch (e: Exception) { err = e.message ?: e.userText() } }
+            }) { Icon(Icons.Default.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(L.t("添加设备（生成设备码）", "Add a device (get a code)")) }
+            Spacer(Modifier.width(8.dp))
+            TextButton(onClick = { reload() }) { Text(L.t("刷新", "Refresh")) }
+        }
+        if (err.isNotBlank()) Text(err, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+    }
+    confirm?.let { d ->
+        AlertDialog(onDismissRequest = { confirm = null }, title = { Text(L.t("移除设备", "Remove device")) },
+            text = { Text(L.t("「${d.str("device")}」将不能再管理这个扩展包（凭据、连接器、终端、Agent），要再用需重新输入设备码。", "\"${d.str("device")}\" will no longer manage this companion (credentials, connectors, terminal, agents) until it enters a new device code.")) },
+            confirmButton = { TextButton(onClick = {
+                val c = h.client; confirm = null
+                if (c != null) scope.launch { try { withContext(Dispatchers.IO) { c.removeDevice(d.str("id")) }; reload() } catch (e: Exception) { err = e.message ?: e.userText() } }
+            }) { Text(L.t("移除", "Remove")) } },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text(L.t("取消", "Cancel")) } })
     }
 }

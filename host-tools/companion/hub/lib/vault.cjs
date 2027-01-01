@@ -79,7 +79,56 @@ class Vault {
     const h = crypto.createHash('sha256').update(String(token)).digest('hex');
     return this.data.admins.some((a) => a.hash.length === h.length && crypto.timingSafeEqual(Buffer.from(a.hash), Buffer.from(h)));
   }
-  resetAdmins() { this.data.admins = []; this.save(); }
+  resetAdmins() { this.data.admins = []; this.save(); try { fs.unlinkSync(this.invitesFile); } catch (_) {} }
+
+  // ---------- 多设备（1.0.11）：已配对设备或服务器管理员签发一次性设备码，新设备凭码认领 ----------
+  // 设备码存放在单独的小文件（只存哈希 + 过期时间），这样命令行 `dsh-companion add-device` 写入后，
+  // 正在运行的服务不用重读凭据库就能认出来。
+  get invitesFile() { return path.join(this.dir, 'device-invites.json'); }
+  static normCode(c) { return String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  _readInvites() {
+    let list = [];
+    try { list = JSON.parse(fs.readFileSync(this.invitesFile, 'utf8')); } catch (_) {}
+    const now = Date.now();
+    return Array.isArray(list) ? list.filter((x) => x && x.hash && x.exp > now) : [];
+  }
+  createInvite(by, ttlMs = 10 * 60 * 1000) {
+    const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // 去掉 0/O、1/I/L 这些容易看错的
+    let raw = '';
+    const bytes = crypto.randomBytes(16);
+    for (let i = 0; i < 8; i++) raw += alphabet[bytes[i] % alphabet.length];
+    const list = this._readInvites().slice(-9); // 最多同时 10 个有效码
+    const exp = Date.now() + ttlMs;
+    list.push({ hash: crypto.createHash('sha256').update(raw).digest('hex'), exp, by: String(by || '').slice(0, 64) });
+    writeAtomic(this.invitesFile, Buffer.from(JSON.stringify(list)));
+    return { code: raw.slice(0, 4) + '-' + raw.slice(4), expiresAt: exp };
+  }
+  /** 凭一次性设备码加一台设备；码用过即作废。成功返回新令牌，否则 null。 */
+  claimWithInvite(code, deviceName) {
+    const c = Vault.normCode(code);
+    if (c.length !== 8) return null;
+    const h = crypto.createHash('sha256').update(c).digest('hex');
+    const list = this._readInvites();
+    const i = list.findIndex((x) => x.hash.length === h.length && crypto.timingSafeEqual(Buffer.from(x.hash), Buffer.from(h)));
+    if (i < 0) return null;
+    list.splice(i, 1);
+    writeAtomic(this.invitesFile, Buffer.from(JSON.stringify(list)));
+    const token = crypto.randomBytes(32).toString('base64url');
+    this.data.admins.push({ hash: crypto.createHash('sha256').update(token).digest('hex'), device: String(deviceName || '').slice(0, 64), at: Date.now() });
+    this.save();
+    return token;
+  }
+  adminId(token) {
+    if (!token) return '';
+    return crypto.createHash('sha256').update(String(token)).digest('hex').slice(0, 12);
+  }
+  listAdmins() { return this.data.admins.map((a) => ({ id: a.hash.slice(0, 12), device: a.device || '', at: a.at || 0 })); }
+  removeAdmin(id) {
+    const n = this.data.admins.length;
+    this.data.admins = this.data.admins.filter((a) => a.hash.slice(0, 12) !== String(id));
+    if (this.data.admins.length === n) return false;
+    this.save(); return true;
+  }
 
   // ---------- 站点凭据 ----------
   /** 只返回元数据，永不含密码 / TOTP 密钥。 */

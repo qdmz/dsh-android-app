@@ -94,7 +94,11 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.9.0")
     implementation("com.google.zxing:core:3.5.3")
     implementation("com.google.zxing:javase:3.5.3")
+    // 内置终端：JediTerm 3.53（Swing 组件，经 SwingPanel 嵌进 Compose；3.54 起依赖 Kotlin 2.1 标准库，先停在 3.53）
+    implementation("org.jetbrains.jediterm:jediterm-core:3.53")
+    implementation("org.jetbrains.jediterm:jediterm-ui:3.53")
     testImplementation(libs.junit)
+    testImplementation(libs.okhttp.mockwebserver)
 }
 
 compose.desktop {

@@ -31,6 +31,8 @@ object DshCompanion {
     /** Agent 管理 / 协作群需要的扩展包最低版本。 */
     const val AGENTS_MIN_VERSION = "1.0.8"
 
+    /** 服务器上生成一次性设备码的命令（扩展包 1.0.11+）。 */
+    const val ADD_DEVICE_COMMAND = "sudo dsh-companion add-device"
     /** 升级扩展包并装上 agents 模块（重新运行安装器会保留已装模块）。 */
     fun agentsCommand(github: Boolean = false, sudo: Boolean = true) = installCommand(listOf("agents"), github, sudo)
 
@@ -79,6 +81,8 @@ object DshCompanion {
         val absent: Boolean get() = reason == "absent"
         /** Agent 管理 + 协作群可用（扩展包 ≥1.0.8 且 agents 模块在线）。 */
         val hasAgents: Boolean get() = "agents" in features || agentsUp
+        /** 支持多台设备（扩展包 1.0.11+：设备码加入、设备列表）。 */
+        val multiDevice: Boolean get() = "multi-device" in features
         /** 扩展包版本太旧（没有 agents 模块的概念）。 */
         val agentsTooOld: Boolean get() = installed && !versionAtLeast(version, AGENTS_MIN_VERSION) && !agentsInstalled
     }
@@ -164,6 +168,14 @@ object DshCompanion {
             catch (e: HttpError) { Status(false, error = e.message ?: "", reason = if (e.kind == "http") "error" else e.kind) }
             catch (e: Exception) { Status(false, error = e.message ?: e.javaClass.simpleName, reason = if (isEof(e)) "eof" else "error") }
         fun claim(device: String): String = call("POST", "/api/claim", mapOf("device" to device)).str("token")
+
+        // ---- 多设备（扩展包 1.0.11+）：一次性设备码加入、设备列表 / 移除 ----
+        /** 凭设备码认领（扩展包已被别的设备认领时）；码不对 / 过期抛 HttpError(403)，限流 429。 */
+        fun claimWithCode(device: String, code: String): String = call("POST", "/api/claim", mapOf("device" to device, "code" to code)).str("token")
+        fun devices(): List<JsonObject> = call("GET", "/api/devices").objs("items")
+        /** 签发一次性设备码：{code:"ABCD-EFGH", expiresAt}。 */
+        fun inviteDevice(): JsonObject = call("POST", "/api/devices/invite")
+        fun removeDevice(id: String) { call("DELETE", "/api/devices/$id") }
 
         fun credentials(): List<JsonObject> = call("GET", "/api/credentials").objs("items")
         fun saveCredential(id: String, site: String, username: String, password: String?, totp: String?, note: String, mode: String): JsonObject =

@@ -101,12 +101,13 @@ fun CredentialsScreen() {
         }
     }
 
-    ScreenScaffold(L.t("凭据", "Credentials"), subtitle = L.t("密码不经过 AI · 生物识别保护", "Passwords never reach the AI · biometric-protected"), navigationIcon = { DrawerButton() },
+    ScreenScaffold(L.t("凭据", "Credentials"), subtitle = com.qdmz.dsh.AppFlavor.pick(L.t("密码不经过 AI · 生物识别保护", "Passwords never reach the AI · biometric-protected"), L.t("密码不经过 AI · 本机验证保护", "Passwords never reach the AI · protected by local verification")), navigationIcon = { DrawerButton() },
         actions = { IconButton(onClick = { reload() }) { Icon(Icons.Default.Refresh, L.t("刷新", "Refresh")) } },
         fab = { if (unlocked && tab == CredTab.List) ExtendedFloatingActionButton(onClick = { creating = true }, icon = { Icon(Icons.Default.Add, null) }, text = { Text(L.t("添加凭据", "Add credential")) }) }) { pad ->
         if (!unlocked) {
             Column(Modifier.padding(pad).fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                EmptyBox(L.t("凭据受系统锁屏 / 生物识别保护，验证后才能查看。", "Credentials are protected by your screen lock / biometrics."), Icons.Default.Lock, L.t("凭据已锁定", "Vault locked"))
+                EmptyBox(com.qdmz.dsh.AppFlavor.pick(L.t("凭据受系统锁屏 / 生物识别保护，验证后才能查看。", "Credentials are protected by your screen lock / biometrics."),
+                    L.t("凭据受本机验证保护（Windows Hello 或桌面版保护密码），验证后才能查看。", "Credentials are protected by local verification (Windows Hello or the desktop app's protection password).")), Icons.Default.Lock, L.t("凭据已锁定", "Vault locked"))
                 Button(onClick = { auth.require(L.t("打开凭据安全卡", "Open the credential vault")) { unlocked = true } }) { Text(L.t("验证后查看", "Verify to open")) }
             }
             return@ScreenScaffold
@@ -153,6 +154,7 @@ fun CredentialsScreen() {
                         CollapsibleSection(L.t("扩展包安装命令", "Companion install commands")) { CompanionInstallGuide(ctx, listOf("credentials", "browser"), header = false) }
                         TextButton(onClick = { scope.launch { h.close(); host?.let { h.connect(api, it.instanceId) } } }, modifier = Modifier.padding(horizontal = 8.dp)) { Text(L.t("装好了，重新检测", "Installed — check again")) }
                     }
+                    if (com.qdmz.dsh.AppFlavor.isDesktop && h.phase == CompPhase.Ready) item { CompanionDevicesCard(h) }
                     if (h.phase == CompPhase.Failed || h.phase == CompPhase.NeedsPairing) item {
                         CompanionGate(h, L.t("凭据（服务器端）", "Credentials (server side)"), listOf("credentials", "browser"), Modifier.heightIn(max = 2000.dp)) { scope.launch { h.close(); host?.let { h.connect(api, it.instanceId) } } }
                     }

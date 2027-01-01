@@ -52,6 +52,7 @@ function startCompanion(opts = {}) {
   const servers = [];
   let vault = null, connectors = null, term = null, agents = null;
   const pending = new Map(); // 手机审批请求 id -> { id, site, username, purpose, at, resolve }
+  const claimFails = []; // 设备码输错的时间戳（限流，1.0.11）
 
   if (mods.has('credentials') || mods.has('connectors')) {
     if (!o.dataDir) throw new Error('dataDir 未设置');
@@ -127,7 +128,7 @@ function startCompanion(opts = {}) {
     return {
       service: 'dsh-mobile-companion', version: VERSION, mode: o.mode, ok: true,
       claimed: vault ? vault.claimed() : false,
-      features: [...(vault ? ['credentials'] : []), ...(connectors ? ['connectors'] : []), ...(o.terminalSecret ? ['terminal'] : []), ...(agentsUp.up ? ['agents', 'groups'] : [])],
+      features: [...(vault ? ['credentials', 'multi-device'] : []), ...(connectors ? ['connectors'] : []), ...(o.terminalSecret ? ['terminal'] : []), ...(agentsUp.up ? ['agents', 'groups'] : [])],
       modules: {
         credentials: !!vault, connectors: !!connectors,
         agents: agentsUp,
@@ -195,14 +196,40 @@ function startCompanion(opts = {}) {
 
       if (p === '/api/claim' && req.method === 'POST') {
         const b = await readJson(req);
-        const t = vault.claim(b.device);
-        if (!t) return send(res, 409, { error: 'already-claimed', message: '这个扩展包已经和另一台手机配对。在服务器上运行 sudo dsh-companion reset-pairing 后可重新配对。' });
+        let t = vault.claim(b.device);
+        if (!t && b.code) {
+          // 多设备（1.0.11）：凭一次性设备码加入；连续输错限流
+          const now = Date.now();
+          while (claimFails.length && now - claimFails[0] > 10 * 60 * 1000) claimFails.shift();
+          if (claimFails.length >= 10) return send(res, 429, { error: 'too-many-attempts', message: '设备码输错次数太多，请 10 分钟后再试 / too many wrong codes, try again in 10 minutes' });
+          t = vault.claimWithInvite(b.code, b.device);
+          if (!t) { claimFails.push(now); return send(res, 403, { error: 'bad-code', message: '设备码不对或已过期（10 分钟有效、只能用一次）/ device code wrong or expired' }); }
+          vault.audit({ kind: 'pair', device: String(b.device || '').slice(0, 64), via: 'device-code' });
+          return send(res, 200, { token: t });
+        }
+        if (!t) return send(res, 409, { error: 'already-claimed', message: '这个扩展包已经和另一台设备配对。要再加一台设备：在已配对的设备上生成设备码，或在服务器上运行 sudo dsh-companion add-device，然后在新设备上输入设备码；换手机可运行 sudo dsh-companion reset-pairing 清除配对。' });
         vault.audit({ kind: 'pair', device: String(b.device || '').slice(0, 64) });
         return send(res, 200, { token: t });
       }
       if (!vault.checkAdmin(req.headers['x-companion-token'])) return send(res, 401, { error: 'unauthorized', claimed: vault.claimed() });
 
       const seg = p.split('/').filter(Boolean); // api, x, ...
+      if (seg[1] === 'devices') {
+        const me = vault.adminId(req.headers['x-companion-token']);
+        if (req.method === 'GET' && !seg[2]) return send(res, 200, { items: vault.listAdmins().map((d) => ({ ...d, current: d.id === me })) });
+        if (req.method === 'POST' && seg[2] === 'invite') {
+          const dev = vault.listAdmins().find((d) => d.id === me);
+          const r = vault.createInvite(dev ? dev.device : 'app');
+          vault.audit({ kind: 'pair', action: 'invite', by: dev ? dev.device : '' });
+          return send(res, 200, r);
+        }
+        if (req.method === 'DELETE' && seg[2]) {
+          const ok = vault.removeAdmin(seg[2]);
+          if (ok) vault.audit({ kind: 'pair', action: 'remove-device', id: seg[2] });
+          return send(res, ok ? 200 : 404, { ok });
+        }
+        return send(res, 404, { error: 'not found' });
+      }
       if (seg[1] === 'credentials') {
         if (req.method === 'GET') return send(res, 200, { items: vault.listMeta() });
         if (req.method === 'POST' || req.method === 'PUT') { const b = await readJson(req); const m = vault.upsert(b); vault.audit({ kind: 'credential', action: 'save', site: m.site, username: m.username, mode: m.mode }); return send(res, 200, m); }
@@ -306,6 +333,12 @@ if (require.main === module) {
   const env = process.env;
   const cmd = process.argv[2] || 'serve';
   const dataDir = env.COMPANION_DATA_DIR || path.join(os.homedir(), '.dsh-companion');
+  if (cmd === 'add-device') {
+    const v = new Vault(dataDir); const r = v.createInvite('server');
+    console.log('设备码 / device code: ' + r.code);
+    console.log('10 分钟内在新设备（如 DSH 桌面版）的扩展包页面输入，只能用一次 / enter it on the new device within 10 minutes, single use');
+    process.exit(0);
+  }
   if (cmd === 'reset-pairing') { const v = new Vault(dataDir); v.resetAdmins(); console.log('已清除手机配对，下次打开 App 会重新配对 / pairing cleared'); process.exit(0); }
   if (cmd === 'version') { console.log(VERSION); process.exit(0); }
   // 命令行参数优先于环境变量（systemd 的 EnvironmentFile 会覆盖 Environment=，所以各服务的模块用参数传）

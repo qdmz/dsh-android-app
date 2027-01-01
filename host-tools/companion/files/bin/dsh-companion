@@ -6,6 +6,7 @@
 #   dsh-companion start|stop|restart      启停服务
 #   dsh-companion logs [-f]               查看日志
 #   dsh-companion reset-pairing           清除与手机的配对（换手机后用；下次打开 App 会重新配对）
+#   dsh-companion add-device              生成一次性设备码（10 分钟），在另一台设备（如 DSH 桌面版）上输入即可同时使用
 #   dsh-companion register-dsh [名称...] [--patch cordis.patch.yml]
 #                                         把 MCP 写进 DSH profile（默认 credentials；可加 github gmail gdrive aliyundrive）
 #   dsh-companion unregister-dsh          移除上面写入的那段
@@ -268,11 +269,15 @@ case "$cmd" in
     if [ "$SYSTEM" = 1 ]; then runuser -u dsh-companion -- env COMPANION_DATA_DIR="$COMPANION_DATA_DIR" "$COMPANION_NODE" "$PREFIX/hub/companion.cjs" reset-pairing
     else COMPANION_DATA_DIR="$COMPANION_DATA_DIR" "$COMPANION_NODE" "$PREFIX/hub/companion.cjs" reset-pairing; fi
     "$SELF" restart ;;
+  add-device)
+    need_root "$cmd"
+    if [ "$SYSTEM" = 1 ]; then runuser -u dsh-companion -- env COMPANION_DATA_DIR="$COMPANION_DATA_DIR" "$COMPANION_NODE" "$PREFIX/hub/companion.cjs" add-device
+    else COMPANION_DATA_DIR="$COMPANION_DATA_DIR" "$COMPANION_NODE" "$PREFIX/hub/companion.cjs" add-device; fi ;;
   register-dsh) register "$@" ;;
   unregister-dsh) for f in $(patch_files); do grep -q '>>> dsh-mobile-companion' "$f" && sed -i '/# >>> dsh-mobile-companion/,/# <<< dsh-mobile-companion/d' "$f" && echo "已移除：$f"; done ;;
   add-module) echo "重新运行一键安装命令并带上要追加的模块（已装模块与数据保留），如："; echo "  curl -fsSL https://cdn.jsdelivr.net/gh/qdmz/dsh-android-app@main/host-tools/companion/install.sh | $([ "$SYSTEM" = 1 ] && echo 'sudo ')bash -s -- ${*:---agents}" ;;
   uninstall) need_root "$cmd"; exec bash "$PREFIX/uninstall.sh" "$@" ;;
   version) echo "${COMPANION_VERSION:-?}" ;;
-  -h|--help|help) sed -n '2,16p' "$SELF" | sed 's/^# \{0,1\}//' ;;
+  -h|--help|help) sed -n '2,17p' "$SELF" | sed 's/^# \{0,1\}//' ;;
   *) echo "未知命令：$cmd（dsh-companion help）" >&2; exit 1 ;;
 esac
