@@ -37,7 +37,7 @@
 sha256sum -c SHA256SUMS.txt --ignore-missing        # Linux
 ```
 ```powershell
-Get-FileHash .\DSH-Desktop-0.2.0-windows-x64.msi -Algorithm SHA256   # Windows，与 SHA256SUMS.txt 对照
+Get-FileHash .\DSH-Desktop-0.3.0-windows-x64.msi -Algorithm SHA256   # Windows，与 SHA256SUMS.txt 对照
 ```
 
 ## 安装与卸载
@@ -87,9 +87,10 @@ sudo dnf install ./dsh-desktop-0.2.0.x86_64.rpm
 | --- | --- |
 | 扫码配对（摄像头） | 截屏识别屏幕上的二维码 / 图片文件识别 / 粘贴邀请文本 / 拖入图片 |
 | 内置浏览器（WebView） | 「浏览器（端口映射）」：把宿主端口经加密通道映射到本机 `localhost`，用系统浏览器打开；DSH 网页版一键打开 |
-| 服务器浏览器、终端页内嵌 | 同样经映射后在系统浏览器打开（桌面有完整键盘，不需要快捷键条） |
-| 扩展页（WebView + bridge） | 本机 127.0.0.1 为每个扩展起独立端口的小服务，在系统浏览器打开，bridge 白名单与路径校验同安卓 |
-| 指纹 / 锁屏验证（凭据页） | 确认框（桌面没有统一的生物识别接口；凭据本身以 AES-256-GCM 加密存储） |
+| 服务器浏览器页内嵌 | 画面直接在窗口里：内置 VNC（RFB）客户端经映射的查看页 `/websockify` 连接，鼠标 / 滚轮 / 键盘直接操作，地址栏、前进后退刷新、「输入文字」（支持中文）、复制选中文字、VNC 密码（0.3.0 起；系统浏览器为备用） |
+| 终端页内嵌 | 窗口内 JediTerm 终端，多标签页、断线重连回放（0.3.0 起；系统浏览器为备用；桌面有完整键盘，不需要快捷键条） |
+| 扩展页（WebView + bridge） | 本机 127.0.0.1 为每个扩展起独立端口的小服务，在系统浏览器打开，bridge 白名单与路径校验同安卓（下一版计划改为窗口内嵌 JCEF） |
+| 指纹 / 锁屏验证（凭据页） | Windows Hello（Windows，经 PowerShell 调系统验证）或「桌面版保护密码」（0.3.0 起，见下文「查看凭据前的验证」） |
 | Keystore 加密存储 | 用户目录下 AES-256-GCM 加密文件，密钥文件 `secure.key` 仅当前用户可读（Linux 0600）；Windows 依赖用户目录的权限隔离，暂未接 DPAPI |
 | 系统通知 / 前台保活服务 | 托盘通知；「App 设置 → 后台保持连接」打开后关窗留在托盘 |
 | 分享到 App | 把文件 / 文字拖进窗口：发到新对话或上传到工作区 |
@@ -101,6 +102,38 @@ sudo dnf install ./dsh-desktop-0.2.0.x86_64.rpm
 
 **不适用、已略过**：桌面小组件（Widget）、系统选字菜单里的「发送到 DSH」（Android ProcessText，用「划词入口」页代替）、屏幕方向设置、壁纸取色。
 
+## 内置终端
+
+0.3.0 起终端页直接在窗口里：宿主上的扩展包（Companion）终端模块经 DSH 加密通道映射到本机，桌面版用 WebSocket 连接，不开 SSH 端口。
+
+- 右上角「+」开新终端，标签页切换；标签上的「×」关闭并结束该会话。
+- 窗口缩放时终端尺寸同步到宿主；网络断开后点「重新连接」会接回原会话并回放之前的输出。同一会话在别处（另一个窗口或浏览器）打开时，这里提示「在别处打开了」。
+- 扩展包没有终端模块时页面给出安装命令（服务器上重新运行安装命令加 `--terminal`，登录用户用 `--terminal-user` 指定）。
+- 工具条上「在系统浏览器打开」保留为备用。
+
+终端组件使用 [JediTerm](https://github.com/JetBrains/jediterm) 3.53（JetBrains）。JediTerm 以 LGPL-3.0 与 Apache-2.0 双许可发布，许可证原文见其仓库的 [LICENSE-LGPLv3.txt](https://github.com/JetBrains/jediterm/blob/master/LICENSE-LGPLv3.txt)。桌面版按 LGPL-3.0 使用：以未修改的独立 jar（`jediterm-core`、`jediterm-ui`，来自 Maven Central）动态链接，位于安装目录的应用库目录（Linux `lib/app`，Windows `app`），可自行替换为兼容版本；JediTerm 源码见上述仓库。
+
+## 查看凭据前的验证
+
+0.3.0 起，凭据页查看 / 复制凭据等敏感操作前要先验证身份（取代之前的确认框）：
+
+- **Windows**：优先 Windows Hello（指纹 / 人脸 / PIN）。系统弹出「Windows 安全」窗口，可能在本窗口后面。
+- **没有 Windows Hello 或在 Linux 上**：第一次使用时设置「桌面版保护密码」（至少 4 位）。密码只存在这台电脑上，以 PBKDF2-SHA256 加盐哈希保存在加密文件 `prefs/dsh_auth.enc` 里，不上传。
+- 连续输错 5 次锁定 30 秒。
+- **忘记密码**：验证框里点「忘记密码？」→「重置并删除本机凭据」。会清除保护密码，并删除这台电脑上保存的凭据（「只存本机」/「两者并存」的本机副本）；服务器扩展包里的凭据不受影响。之后重新设置密码即可。
+
+## 扩展包多设备（Companion 1.0.11+）
+
+扩展包（凭据库、终端、Agent 管理等）最早只认第一台认领它的设备：手机认领后，桌面版只能清除配对。Companion 1.0.11 起可以加设备，手机和桌面版同时使用：
+
+1. 升级扩展包：在服务器上重新运行扩展包安装命令（见 [host-tools/companion](../host-tools/companion/README.md)），保留模块、端口、凭据库与已配对设备。
+2. 生成一次性设备码，任选一种：
+   - 服务器上运行 `sudo dsh-companion add-device`（非 root / 插件形态安装不加 sudo）；
+   - 在已经配好的另一台桌面版上：凭据页「扩展包设备」卡片 →「添加设备（生成设备码）」。
+3. 10 分钟内，在新桌面版的「需要配对」页输入设备码。
+
+设备码只存哈希、用一次即作废；连续输错 10 次锁定 10 分钟。「扩展包设备」卡片可以查看已配对的设备并移除某台设备；服务器上 `dsh-companion reset-pairing` 仍会清除全部设备。安卓 App 不显示这些入口，首台设备的认领方式不变。
+
 ## 数据位置
 
 | 系统 | 目录 |
@@ -108,7 +141,7 @@ sudo dnf install ./dsh-desktop-0.2.0.x86_64.rpm
 | Windows | `%APPDATA%\DSH-Desktop` |
 | Linux | `$XDG_CONFIG_HOME/dsh-desktop`（默认 `~/.config/dsh-desktop`） |
 
-`prefs/dsh_secure.enc`（设备身份与宿主凭据）、`prefs/dsh_vault.enc`（凭据安全卡）为加密文件；保存到「下载」的文件在 `~/Downloads/DSH`。
+`prefs/dsh_secure.enc`（设备身份与宿主凭据）、`prefs/dsh_vault.enc`（凭据安全卡）、`prefs/dsh_auth.enc`（桌面版保护密码的哈希）为加密文件；保存到「下载」的文件在 `~/Downloads/DSH`。
 环境变量 `DSH_DESKTOP_HOME` 可改数据目录（便携 / 多账户测试）。
 
 ## 从源码构建

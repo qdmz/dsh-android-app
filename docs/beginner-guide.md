@@ -128,15 +128,17 @@ OFM_<渠道ID大写>_KEY=sk-你的key
 
 上图为 Linux 桌面版连接宿主后的概览页；更多界面截图见 [desktop/README.md](../desktop/README.md#运行截图linux)。
 
-1. 打开 [desktop-v0.2.0 发布页](https://github.com/qdmz/dsh-android-app/releases/tag/desktop-v0.2.0)（注意：Releases 列表最上面标 Latest 的是安卓 APK，桌面版是标题为「DSH 桌面版」的那条）。
+1. 打开 [desktop-v0.3.0 发布页](https://github.com/qdmz/dsh-android-app/releases/tag/desktop-v0.3.0)（注意：Releases 列表最上面标 Latest 的是安卓 APK，桌面版是标题为「DSH 桌面版」的那条）。
 2. 按系统下载一个文件：
-   - Windows 10/11：`DSH-Desktop-0.2.0-windows-x64.msi`，双击安装（不需要管理员；SmartScreen 提示时点「更多信息 → 仍要运行」）；
-   - Ubuntu / Debian / 统信 UOS：`dsh-desktop_0.2.0_amd64.deb`，终端运行 `sudo apt install ./dsh-desktop_0.2.0_amd64.deb`；
-   - Fedora / RHEL：`dsh-desktop-0.2.0.x86_64.rpm`，运行 `sudo dnf install ./dsh-desktop-0.2.0.x86_64.rpm`；
+   - Windows 10/11：`DSH-Desktop-0.3.0-windows-x64.msi`，双击安装（不需要管理员；SmartScreen 提示时点「更多信息 → 仍要运行」）；
+   - Ubuntu / Debian / 统信 UOS：`dsh-desktop_0.3.0_amd64.deb`，终端运行 `sudo apt install ./dsh-desktop_0.3.0_amd64.deb`；
+   - Fedora / RHEL：`dsh-desktop-0.3.0.x86_64.rpm`，运行 `sudo dnf install ./dsh-desktop-0.3.0.x86_64.rpm`；
    - 不想安装：Windows 用 `-portable.zip`，Linux 用 `.AppImage` 或 `.tar.gz`。
 3. Linux 上中文显示成方块：`sudo apt install fonts-noto-cjk` 后重开程序。
 4. 卸载：Windows「设置 → 应用」；Linux `sudo apt remove dsh-desktop`（或 `sudo dnf remove dsh-desktop`）。配对数据在 `%APPDATA%\DSH-Desktop` 或 `~/.config/dsh-desktop`，卸载不删。
 5. 配对方法见下一步：桌面版没有摄像头扫码，改为「粘贴邀请文本」「扫描屏幕上的二维码」或「从图片文件识别」（也可把二维码截图拖进窗口）。
+6. 手机已经在用 Companion 扩展包（凭据库 / 终端等）时，桌面版也能同时用（扩展包需 1.0.11 及以上，重新运行安装命令即可升级）：在服务器上运行 `sudo dsh-companion add-device`（非 root 安装不加 sudo），10 分钟内把显示的设备码输入桌面版「需要配对」页；已经配好的另一台桌面版也可以在凭据页「扩展包设备」里生成设备码（安卓 App 没有这个入口）。
+7. 桌面版查看凭据前要验证身份：Windows 上用 Windows Hello（指纹 / 人脸 / PIN）；没有 Windows Hello 或在 Linux 上，第一次会让你设一个「桌面版保护密码」（只存本机；忘了可以重置，但会删掉这台电脑上保存的凭据副本）。
 
 ## 第三步：配对
 
