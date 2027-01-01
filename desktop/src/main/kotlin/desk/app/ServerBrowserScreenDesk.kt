@@ -1,4 +1,4 @@
-// 桌面版服务器浏览器：由 app/.../ServerBrowserScreen.kt 改写，查看页改为映射到本机后用系统浏览器打开。
+// 桌面版服务器浏览器：由 app/.../ServerBrowserScreen.kt 改写；查看页 6080 映射到本机，画面由内置 RFB 客户端直接画在窗口里（v0.3.0）。
 package com.qdmz.dsh.ui.screens
 
 import android.content.ClipboardManager
@@ -282,21 +282,8 @@ fun ServerBrowserScreen() {
                     }
                     if (pageError.isNotBlank()) InfoBanner(pageError, "error") { TextButton(onClick = { pageError = ""; refreshStatus() }) { Text(L.t("重试", "Retry")) } }
                     val p = proxy
-                    if (p != null) Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Spacer(Modifier.height(24.dp))
-                        Icon(Icons.Default.Computer, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.height(12.dp))
-                        Text(L.t("服务器浏览器查看页已映射到本机：", "The server browser viewer is mapped to this computer:"), style = MaterialTheme.typography.bodyMedium)
-                        SelectionContainer { Text(p.url("/"), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium) }
-                        Spacer(Modifier.height(16.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { com.qdmz.dsh.desktop.DeskShell.browse(p.url("/")); refreshStatus() }) { Icon(Icons.AutoMirrored.Filled.OpenInNew, null); Spacer(Modifier.width(6.dp)); Text(L.t("在系统浏览器打开", "Open in system browser")) }
-                            OutlinedButton(onClick = { com.qdmz.dsh.desktop.DeskShell.copy(p.url("/")); toast(ctx, L.t("已复制", "Copied")) }) { Text(L.t("复制地址", "Copy URL")) }
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        Text(L.t("映射在本程序运行期间保持；可在「浏览器（端口映射）」页断开。", "The mapping stays while this app runs; disconnect it on the Browser (port mapping) page."),
-                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                    // v0.3.0：画面直接在窗口里（RFB 客户端经 /websockify），不再交给系统浏览器；系统浏览器保留为工具条上的备用按钮
+                    if (p != null) key(p, webKey) { ServerBrowserView(p, st?.vncPassword == true, st?.activeUrl ?: "") { refreshStatus() } }
                 }
             }
         }
