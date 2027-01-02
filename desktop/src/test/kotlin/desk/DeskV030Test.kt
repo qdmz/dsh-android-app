@@ -104,10 +104,15 @@ class DeskV030Test {
         fun cp(rgb: Int) = byteArrayOf(rgb.toByte(), (rgb shr 8).toByte(), (rgb shr 16).toByte())
         fun rect(x: Int, y: Int, w: Int, h: Int, enc: Int) = u16(x) + u16(y) + u16(w) + u16(h) + u32(enc)
         val pointerMsg = LinkedBlockingQueue<ByteArray>()
+        val serverClosed = java.util.concurrent.CountDownLatch(1)
         var stage = 0
         val mws = MockWebServer()
         mws.enqueue(MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) { webSocket.send("RFB 003.008\n".toByteArray().toByteString()) }
+            // 服务端回关闭帧：否则 MockWebServer.shutdown() 只等 5 秒，会和客户端的断开时机赛跑（CI 上偶发 IOException）
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(1000, null) }
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { serverClosed.countDown() }
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) { serverClosed.countDown() }
             override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
                 synchronized(got) {
                     got.write(bytes.toByteArray())
@@ -154,6 +159,31 @@ class DeskV030Test {
         c.pointer(3, 2, 1)
         val pm = pointerMsg.poll(5, TimeUnit.SECONDS)!!
         assertEquals(listOf(5, 1, 0, 3, 0, 2), pm.map { it.toInt() and 0xff })
-        c.close(); mws.shutdown()
+        c.close()
+        assertTrue("server saw the close handshake", serverClosed.await(5, TimeUnit.SECONDS))
+        mws.shutdown()
+    }
+
+    /** 对端不回关闭帧（某些代理 / websockify 版本）时，close() 也要在宽限期内断开 TCP，而不是等 OkHttp 的 60 秒。 */
+    @Test fun vncCloseWithoutPeerReply() {
+        val gotClose = java.util.concurrent.CountDownLatch(1)
+        var serverWs: WebSocket? = null
+        val mws = MockWebServer()
+        mws.enqueue(MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) { serverWs = webSocket; webSocket.send("RFB 003.008\n".toByteArray().toByteString()) }
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { gotClose.countDown() } // 故意不回关闭帧
+        }))
+        mws.start()
+        val c = VncClient(mws.url("/websockify").toString().replace("http://", "ws://"), null, { _, _ -> }, {})
+        c.start()
+        mws.takeRequest(5, TimeUnit.SECONDS)!!
+        val t0 = System.currentTimeMillis()
+        while (serverWs == null && System.currentTimeMillis() - t0 < 5000) Thread.sleep(20)
+        c.close()
+        assertTrue(gotClose.await(5, TimeUnit.SECONDS))
+        assertFalse("not before the grace period", c.awaitDisconnected(VncClient.CLOSE_GRACE_MS / 3))
+        assertTrue("client dropped TCP within the grace period", c.awaitDisconnected(VncClient.CLOSE_GRACE_MS + 3000))
+        serverWs!!.close(1000, null) // 客户端已断开；让 MockWebServer 自己那半边也结束，shutdown() 才不会等满 5 秒
+        mws.shutdown()
     }
 }

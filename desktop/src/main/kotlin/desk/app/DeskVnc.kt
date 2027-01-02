@@ -71,8 +71,10 @@ class VncClient(
             }
             override fun onMessage(webSocket: WebSocket, bytes: ByteString) { if (bytes.size > 0) queue.put(bytes.toByteArray()) }
             override fun onMessage(webSocket: WebSocket, text: String) { queue.put(text.toByteArray(Charsets.ISO_8859_1)) }
-            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { endStream() }
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(1000, null) }
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { closedLatch.countDown(); endStream() }
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                closedLatch.countDown()
                 if (!closed) onState(State.Failed, t.message ?: t.javaClass.simpleName)
                 endStream()
             }
@@ -84,10 +86,19 @@ class VncClient(
     fun close() {
         if (closed) return
         closed = true
-        ws?.close(1000, null)
+        val w = ws
+        // 先发关闭帧；对端（websockify / 代理）不回关闭帧时 OkHttp 要等 60 秒才断 TCP，
+        // 所以最多等 CLOSE_GRACE_MS 就直接断开，避免每关一次画面留一条半关连接。
+        if (w != null && !w.close(1000, null)) { w.cancel(); closedLatch.countDown() }
+        else if (w != null) Thread({ if (!closedLatch.await(CLOSE_GRACE_MS, TimeUnit.MILLISECONDS)) { w.cancel(); closedLatch.countDown() } }, "dsh-vnc-close").apply { isDaemon = true; start() }
         endStream()
         http.dispatcher.executorService.shutdown()
     }
+
+    private val closedLatch = java.util.concurrent.CountDownLatch(1)
+
+    /** 连接（TCP）已经结束：收到对端关闭帧、出错，或 close() 宽限期满后被断开。 */
+    fun awaitDisconnected(ms: Long): Boolean = closedLatch.await(ms, TimeUnit.MILLISECONDS)
 
     private fun send(b: ByteArray) { ws?.send(b.toByteString()) }
 
@@ -210,7 +221,10 @@ class VncClient(
         while (true) {
             val n = inflater.inflate(tmp)
             if (n > 0) out.write(tmp, 0, n)
-            if (n == 0 && (inflater.needsInput() || inflater.finished())) break
+            if (n == 0) {
+                if (inflater.needsInput() || inflater.finished()) break
+                if (inflater.needsDictionary()) throw java.io.IOException("ZRLE: zlib stream needs a preset dictionary")
+            }
         }
         zbuf = out.toByteArray(); zpos = 0; zlen = zbuf.size
         val img = image; val px = pixels(); val iw = img.width; val ih = img.height
@@ -295,6 +309,9 @@ class VncClient(
     }
 
     companion object {
+        /** close() 后等对端回关闭帧的最长时间，超时直接断 TCP。 */
+        const val CLOSE_GRACE_MS = 1500L
+
         /** VNC 密码质询：密码取前 8 字节、每字节位序反转作 DES 密钥，ECB 加密 16 字节质询。 */
         fun vncAuthResponse(password: String, challenge: ByteArray): ByteArray {
             val key = ByteArray(8)
