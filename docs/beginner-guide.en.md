@@ -119,17 +119,18 @@ Besides the phone app there is **DSH Desktop** for Windows and Linux with nearly
 
 Above: DSH Desktop on Linux connected to a host (UI in Chinese). More screenshots are in [desktop/README.md](../desktop/README.md) (Chinese).
 
-1. Open the [desktop-v0.3.0 release page](https://github.com/qdmz/dsh-android-app/releases/tag/desktop-v0.3.0) (the release marked Latest at the top of the Releases list is the Android APK; the desktop one is titled "DSH 桌面版").
+1. Open the [desktop-v0.4.0 release page](https://github.com/qdmz/dsh-android-app/releases/tag/desktop-v0.4.0) (the release marked Latest at the top of the Releases list is the Android APK; the desktop one is titled "DSH 桌面版").
 2. Download one file for your system:
-   - Windows 10/11: `DSH-Desktop-0.3.0-windows-x64.msi`, double-click to install (no admin; if SmartScreen warns, choose *More info → Run anyway*);
-   - Ubuntu / Debian / UOS: `dsh-desktop_0.3.0_amd64.deb`, then `sudo apt install ./dsh-desktop_0.3.0_amd64.deb`;
-   - Fedora / RHEL: `dsh-desktop-0.3.0.x86_64.rpm`, then `sudo dnf install ./dsh-desktop-0.3.0.x86_64.rpm`;
+   - Windows 10/11: `DSH-Desktop-0.4.0-windows-x64.msi`, double-click to install (no admin; if SmartScreen warns, choose *More info → Run anyway*);
+   - Ubuntu / Debian / UOS: `dsh-desktop_0.4.0_amd64.deb`, then `sudo apt install ./dsh-desktop_0.4.0_amd64.deb`;
+   - Fedora / RHEL: `dsh-desktop-0.4.0.x86_64.rpm`, then `sudo dnf install ./dsh-desktop-0.4.0.x86_64.rpm`;
    - No install: `-portable.zip` on Windows, `.AppImage` or `.tar.gz` on Linux.
 3. Chinese text shows as boxes on Linux: `sudo apt install fonts-noto-cjk` and restart the app.
 4. Uninstall: Windows *Settings → Apps*; Linux `sudo apt remove dsh-desktop` (or `sudo dnf remove dsh-desktop`). Pairing data in `%APPDATA%\DSH-Desktop` or `~/.config/dsh-desktop` is kept.
 5. Pairing is the next step: the desktop app has no camera, so paste the invite text, use *Scan a QR code on screen*, or *Recognize from an image file* (or drag the QR screenshot into the window).
 6. If your phone already uses the Companion (vault / terminal etc.), the desktop app can use it at the same time (Companion 1.0.11 or later; re-run the install command to upgrade): run `sudo dsh-companion add-device` on the server (no sudo for non-root installs) and enter the code shown on the desktop app's *Needs pairing* page within 10 minutes. Another already paired desktop app can also generate a code under *Companion devices* on its credentials page (the Android app has no such entry).
 7. The desktop app asks you to verify before showing credentials: Windows Hello (fingerprint / face / PIN) on Windows; without Windows Hello, or on Linux, you set a *desktop protection password* the first time (stored only on this computer; resetting it also deletes the credential copies saved on this computer).
+8. Since 0.4.0 extension pages and the browser page open inside the desktop window. The first time, you are asked to download the *embedded browser* component (about 150–165 MB, once; about 460 MB on disk after unpacking): click *Download and enable*. If you would rather not, click *Open in system browser* and it works as before.
 
 ## 3. Pair
 

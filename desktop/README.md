@@ -37,7 +37,7 @@
 sha256sum -c SHA256SUMS.txt --ignore-missing        # Linux
 ```
 ```powershell
-Get-FileHash .\DSH-Desktop-0.3.0-windows-x64.msi -Algorithm SHA256   # Windows，与 SHA256SUMS.txt 对照
+Get-FileHash .\DSH-Desktop-0.4.0-windows-x64.msi -Algorithm SHA256   # Windows，与 SHA256SUMS.txt 对照
 ```
 
 ## 安装与卸载
@@ -86,10 +86,10 @@ sudo dnf install ./dsh-desktop-0.2.0.x86_64.rpm
 | 安卓 | 桌面版 |
 | --- | --- |
 | 扫码配对（摄像头） | 截屏识别屏幕上的二维码 / 图片文件识别 / 粘贴邀请文本 / 拖入图片 |
-| 内置浏览器（WebView） | 「浏览器（端口映射）」：把宿主端口经加密通道映射到本机 `localhost`，用系统浏览器打开；DSH 网页版一键打开 |
+| 内置浏览器（WebView） | 「浏览器（端口映射）」：把宿主端口经加密通道映射到本机 `localhost`，0.4.0 起在窗口内嵌 Chromium（JCEF）里打开（系统浏览器为备用）；公网可即时切换经 DSH 宿主 / 本机直连；DSH 网页版一键打开 |
 | 服务器浏览器页内嵌 | 画面直接在窗口里：内置 VNC（RFB）客户端经映射的查看页 `/websockify` 连接，鼠标 / 滚轮 / 键盘直接操作，地址栏、前进后退刷新、「输入文字」（支持中文）、复制选中文字、VNC 密码（0.3.0 起；系统浏览器为备用） |
 | 终端页内嵌 | 窗口内 JediTerm 终端，多标签页、断线重连回放（0.3.0 起；系统浏览器为备用；桌面有完整键盘，不需要快捷键条） |
-| 扩展页（WebView + bridge） | 本机 127.0.0.1 为每个扩展起独立端口的小服务，在系统浏览器打开，bridge 白名单与路径校验同安卓（下一版计划改为窗口内嵌 JCEF） |
+| 扩展页（WebView + bridge） | 本机 127.0.0.1 为每个扩展起独立端口的小服务，0.4.0 起在窗口内嵌 Chromium（JCEF）里显示（只能停在本扩展的源内，外链交给系统浏览器；系统浏览器为备用），bridge 白名单与路径校验同安卓，另支持 `close` / `embedded` |
 | 指纹 / 锁屏验证（凭据页） | Windows Hello（Windows，经 PowerShell 调系统验证）或「桌面版保护密码」（0.3.0 起，见下文「查看凭据前的验证」） |
 | Keystore 加密存储 | 用户目录下 AES-256-GCM 加密文件，密钥文件 `secure.key` 仅当前用户可读（Linux 0600）；Windows 依赖用户目录的权限隔离，暂未接 DPAPI |
 | 系统通知 / 前台保活服务 | 托盘通知；「App 设置 → 后台保持连接」打开后关窗留在托盘 |
@@ -101,6 +101,17 @@ sudo dnf install ./dsh-desktop-0.2.0.x86_64.rpm
 | 检查更新（APK） | 只读 `desktop-v*` Release，按系统下载 .msi / .deb / .rpm / 便携包，SHA-256 取自 GitHub API |
 
 **不适用、已略过**：桌面小组件（Widget）、系统选字菜单里的「发送到 DSH」（Android ProcessText，用「划词入口」页代替）、屏幕方向设置、壁纸取色。
+
+## 内嵌浏览器（扩展页 / 浏览器页）
+
+0.4.0 起扩展页与「浏览器（端口映射）」页默认直接在窗口里显示，使用 [JCEF](https://github.com/chromiumembedded/java-cef)（Chromium Embedded Framework 的 Java 绑定，经 [jcefmaven](https://github.com/jcefmaven/jcefmaven) 146.0.10 = Chromium 146）。
+
+- **组件按需下载**：安装包里只有 JCEF 的 Java 部分。第一次打开内嵌页时出现「内嵌浏览器」卡片，点「下载并启用」才下载本平台的 Chromium 组件（Windows x64 约 162 MB、Linux x64 约 148 MB），依次尝试阿里云 / 华为云 / 腾讯云 Maven 镜像、Maven Central、GitHub，可断点续传；文件大小与 SHA-256 固定在程序里，不一致就丢弃。解包后连同浏览数据约占 **460 MB** 磁盘，位于数据目录的 `jcef/` 与 `jcef-profile/`，删掉这两个文件夹即可清理（下次使用重新下载）。
+- **离线电脑**：事先下载好对应平台的 `jcef-natives-<平台>-<tag>.jar`（Maven Central `me.friwi` 组），设置环境变量 `DSH_JCEF_JAR=该文件路径` 后启动，同样做 SHA-256 校验。
+- **不想用内嵌**：卡片上勾选「扩展页与浏览器页总是用系统浏览器打开」，或直接点「用系统浏览器打开」。不支持的平台（Windows ARM、32 位系统）自动退回系统浏览器。
+- **上网线路**：内嵌浏览器经本机路由代理（只绑 127.0.0.1）访问网络。浏览器页「公网经 DSH 宿主」打开时，公网请求经加密通道转给宿主的 HTTP 代理；关闭时本机直连，并沿用系统代理设置。切换即时生效；映射到本机的端口、扩展页都不经代理。
+- **已知问题**：网页区是原生组件，Compose 画在它上层的弹出菜单、下拉框、对话框可能被网页区盖住。
+- 许可：JCEF 与 CEF 为 BSD 许可，jcefmaven 为 Apache-2.0；Chromium 及其第三方组件的许可随组件包（CEF 发行包）一起提供。
 
 ## 内置终端
 
