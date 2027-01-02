@@ -27,7 +27,10 @@ class SnapshotsClient(private val api: DshApi) {
         try {
             return native()
         } catch (e: ApiError) {
-            if (!e.isOldHostFeature) throw e
+            // 桌面版另外把「无 code 的纯 401」当作路由不存在：部分宿主（移动插件 0.5.238 + DSH 0.2.3）没有 /snapshots 系列路由时由网页层回 401。
+            // 安卓版 isDesktop 恒为 false，行为不变。
+            val missingRoute = e.isOldHostFeature || (com.qdmz.dsh.AppFlavor.isDesktop && e.httpStatus == 401 && e.code.isBlank())
+            if (!missingRoute) throw e
             val r = try {
                 ext(dev)
             } catch (d: ApiError) {

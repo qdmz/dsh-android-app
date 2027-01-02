@@ -22,13 +22,14 @@ object L {
 
     val isEn: Boolean get() = when (lang) { "en" -> true; "zh" -> false; else -> !Locale.getDefault().language.startsWith("zh") }
 
-    fun t(zh: String, en: String): String = if (isEn) en else zh
+    fun t(zh: String, en: String): String = com.qdmz.dsh.AppFlavor.text(if (isEn) en else zh)
 
     fun init(ctx: Context) {
         val prefs = ctx.getSharedPreferences("dsh_prefs", Context.MODE_PRIVATE)
         lang = prefs.getString("lang", "system") ?: "system"
         langChosen = prefs.contains("lang") || prefs.getBoolean("lang_chosen", false)
         com.qdmz.dsh.core.Tr.isEn = { isEn }
+        com.qdmz.dsh.core.Tr.rewrite = { com.qdmz.dsh.AppFlavor.text(it) }
     }
 
     fun set(ctx: Context, v: String) {

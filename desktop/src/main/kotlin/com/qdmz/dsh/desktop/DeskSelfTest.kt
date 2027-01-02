@@ -30,6 +30,17 @@ object DeskSelfTest {
         val tmp = File(System.getProperty("java.io.tmpdir"), "dsh-desktop-selftest-" + System.nanoTime())
         System.setProperty("dsh.desktop.home", tmp.absolutePath)
         step("runtime") { System.getProperty("java.version") + " " + System.getProperty("os.name") + " " + System.getProperty("os.arch") }
+        step("layers") {
+            val t = System.getProperty("compose.layers.type")
+            if (t != "WINDOW" && System.getenv("DSH_LAYERS") == null) throw IllegalStateException("compose.layers.type=$t")
+            t ?: "unset"
+        }
+        step("flavor-text") {
+            val zh = com.qdmz.dsh.AppFlavor.text("这台手机的凭据；从旧手机导入")
+            val en = com.qdmz.dsh.AppFlavor.text("Tested from the phone; microphone; phone number")
+            if (zh != "本机的凭据；从旧手机导入" || en != "Tested from this device; microphone; phone number") throw IllegalStateException("$zh | $en")
+            "ok"
+        }
         step("crypto-vectors") {
             val r = SelfTest.run()
             val bad = r.filter { !it.ok }

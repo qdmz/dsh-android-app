@@ -8,7 +8,7 @@ plugins {
 }
 
 // 桌面版版本号：推 tag desktop-vX.Y.Z 时由 CI 经 DSH_DESKTOP_VERSION 传入，本地默认值随发版更新。
-val desktopVersion: String = (System.getenv("DSH_DESKTOP_VERSION") ?: "0.4.0").removePrefix("desktop-v").removePrefix("v")
+val desktopVersion: String = (System.getenv("DSH_DESKTOP_VERSION") ?: "0.5.0").removePrefix("desktop-v").removePrefix("v")
 
 group = "com.qdmz.dsh"
 version = desktopVersion

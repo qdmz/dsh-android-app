@@ -67,16 +67,17 @@ fun SettingsScreen() {
                 ThemeModeRow(com.qdmz.dsh.data.themeModeOf(theme)) { AppState.setTheme(it) }
                 RowDivider()
                 val dynSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                ListItem(colors = cardListItemColors(), leadingContent = { Icon(Icons.Default.Wallpaper, null) },
+                // 桌面版没有壁纸取色与屏幕方向，不显示这两项（安卓 isDesktop 恒为 false）
+                if (!com.qdmz.dsh.AppFlavor.isDesktop) ListItem(colors = cardListItemColors(), leadingContent = { Icon(Icons.Default.Wallpaper, null) },
                     headlineContent = { Text(L.t("跟随壁纸取色", "Wallpaper colors")) },
                     supportingContent = { Text(if (dynSupported) L.t("Android 12+ 用系统壁纸生成的配色代替 DSH 品牌色（默认关）", "Use colors from your wallpaper instead of the DSH palette (Android 12+, off by default)")
                         else L.t("需要 Android 12 或更高版本", "Requires Android 12 or later")) },
                     trailingContent = { Switch(dynamicColor && dynSupported, { AppState.setDynamicColor(it) }, enabled = dynSupported) })
-                RowDivider()
+                if (!com.qdmz.dsh.AppFlavor.isDesktop) RowDivider()
                 ListItem(colors = cardListItemColors(), modifier = Modifier.clickable { langDialog = true }, leadingContent = { Icon(Icons.Default.Translate, null) },
                     headlineContent = { Text("语言 / Language") }, supportingContent = { Text(langLabel(com.qdmz.dsh.ui.L.lang)) })
-                RowDivider()
-                ListItem(colors = cardListItemColors(), modifier = Modifier.clickable { orientDialog = true }, leadingContent = { Icon(Icons.Default.ScreenRotation, null) },
+                if (!com.qdmz.dsh.AppFlavor.isDesktop) RowDivider()
+                if (!com.qdmz.dsh.AppFlavor.isDesktop) ListItem(colors = cardListItemColors(), modifier = Modifier.clickable { orientDialog = true }, leadingContent = { Icon(Icons.Default.ScreenRotation, null) },
                     headlineContent = { Text(com.qdmz.dsh.ui.L.t("屏幕方向", "Orientation")) }, supportingContent = { Text(orientLabel(orientation)) })
                 RowDivider()
                 ListItem(colors = cardListItemColors(), modifier = Modifier.clickable { layoutDialog = true }, leadingContent = { Icon(Icons.Default.VerticalSplit, null) },
@@ -102,7 +103,8 @@ fun SettingsScreen() {
                     trailingContent = { Switch(notify, { notify = it; AppState.store.notifyEnabled = it; if (it) ensurePermission() }) })
                 RowDivider()
                 ListItem(colors = cardListItemColors(), leadingContent = { Icon(Icons.Default.SyncAlt, null) }, headlineContent = { Text(L.t("后台保持连接", "Stay connected in background")) },
-                    supportingContent = { Text(L.t("用前台服务常驻，退到后台也能收到提醒（会多耗一些电）。契约只支持 APNs 远程推送，Android 没有 FCM 通道，所以 App 被系统杀掉后收不到提醒。", "Keeps a foreground service so alerts arrive in background (uses more battery). The contract only supports APNs push; there is no FCM channel, so alerts stop if the system kills the app.")) },
+                    supportingContent = { Text(com.qdmz.dsh.AppFlavor.pick(L.t("用前台服务常驻，退到后台也能收到提醒（会多耗一些电）。契约只支持 APNs 远程推送，Android 没有 FCM 通道，所以 App 被系统杀掉后收不到提醒。", "Keeps a foreground service so alerts arrive in background (uses more battery). The contract only supports APNs push; there is no FCM channel, so alerts stop if the system kills the app."),
+                        L.t("关闭窗口后程序留在系统托盘，继续接收提醒（托盘气泡 / 系统通知中心）；退出程序后收不到。", "After you close the window the app stays in the system tray and keeps delivering alerts (tray balloon / notification center); none arrive after you quit."))) },
                     trailingContent = { Switch(bg, { on ->
                         bg = on; AppState.store.backgroundService = on
                         if (on) { ensurePermission(); WatchService.start(ctx) } else WatchService.stop(ctx)
@@ -144,7 +146,8 @@ fun SettingsScreen() {
                     headlineContent = { Text(L.t("加密协议自检", "Crypto self-test")) }, supportingContent = { Text(L.t("与宿主测试向量逐字节比对", "Byte-for-byte check against host test vectors")) })
                 RowDivider()
                 ListItem(colors = cardListItemColors(), leadingContent = { Icon(Icons.Default.Key, null) }, headlineContent = { Text(L.t("本机设备密钥 ID", "Device key ID")) },
-                    supportingContent = { Text(remember { runCatching { AppState.store.identity().keyId }.getOrDefault("—") } + L.t("（设备主密钥与凭据保存在 Android Keystore 加密存储中）", " (device key and credentials are kept in Android Keystore-encrypted storage)")) })
+                    supportingContent = { Text(remember { runCatching { AppState.store.identity().keyId }.getOrDefault("—") } + com.qdmz.dsh.AppFlavor.pick(L.t("（设备主密钥与凭据保存在 Android Keystore 加密存储中）", " (device key and credentials are kept in Android Keystore-encrypted storage)"),
+                        L.t("（设备主密钥与凭据保存在本机数据目录的 AES-256-GCM 加密文件中）", " (device key and credentials are kept in AES-256-GCM encrypted files in the app data folder)"))) })
                 RowDivider()
                 ListItem(colors = cardListItemColors(), modifier = Modifier.clickable { Nav.push(Route.Devices) }, leadingContent = { Icon(Icons.Default.Devices, null) },
                     headlineContent = { Text(L.t("连接线路、已配对设备、解除配对", "Routes, paired devices, unpair")) })
@@ -272,5 +275,5 @@ private fun voiceLabel(v: String) = when (v) {
 
 private fun langLabel(v: String) = when (v) { "zh" -> "简体中文"; "en" -> "English"; else -> "跟随系统 / System" }
 private fun orientLabel(v: String) = when (v) { "portrait" -> com.qdmz.dsh.ui.L.t("竖屏", "Portrait"); "landscape" -> com.qdmz.dsh.ui.L.t("横屏", "Landscape"); else -> com.qdmz.dsh.ui.L.t("自动", "Auto") }
-private fun layoutLabel(v: String) = when (v) { "single" -> com.qdmz.dsh.ui.L.t("手机单栏", "Single pane"); "dual" -> com.qdmz.dsh.ui.L.t("平板双栏（手机横屏也双栏）", "Two panes (also phone landscape)"); else -> com.qdmz.dsh.ui.L.t("自动（宽屏双栏）", "Auto (two panes when wide)") }
+private fun layoutLabel(v: String) = when (v) { "single" -> com.qdmz.dsh.AppFlavor.pick(com.qdmz.dsh.ui.L.t("手机单栏", "Single pane"), com.qdmz.dsh.ui.L.t("单栏", "Single pane")); "dual" -> com.qdmz.dsh.AppFlavor.pick(com.qdmz.dsh.ui.L.t("平板双栏（手机横屏也双栏）", "Two panes (also phone landscape)"), com.qdmz.dsh.ui.L.t("双栏", "Two panes")); else -> com.qdmz.dsh.ui.L.t("自动（宽屏双栏）", "Auto (two panes when wide)") }
 private fun mirrorLabel(v: String) = when (v) { "" -> L.t("自动（直连慢或失败时换国内镜像）", "Auto (mirror if direct is slow)"); "direct" -> L.t("仅 GitHub 直连", "GitHub direct only"); else -> L.t("镜像 ", "Mirror ") + v.removePrefix("https://").trimEnd('/') }

@@ -7,5 +7,7 @@ package com.qdmz.dsh.core
 object Tr {
     /** App 注入：当前是否英文。 */
     @Volatile var isEn: () -> Boolean = { false }
-    fun t(zh: String, en: String): String = if (isEn()) en else zh
+    // App 注入：平台文案改写（安卓原样返回；桌面版把「手机」改成本机说法）。
+    @Volatile var rewrite: (String) -> String = { it }
+    fun t(zh: String, en: String): String = rewrite(if (isEn()) en else zh)
 }

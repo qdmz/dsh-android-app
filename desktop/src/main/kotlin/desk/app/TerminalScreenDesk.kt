@@ -135,6 +135,10 @@ fun TerminalScreen() {
                     }
                 }
                 TextButton(onClick = { newSession() }) { Icon(Icons.Default.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(L.t("新终端", "New terminal")) }
+                Spacer(Modifier.width(8.dp))
+                IconButton(onClick = { DeskTermFont.set(DeskTermFont.size - 1f) }, enabled = DeskTermFont.size > 8f) { Icon(Icons.Default.TextDecrease, L.t("缩小字号", "Smaller text")) }
+                Text("${DeskTermFont.size.toInt()}", style = MaterialTheme.typography.labelMedium, modifier = Modifier.clickable { DeskTermFont.set(14f) })
+                IconButton(onClick = { DeskTermFont.set(DeskTermFont.size + 1f) }, enabled = DeskTermFont.size < 32f) { Icon(Icons.Default.TextIncrease, L.t("放大字号", "Larger text")) }
             }
             if (cur == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -176,6 +180,25 @@ fun TerminalScreen() {
     }
 }
 
+// 终端字号（0.5.0，与安卓终端的放大 / 缩小字号对应）：存偏好，改动后对已打开的终端就地重排。
+object DeskTermFont {
+    private fun prefs() = com.qdmz.dsh.data.AppState.store.prefs
+    var size by mutableStateOf(try { prefs().getFloat("termFontSize", 14f) } catch (_: Exception) { 14f }.coerceIn(8f, 32f)); private set
+    fun set(v: Float) {
+        size = v.coerceIn(8f, 32f)
+        prefs().edit().putFloat("termFontSize", size).apply()
+        javax.swing.SwingUtilities.invokeLater {
+            DeskTerminals.sessions.forEach { s ->
+                val w = s.widget as? JediTermWidget ?: return@forEach
+                try {
+                    val m = com.jediterm.terminal.ui.TerminalPanel::class.java.getDeclaredMethod("reinitFontAndResize")
+                    m.isAccessible = true; m.invoke(w.terminalPanel)
+                } catch (_: Throwable) {}
+            }
+        }
+    }
+}
+
 /** JediTerm 外观：跟随亮 / 暗主题，等宽字体（逻辑字体 Monospaced 在 Windows / Linux 都会回落到系统中文字体）。 */
 class DeskTermSettings(private val dark: Boolean) : DefaultSettingsProvider() {
     private val fg = if (dark) TerminalColor.rgb(0xE6, 0xE8, 0xEF) else TerminalColor.rgb(0x1F, 0x23, 0x2B)
@@ -184,7 +207,7 @@ class DeskTermSettings(private val dark: Boolean) : DefaultSettingsProvider() {
     override fun getDefaultBackground(): TerminalColor = bg
     override fun getDefaultStyle(): TextStyle = TextStyle(fg, bg)
     override fun getTerminalFont(): java.awt.Font = java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, terminalFontSize.toInt())
-    override fun getTerminalFontSize(): Float = 14f
+    override fun getTerminalFontSize(): Float = DeskTermFont.size
     override fun getBufferMaxLinesCount(): Int = 5000
     override fun audibleBell(): Boolean = false
     override fun useAntialiasing(): Boolean = true

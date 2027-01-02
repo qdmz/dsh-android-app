@@ -30,7 +30,15 @@ import java.awt.dnd.DropTarget
 import java.awt.dnd.DropTargetDropEvent
 import java.io.File
 
+// 弹窗 / 下拉菜单 / 对话框用独立的顶层窗口绘制（0.5.0）：内嵌浏览器（JCEF，重量级组件）和终端（Swing）所在页面上，
+// 默认的同画布图层会被它们盖住。要回到旧行为可设环境变量 DSH_LAYERS=COMPONENT。
+internal fun configureLayers() {
+    if (System.getProperty("compose.layers.type") == null)
+        System.setProperty("compose.layers.type", System.getenv("DSH_LAYERS")?.uppercase()?.takeIf { it == "COMPONENT" || it == "WINDOW" } ?: "WINDOW")
+}
+
 fun main(args: Array<String>) {
+    configureLayers()
     if (args.firstOrNull() == "--self-test") kotlin.system.exitProcess(DeskSelfTest.run(args.getOrNull(1)?.let(::File)))
     if (SingleInstance.forwardToRunning(args)) return
     SingleInstance.listen { msg ->
@@ -51,6 +59,7 @@ fun main(args: Array<String>) {
         val trayState = rememberTrayState()
         DeskTray.state = trayState
         val tip by DeskTray.tooltip.collectAsState()
+        val trayRecent by DeskTray.recent.collectAsState()
         val front by DeskTray.bringToFront.collectAsState()
         LaunchedEffect(Unit) { while (true) { DeskTray.refreshTooltip(); delay(5000) } }
 
@@ -67,6 +76,10 @@ fun main(args: Array<String>) {
             onAction = { show() },
             menu = {
                 Item(L.t("打开 DSH", "Open DSH"), onClick = { show() })
+                // 最近会话（待处理 / 运行中优先），点开直接进对话——代替安卓桌面小组件的会话行
+                if (trayRecent.isNotEmpty()) Separator()
+                trayRecent.forEach { (id, label) -> Item(label, onClick = { DeskTray.lastSessionId = id; show() }) }
+                if (trayRecent.isNotEmpty()) Separator()
                 Item(L.t("退出", "Quit"), onClick = { HostWatcher.stop(); exitApplication() })
             },
         )

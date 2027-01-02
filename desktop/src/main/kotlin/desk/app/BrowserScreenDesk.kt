@@ -35,6 +35,93 @@ import kotlinx.coroutines.launch
  * - 电脑上的端口 / localhost / 私网地址：映射后打开 http://localhost:<本机端口>。
  * - 公网网址：直接用系统浏览器打开；需要经宿主上网时，把宿主上的 HTTP 代理端口映射到本机，再在系统 / 浏览器代理里填 127.0.0.1:<端口>。
  */
+// 书签与历史（0.5.0，与安卓同一份偏好键 browserBookmarks / browserHistory、同一 JSON 格式，换机同步 / 导出可互通）。
+// 存「显示地址」：电脑端口写成 localhost:端口/路径，DSH 网页版写成 dsh-web:/路径（不含登录令牌），重新打开时按地址栏规则再映射。
+@kotlinx.serialization.Serializable
+internal data class DeskBrowserEntry(val t: String = "", val u: String = "", val at: Long = 0)
+
+internal object DeskBrowserBook {
+    private val ser = kotlinx.serialization.builtins.ListSerializer(DeskBrowserEntry.serializer())
+    var version by mutableStateOf(0); private set
+    private fun read(s: String) = try { com.qdmz.dsh.core.DshJson.decodeFromString(ser, s) } catch (_: Exception) { emptyList() }
+    fun bookmarks() = read(AppState.store.browserBookmarks)
+    fun history() = read(AppState.store.browserHistory)
+    fun saveBookmarks(l: List<DeskBrowserEntry>) { AppState.store.browserBookmarks = com.qdmz.dsh.core.DshJson.encodeToString(ser, l.take(200)); version++ }
+    fun saveHistory(l: List<DeskBrowserEntry>) { AppState.store.browserHistory = com.qdmz.dsh.core.DshJson.encodeToString(ser, l.take(60)); version++ }
+    fun addHistory(title: String, url: String) {
+        if (url.isBlank()) return
+        val l = history()
+        if (l.firstOrNull()?.let { it.u == url && it.t == title } == true) return
+        saveHistory(listOf(DeskBrowserEntry(title.ifBlank { l.firstOrNull { it.u == url }?.t ?: "" }, url, System.currentTimeMillis())) + l.filter { it.u != url })
+    }
+    fun isBookmarked(url: String) = url.isNotBlank() && bookmarks().any { it.u == url }
+    fun toggleBookmark(title: String, url: String): Boolean {
+        val l = bookmarks()
+        return if (l.any { it.u == url }) { saveBookmarks(l.filter { it.u != url }); false }
+        else { saveBookmarks(listOf(DeskBrowserEntry(title, url, System.currentTimeMillis())) + l); true }
+    }
+
+    // 本机映射地址 → 显示地址（书签 / 历史 / 诊断用）；公网网址原样（去掉 token 参数）。
+    fun displayOf(url: String?): String {
+        if (url.isNullOrBlank() || url == "about:blank") return ""
+        val u = try { java.net.URI(url) } catch (_: Exception) { return BrowserUrl.stripToken(url) }
+        val local = (u.host == "127.0.0.1" || u.host == "localhost") && u.port > 0
+        val t = if (local) DeskTunnels.list.firstOrNull { it.localPort == u.port } else null
+        if (t == null) return BrowserUrl.stripToken(url)
+        val path = BrowserUrl.stripToken((u.rawPath?.ifEmpty { "/" } ?: "/") + (u.rawQuery?.let { "?$it" } ?: "") + (u.rawFragment?.let { "#$it" } ?: ""))
+        val p = t.proxy
+        if (p.webapp) return BrowserUrl.DSH_WEB_PREFIX + path
+        val h = if (p.targetHost.contains(':')) "[${p.targetHost}]" else p.targetHost
+        val def = (p.scheme == "http" && p.targetPort == 80) || (p.scheme == "https" && p.targetPort == 443)
+        return (if (p.scheme == "https") "https://" else "") + h + (if (def) "" else ":${p.targetPort}") + path
+    }
+}
+
+// 诊断信息（与安卓「复制诊断」同类字段；不含令牌与密钥）。
+internal fun deskBrowserDiagnostics(web: com.qdmz.dsh.desktop.DeskWeb?, status: String?, error: String?): String = buildString {
+    appendLine("DSH browser diagnostics · " + java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", java.util.Locale.US).format(java.util.Date()))
+    appendLine("App ${com.qdmz.dsh.BuildConfig.VERSION_NAME} (${com.qdmz.dsh.BuildConfig.VERSION_CODE}) · ${System.getProperty("os.name")} ${System.getProperty("os.version")} ${System.getProperty("os.arch")} · Java ${System.getProperty("java.version")}")
+    appendLine("Embedded: ${com.qdmz.dsh.desktop.DeskWebPrefs.embed} · CEF ${com.qdmz.dsh.desktop.DeskCef.state} · pin ${com.qdmz.dsh.desktop.DeskCef.pin?.let { "ok" } ?: "unsupported"}")
+    appendLine("Route: ${if (com.qdmz.dsh.desktop.DeskWebPrefs.viaHost) "via host" else "direct"} · host proxy port: ${AppState.store.browserHostProxyPort.ifBlank { "—" }} · upstream: ${com.qdmz.dsh.desktop.DeskWebRouter.upstream ?: "—"}")
+    AppState.api?.let { a -> appendLine("Connection: " + (a.client.session.candidates.getOrNull(a.client.session.activeCandidate)?.let { "${it.kind} ${it.url}" } ?: "—")) }
+    DeskTunnels.list.forEach { t -> appendLine("Tunnel: ${t.label} → 127.0.0.1:${t.localPort} (${t.proxy.scheme}://${t.proxy.targetHost}:${t.proxy.targetPort}${if (t.proxy.webapp) " webapp" else ""})") }
+    web?.let { w -> appendLine("Page: ${DeskBrowserBook.displayOf(w.url).ifBlank { "—" }} · title ${w.title.ifBlank { "—" }} · loading ${w.loading}"); w.error?.let { appendLine("Page error: $it") } }
+    status?.let { appendLine("Status: $it") }
+    error?.let { appendLine("Open error: $it") }
+}
+
+/** 书签 / 历史列表（开始页与网页菜单共用）。 */
+@Composable
+internal fun DeskBrowserBookList(onOpen: (String) -> Unit) {
+    @Suppress("UNUSED_VARIABLE") val v = DeskBrowserBook.version
+    val bms = DeskBrowserBook.bookmarks()
+    val hist = DeskBrowserBook.history()
+    SectionHeader(L.t("书签", "Bookmarks"))
+    if (bms.isEmpty()) Text(L.t("还没有书签。打开网页后点工具条上的星标加入。", "No bookmarks yet. Open a page and click the star in the toolbar."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    bms.forEach { e -> DeskBookRow(e, Icons.Default.Star, onOpen) { DeskBrowserBook.saveBookmarks(DeskBrowserBook.bookmarks().filter { it.u != e.u }); DeskShell.toast(L.t("已移除书签", "Bookmark removed")) } }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { SectionHeader(L.t("最近访问", "Recent")) }
+        if (hist.isNotEmpty()) TextButton(onClick = { DeskBrowserBook.saveHistory(emptyList()); DeskShell.toast(L.t("已清空历史记录", "History cleared")) }) { Text(L.t("清空", "Clear")) }
+    }
+    if (hist.isEmpty()) Text(L.t("还没有记录", "Nothing yet"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    hist.take(20).forEach { e -> DeskBookRow(e, Icons.Default.History, onOpen) { DeskBrowserBook.saveHistory(DeskBrowserBook.history().filter { it.u != e.u }) } }
+}
+
+@Composable
+private fun DeskBookRow(e: DeskBrowserEntry, icon: androidx.compose.ui.graphics.vector.ImageVector, onOpen: (String) -> Unit, onRemove: () -> Unit) {
+    DshCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), onClick = { onOpen(e.u) }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(e.t.ifBlank { e.u }, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                Text(e.u, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+            IconButton(onClick = onRemove) { Icon(Icons.Default.Close, L.t("删除", "Delete")) }
+        }
+    }
+}
+
 @Composable
 fun BrowserScreen() {
     val api = AppState.api ?: return
@@ -95,6 +182,7 @@ fun BrowserScreen() {
     fun go(raw: String = input) {
         val s = raw.trim()
         if (s.isEmpty()) return
+        if (!embed) DeskBrowserBook.addHistory("", s)
         when (val k = BrowserUrl.classify(s)) {
             is BrowserTarget.Port -> openPort(k.port)
             is BrowserTarget.DshWeb -> openWebapp()
@@ -108,15 +196,41 @@ fun BrowserScreen() {
     }
 
     val v = view
+    if (v != null) LaunchedEffect(v.url, v.title, v.loading) {
+        if (!v.loading) DeskBrowserBook.displayOf(v.url).takeIf { it.isNotBlank() }?.let { DeskBrowserBook.addHistory(v.title, it) }
+    }
+    var bookMenu by remember { mutableStateOf(false) }
     if (v != null) {
         ScreenScaffold(v.title.ifBlank { L.t("浏览器", "Browser") }, subtitle = if (com.qdmz.dsh.desktop.DeskWebPrefs.viaHost) L.t("公网经 DSH 宿主", "Public sites via the DSH host") else null,
             navigationIcon = { IconButton(onClick = { view = null; v.dispose() }) { Icon(Icons.Default.Close, L.t("关闭网页", "Close page")) } },
             actions = {
                 IconButton(onClick = { DeskShell.browse(v.url) }) { Icon(Icons.Default.OpenInBrowser, L.t("在系统浏览器打开", "Open in system browser")) }
                 IconButton(onClick = { v.devTools() }) { Icon(Icons.Default.Code, L.t("开发者工具", "Developer tools")) }
+                IconButton(onClick = { DeskShell.copy(deskBrowserDiagnostics(v, busy, err)); DeskShell.toast(L.t("已复制诊断信息", "Diagnostics copied")) }) { Icon(Icons.Default.BugReport, L.t("复制诊断", "Copy diagnostics")) }
             }) { pad ->
             Column(Modifier.padding(pad).fillMaxSize()) {
-                com.qdmz.dsh.desktop.DeskWebToolbar(v, editable = true, onGo = { go(it) })
+                @Suppress("UNUSED_VARIABLE") val bv = DeskBrowserBook.version
+                val disp = DeskBrowserBook.displayOf(v.url)
+                com.qdmz.dsh.desktop.DeskWebToolbar(v, editable = true, onGo = { go(it) }) {
+                    val marked = DeskBrowserBook.isBookmarked(disp)
+                    IconButton(enabled = disp.isNotBlank(), onClick = {
+                        val on = DeskBrowserBook.toggleBookmark(v.title, disp)
+                        DeskShell.toast(if (on) L.t("已加入书签", "Bookmarked") else L.t("已移除书签", "Bookmark removed"))
+                    }) { Icon(if (marked) Icons.Default.Star else Icons.Default.StarBorder, if (marked) L.t("移除书签", "Remove bookmark") else L.t("添加书签", "Add bookmark")) }
+                    Box {
+                        IconButton(onClick = { bookMenu = true }) { Icon(Icons.Default.Bookmarks, L.t("书签与历史", "Bookmarks & history")) }
+                        DropdownMenu(bookMenu, { bookMenu = false }) {
+                            val items = (DeskBrowserBook.bookmarks().map { it to true } + DeskBrowserBook.history().take(15).map { it to false }).distinctBy { it.first.u }
+                            if (items.isEmpty()) DropdownMenuItem(text = { Text(L.t("还没有记录", "Nothing yet")) }, onClick = { bookMenu = false }, enabled = false)
+                            items.forEach { (e, bm) ->
+                                DropdownMenuItem(leadingIcon = { Icon(if (bm) Icons.Default.Star else Icons.Default.History, null) },
+                                    text = { Text(e.t.ifBlank { e.u }, maxLines = 1) }, onClick = { bookMenu = false; go(e.u) })
+                            }
+                        }
+                    }
+                    IconButton(onClick = { view = null; v.dispose() }) { Icon(Icons.Default.Home, L.t("起始页", "Start page")) }
+                    IconButton(onClick = { DeskShell.copy(disp.ifBlank { v.url }); DeskShell.toast(L.t("已复制链接", "Link copied")) }) { Icon(Icons.Default.Link, L.t("复制当前链接", "Copy current link")) }
+                }
                 busy?.let { Text(it, Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.labelSmall) }
                 err?.let { InfoBanner(it, "error") }
                 com.qdmz.dsh.desktop.DeskWebView(v, Modifier.fillMaxSize(), onSystemBrowser = { DeskShell.browse(v.url) })
@@ -147,6 +261,7 @@ fun BrowserScreen() {
                 busy?.let { Spacer(Modifier.height(8.dp)); LinearProgressIndicator(Modifier.fillMaxWidth()); Text(it, style = MaterialTheme.typography.labelSmall) }
                 err?.let { Spacer(Modifier.height(8.dp)); InfoBanner(it, "error") }
             }
+            DeskBrowserBookList { go(it) }
             SectionHeader(L.t("当前映射", "Active mappings"))
             if (DeskTunnels.list.isEmpty()) Text(L.t("还没有映射。打开一个端口后会列在这里，关闭本程序时自动断开。", "No mappings yet. Opened ports are listed here and closed when the app exits."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -201,7 +316,10 @@ fun BrowserScreen() {
             }
             SectionHeader(L.t("内嵌浏览器", "Embedded browser"))
             com.qdmz.dsh.desktop.DeskCefSetupCard()
-            OutlinedButton(onClick = { Nav.push(Route.ServerBrowser) }) { Icon(Icons.Default.Computer, null); Spacer(Modifier.width(6.dp)); Text(L.t("服务器浏览器", "Server browser")) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { Nav.push(Route.ServerBrowser) }) { Icon(Icons.Default.Computer, null); Spacer(Modifier.width(6.dp)); Text(L.t("服务器浏览器", "Server browser")) }
+                OutlinedButton(onClick = { DeskShell.copy(deskBrowserDiagnostics(null, busy, err)); DeskShell.toast(L.t("已复制诊断信息", "Diagnostics copied")) }) { Icon(Icons.Default.BugReport, null); Spacer(Modifier.width(6.dp)); Text(L.t("复制诊断", "Copy diagnostics")) }
+            }
         }
     }
 }
