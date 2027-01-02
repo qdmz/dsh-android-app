@@ -62,6 +62,15 @@ object DeskSelfTest {
             if (!body.contains("ReactNativeWebView")) throw IllegalStateException("bridge not injected")
             url.substringBefore("/index")
         }
+        step("jcef") {
+            // 内嵌浏览器：JCEF Java 部分在包里、版本与固定校验值一致、本平台有组件可下、路由代理能起
+            val tag = me.friwi.jcefmaven.CefBuildInfo.fromClasspath().releaseTag
+            if (tag != DeskCef.TAG) throw IllegalStateException("jcefmaven tag $tag != ${DeskCef.TAG}")
+            Class.forName("org.cef.CefApp")
+            val p = DeskCef.platform ?: throw IllegalStateException("platform unsupported")
+            if (DeskCef.PINS[p] == null) throw IllegalStateException("no pin for $p")
+            "$p router:${DeskWebRouter.port}"
+        }
         step("local-files") {
             // 本地文件页的读写（桌面实现）：根目录、建 / 列 / 读 / 改名 / 删
             val ctx = DesktopContext

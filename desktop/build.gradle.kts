@@ -97,6 +97,9 @@ dependencies {
     // 内置终端：JediTerm 3.53（Swing 组件，经 SwingPanel 嵌进 Compose；3.54 起依赖 Kotlin 2.1 标准库，先停在 3.53）
     implementation("org.jetbrains.jediterm:jediterm-core:3.53")
     implementation("org.jetbrains.jediterm:jediterm-ui:3.53")
+    // 内嵌浏览器（扩展页 / 浏览器页）：JCEF（Chromium Embedded Framework 的 Java 绑定）。安装包只带 Java 部分（约 2.5 MB），
+    // Chromium 本体（每平台约 150 MB）在用户第一次打开内嵌页时按需下载到数据目录，SHA-256 固定在 DeskCef.kt 里核对。
+    implementation("me.friwi:jcefmaven:146.0.10")
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.mockwebserver)
 }
@@ -105,6 +108,8 @@ compose.desktop {
     application {
         mainClass = "com.qdmz.dsh.desktop.MainKt"
         jvmArgs += listOf("-Dfile.encoding=UTF-8", "-Dsun.stdout.encoding=UTF-8")
+        // JCEF（内嵌浏览器）在 JDK 17 上需要访问 AWT 内部类
+        jvmArgs += listOf("--add-opens=java.desktop/sun.awt=ALL-UNNAMED", "--add-opens=java.desktop/java.awt=ALL-UNNAMED", "--add-opens=java.desktop/java.awt.peer=ALL-UNNAMED")
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb, TargetFormat.Rpm)
             packageName = "DSH-Desktop"

@@ -32,6 +32,10 @@ object DeskExtServer {
     private class Inst(val server: HttpServer, val port: Int, val key: String)
     private val servers = HashMap<String, Inst>()
     private val rnd = SecureRandom()
+    // 内嵌显示时扩展页发 close：回调关闭页面（系统浏览器里则由页面自己 window.close()）。
+    val onClose = java.util.concurrent.ConcurrentHashMap<String, () -> Unit>()
+    // 该扩展当前是否内嵌显示（注入给页面，页面可据此隐藏自己的「关闭」按钮等）。
+    val embedded = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
 
     @Synchronized
     fun open(slug: String, dir: File, theme: String, vars: Map<String, String>): String {
@@ -94,7 +98,7 @@ object DeskExtServer {
     private fun inject(html: String, slug: String, key: String, theme: String, vars: Map<String, String>): String {
         val setVars = vars.entries.joinToString("") { "s.setProperty(${jsStr(it.key)},${jsStr(it.value)});" }
         val script = """<script>(function(){
-window.__DSH_EXTENSION__={protocolVersion:'1',slug:${jsStr(slug)},theme:{mode:${jsStr(theme)}},host:'desktop'};
+window.__DSH_EXTENSION__={protocolVersion:'1',slug:${jsStr(slug)},theme:{mode:${jsStr(theme)}},host:'desktop',embedded:${embedded[slug] == true}};
 var K=${jsStr(key)};
 function apply(){document.documentElement.setAttribute('data-dsh-theme',${jsStr(theme)});var s=document.documentElement.style;$setVars}
 apply();document.addEventListener('DOMContentLoaded',apply);
@@ -124,7 +128,7 @@ window.ReactNativeWebView={postMessage:function(raw){
             "error" -> { DeskShell.toast(msg.str("message")); null }
             "card" -> { DeskShell.toast(msg.str("title")); null }
             "toast" -> { DeskShell.toast(msg.str("message").ifBlank { msg.str("text") }); null }
-            "close" -> null
+            "close" -> { onClose[slug]?.let { cb -> javax.swing.SwingUtilities.invokeLater(cb) }; null }
             "fetch" -> runBlocking {
                 try {
                     val service = msg.str("service")
