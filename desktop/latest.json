@@ -1,43 +1,43 @@
 {
- "tag": "desktop-v0.5.0",
- "version": "0.5.0",
- "notes": "## 0.5.0（desktop-v0.5.0）· 逐功能对照安卓、弹窗不再被网页区盖住、协议层端到端复核\n\n- **功能对照表**：新增 [desktop/PARITY.md](https://github.com/qdmz/dsh-android-app/blob/main/desktop/PARITY.md)，逐项列出每个功能在桌面版上是「已对齐 / 平台替代 / 缺失 / 未验证」。平台替代：小组件 → 托盘提示，系统选字菜单 → 剪贴板助手 + 拖放，指纹 / 锁屏 → Windows Hello / 桌面保护密码，前台保活服务 → 托盘，摄像头扫码 → 截屏 / 图片文件识别。\n- **弹窗不再被盖住**：弹出菜单、下拉框、对话框改用独立的顶层窗口绘制（`compose.layers.type=WINDOW`），内嵌浏览器（JCEF）和终端页面上也能正常显示在最上层。个别桌面环境如有异常，可设环境变量 `DSH_LAYERS=COMPONENT` 回到旧行为。\n- **桌面措辞**：共享界面里指客户端本机的「手机 / phone」统一读作「本机 / 设备」（确实指安卓手机的说法如「从旧手机导入」「手机号」保留）；App 设置不再显示「跟随壁纸取色」「屏幕方向」，「后台保持连接」说明改为托盘，设备密钥说明改为本机 AES-256-GCM 加密文件，布局项称「单栏 / 双栏」。\n- **浏览器页**：书签（工具条星标）、历史、起始页「最近访问」，可清空历史；复制当前链接、复制诊断。\n- **终端**：可调字号（8–32，点数字复位 14），改动对已打开的标签就地生效并记住。\n- **托盘**：提示文字显示运行中 / 待处理（待审批、待回答）数；托盘菜单列出最近 4 个会话（待处理 / 运行中优先），点开直接进入对话——对应安卓桌面小组件。\n- **快照页修复**：部分宿主（移动插件 0.5.238 + DSH 0.2.3）没有 `/snapshots/*` 路由时由网页层返回无错误码的 401，桌面版现在把它当作旧宿主、回退到开发工具扩展接口，不再报「未授权」。安卓版行为未改。\n- **协议层端到端复核**：沙箱连 LAN 测试宿主（DSH 0.2.3 + 移动插件 0.5.238 + 消息通道插件 0.2.3），用桌面版编译产物逐项调用 62 个接口（配对、会话 / 对话、文件、Git、快照、消息通道、QQ 机器人、MCP、技能、定时任务、换机同步、用量、产物、凭据、扩展等），全部通过。\n- 打包后自检新增「layers」「flavor-text」两步；新增 DeskV050Test（文案改写、弹窗图层默认值）。\n\n**仍缺（见 desktop/PARITY.md）**\n\n- 本机语音识别（桌面只走宿主识别）、Windows DPAPI、macOS 版、Windows 代码签名；Windows ARM / 32 位不支持内嵌浏览器。\n\n**未验证**\n\n- 真实 Windows / Linux（含 Wayland）桌面上的独立窗口弹窗、托盘菜单、通知、拖放、截屏识别；真实 IM 账号下的消息通道 / QQ 机器人；中转线路。\n",
- "publishedAt": "2027-01-02T09:33:41Z",
+ "tag": "desktop-v0.5.1",
+ "version": "0.5.1",
+ "notes": "## 0.5.1（desktop-v0.5.1）· 本机语音识别回退、聊天图片压缩、Windows DPAPI\n\n- **本机语音识别（离线回退）**：宿主（DSH）没有语音识别服务时，点麦克风会提示下载免费的离线识别组件 Vosk（Apache-2.0），之后在这台电脑上识别，录音不上传，边说边显示半句；宿主识别失败时，若本机已装组件，用同一段录音在本机再识别一次。首次下载引擎约 25 MB（来自 Maven 上的 `com.alphacephei:vosk:0.3.45`，阿里云 / 华为云 / 腾讯云镜像优先，再 Maven Central）和所选语言模型约 40 MB（中文 `vosk-model-small-cn-0.22` 或英文 `vosk-model-small-en-us-0.15`，hf-mirror 优先，再 alphacephei.com / Hugging Face）；大小与 SHA-256 固定在程序里，支持断点续传，不一致一律丢弃。组件放在数据目录 `vosk/` 下，可在同一对话框里一键删除。只支持 Windows x64 与 Linux x64；其它系统 / 架构（Windows ARM、Linux arm64 等）会明确提示改用宿主识别。安装包不变大（引擎不随安装包分发）。\n- **聊天图片发送前压缩**：与安卓同一套上限——PNG / JPEG / WebP / GIF 且不超过 1.5 MB 原样发送；否则按 2 的幂次下采样到长边 ≤ 3072 再缩到长边 ≤ 2048，JPEG 质量 85，仍超过 1.5 MB 走分片上传。桌面另外：按 EXIF 方向把照片转正（带旋转标记的 JPEG 即使很小也会重编码），有透明像素的 PNG 先保持 PNG（透明不丢），超过 1.5 MB 才铺白底转 JPEG，重编码的图不带 EXIF（去掉 GPS 等元数据）；可读 WebP（TwelveMonkeys）。「图片」按钮选文件、拖放、**粘贴**（新增：聊天页里剪贴板是截图 / 图片 / 文件时 Ctrl+V 直接成为附件）都走这一套。\n- **Windows DPAPI**：Windows 上本机主密钥（加密保存凭据、配对身份、桌面保护密码等的 AES-256 密钥）改由 DPAPI（当前用户范围，附加本程序专用熵）保护，保存为 `secure.key.dpapi`，换一个 Windows 用户或把文件拷到别的电脑都解不开。旧版的 `secure.key` 首次启动时自动迁移：写好并读回核对一致后才抹掉旧文件，任何一步失败都继续用旧方式、下次再试。需要降级回 0.5.0 时，先设环境变量 `DSH_DPAPI=off` 启动一次 0.5.1，密钥会还原为 `secure.key`。Linux 保持原方案（`~/.config/dsh-desktop/secure.key`，0600）。\n- [desktop/PARITY.md](https://github.com/qdmz/dsh-android-app/blob/main/desktop/PARITY.md) 把这三项改为已对齐 / 平台替代。\n- 打包后自检新增「key-store」（Windows 上确认 DPAPI 生效且无明文密钥，并做一次迁移 + 回退）、「image-compress」、「vosk」三步；新增 DeskV051Test（DPAPI 真实加解密与迁移只在 Windows runner 上跑；迁移 / 失败保留 / 回退逻辑两平台都跑；EXIF 旋转、长边上限、透明 PNG、WebP）和 DeskVoskE2eTest（CI 两个 runner 上真实下载引擎与英文模型并识别一段英文录音，下载失败时跳过）。安卓版行为与版本号不变。\n\n**未验证**\n\n- 真实 Windows / Linux 桌面上的麦克风录音与本机识别效果（沙箱只用 Linux arm64 的 libvosk 与示例录音测过流程；CI runner 上没有麦克风）、组件在国内网络下的实际下载速度；真实 Windows 用户目录含中文时模型路径（程序会改用 8.3 短路径）。\n- 粘贴截图 / 拖放图片在真实桌面上的表现；DPAPI 在真实 Windows 电脑（含漫游配置文件、域账户）上的迁移。\n",
+ "publishedAt": "2027-01-02T13:33:20Z",
  "assets": [
   {
-   "name": "DSH-Desktop-0.5.0-linux-x64.tar.gz",
-   "size": 122533896,
-   "sha256": "f896c20c6dd0f16c35cf9bb2dd7a7880ecbdefa4595f1691d341183e3bdcf968"
+   "name": "DSH-Desktop-0.5.1-linux-x64.tar.gz",
+   "size": 126142560,
+   "sha256": "2151f2d267a152f7846ccd20b651de0e6c80ac91fc3e68404d0ce3e899caa74d"
   },
   {
-   "name": "DSH-Desktop-0.5.0-windows-x64-portable.zip",
-   "size": 116162288,
-   "sha256": "2898a3170a03f4556812544176a9fce4e4f9ac66d0de9eab0a39f66775506d36"
+   "name": "DSH-Desktop-0.5.1-windows-x64-portable.zip",
+   "size": 119789425,
+   "sha256": "183bef4d6b004defd5282634034b2601669c3c66090428727479ee470f5fda54"
   },
   {
-   "name": "DSH-Desktop-0.5.0-windows-x64-setup.exe",
-   "size": 118639616,
-   "sha256": "94444466a614217d3130644b80c89fe5c435f3fb13c51b0733fd94dd3dd2d2e1"
+   "name": "DSH-Desktop-0.5.1-windows-x64-setup.exe",
+   "size": 122268160,
+   "sha256": "05e5bcb72ddf7d742a5363ce0a08128b5383783343904e1065bdbfe72d839577"
   },
   {
-   "name": "DSH-Desktop-0.5.0-windows-x64.msi",
-   "size": 118060056,
-   "sha256": "545ab186aea636b3d05730cec19040475d3ef6739c6878415d11a4b96e3bb32f"
+   "name": "DSH-Desktop-0.5.1-windows-x64.msi",
+   "size": 121688292,
+   "sha256": "66e1a661f3c9cadf911fec73077d6d9f7473100620850d74628c63983186df1e"
   },
   {
-   "name": "DSH-Desktop-0.5.0-x86_64.AppImage",
-   "size": 119482872,
-   "sha256": "1f4b6d455d8a1b277481b16dc3ab83febe4d0cd08b586519c7170a2c64d2ed0f"
+   "name": "DSH-Desktop-0.5.1-x86_64.AppImage",
+   "size": 123013624,
+   "sha256": "63498e84d615d849d214205f08724aa08a72e5c000c69fb6044e53ce8b7541da"
   },
   {
-   "name": "dsh-desktop-0.5.0.x86_64.rpm",
-   "size": 109237139,
-   "sha256": "c3a8374d93a137f10abbebbdb39335c514d6322e754d4095f9db72221d33dd08"
+   "name": "dsh-desktop-0.5.1.x86_64.rpm",
+   "size": 112662333,
+   "sha256": "aa250f4456d547a4e698640e1f248a77a70511a71526ebd7ead5ca74970ba0db"
   },
   {
-   "name": "dsh-desktop_0.5.0_amd64.deb",
-   "size": 109181276,
-   "sha256": "032b0ad2a174fd43843b140aad7a827221ee915ad901fdf6f2d2cfcaf0f8235a"
+   "name": "dsh-desktop_0.5.1_amd64.deb",
+   "size": 112614194,
+   "sha256": "aff1e83e008458976b4a3de04b8c28618224d531123874e6a39d4ab785f9b01b"
   }
  ]
 }
