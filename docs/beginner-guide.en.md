@@ -119,11 +119,11 @@ Besides the phone app there is **DSH Desktop** for Windows and Linux with nearly
 
 Above: DSH Desktop on Linux connected to a host (UI in Chinese). More screenshots are in [desktop/README.md](../desktop/README.md) (Chinese).
 
-1. Open the [desktop-v0.5.0 release page](https://github.com/qdmz/dsh-android-app/releases/tag/desktop-v0.5.0) (the release marked Latest at the top of the Releases list is the Android APK; the desktop one is titled "DSH 桌面版").
+1. Open the [desktop-v0.5.1 release page](https://github.com/qdmz/dsh-android-app/releases/tag/desktop-v0.5.1) (the release marked Latest at the top of the Releases list is the Android APK; the desktop one is titled "DSH 桌面版").
 2. Download one file for your system:
-   - Windows 10/11: `DSH-Desktop-0.5.0-windows-x64.msi`, double-click to install (no admin; if SmartScreen warns, choose *More info → Run anyway*);
-   - Ubuntu / Debian / UOS: `dsh-desktop_0.5.0_amd64.deb`, then `sudo apt install ./dsh-desktop_0.5.0_amd64.deb`;
-   - Fedora / RHEL: `dsh-desktop-0.5.0.x86_64.rpm`, then `sudo dnf install ./dsh-desktop-0.5.0.x86_64.rpm`;
+   - Windows 10/11: `DSH-Desktop-0.5.1-windows-x64.msi`, double-click to install (no admin; if SmartScreen warns, choose *More info → Run anyway*);
+   - Ubuntu / Debian / UOS: `dsh-desktop_0.5.1_amd64.deb`, then `sudo apt install ./dsh-desktop_0.5.1_amd64.deb`;
+   - Fedora / RHEL: `dsh-desktop-0.5.1.x86_64.rpm`, then `sudo dnf install ./dsh-desktop-0.5.1.x86_64.rpm`;
    - No install: `-portable.zip` on Windows, `.AppImage` or `.tar.gz` on Linux.
 3. Chinese text shows as boxes on Linux: `sudo apt install fonts-noto-cjk` and restart the app.
 4. Uninstall: Windows *Settings → Apps*; Linux `sudo apt remove dsh-desktop` (or `sudo dnf remove dsh-desktop`). Pairing data in `%APPDATA%\DSH-Desktop` or `~/.config/dsh-desktop` is kept.
@@ -132,6 +132,7 @@ Above: DSH Desktop on Linux connected to a host (UI in Chinese). More screenshot
 7. The desktop app asks you to verify before showing credentials: Windows Hello (fingerprint / face / PIN) on Windows; without Windows Hello, or on Linux, you set a *desktop protection password* the first time (stored only on this computer; resetting it also deletes the credential copies saved on this computer).
 8. Since 0.4.0 extension pages and the browser page open inside the desktop window. The first time, you are asked to download the *embedded browser* component (about 150–165 MB, once; about 460 MB on disk after unpacking): click *Download and enable*. If you would rather not, click *Open in system browser* and it works as before.
 9. Since 0.5.0 popup menus and dialogs are no longer hidden behind the web page area or the terminal; the browser page has bookmarks and recent sites, and the terminal font size is adjustable; after you close the window, the tray icon tooltip shows how many tasks are running / waiting, and the tray menu opens recent sessions directly. For how the desktop app differs from the phone app and what is still missing, see [desktop/PARITY.md](../desktop/PARITY.md) (Chinese).
+10. Since 0.5.1: if the host has no speech recognition, clicking the chat microphone offers to download *on-device speech recognition* (free and offline; once, about 25 MB engine + about 40 MB Chinese or English model; Windows x64 / Linux x64 only), after which speech is transcribed on this computer and audio is not uploaded; in a chat you can press Ctrl+V to paste a screenshot as an image, and large images are compressed automatically; on Windows the local key that protects saved credentials is now protected by system DPAPI and migrates automatically on upgrade (to go back to 0.5.0, first run 0.5.1 once with the environment variable `DSH_DPAPI=off`).
 
 ## 3. Pair
 

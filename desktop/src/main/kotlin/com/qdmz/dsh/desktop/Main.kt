@@ -52,6 +52,7 @@ fun main(args: Array<String>) {
     args.firstOrNull { it.trim().startsWith("dshpair://") }?.let { AppState.pendingPairText.value = it.trim() }
     AppState.appInForeground = true
     HostWatcher.start(DesktopContext)
+    cleanPasteDir()
 
     application {
         var visible by remember { mutableStateOf(true) }
@@ -132,7 +133,16 @@ fun main(args: Array<String>) {
                         }
                     }
                 }
+                // 粘贴：剪贴板里是图片（截图等）或文件、且不是纯文字时，Ctrl+V / ⌘V 当作拖入（聊天页里成为图片附件，走发送前压缩）
+                val pasteHook = java.awt.KeyEventDispatcher { ev ->
+                    if (ev.id != java.awt.event.KeyEvent.KEY_PRESSED || ev.keyCode != java.awt.event.KeyEvent.VK_V || !(ev.isControlDown || ev.isMetaDown) || ev.isAltDown) false
+                    else if (java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow !== window) false
+                    else if (com.qdmz.dsh.ui.Nav.top !is com.qdmz.dsh.ui.Route.Chat) false
+                    else handlePaste()
+                }
+                java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(pasteHook)
                 onDispose {
+                    java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(pasteHook)
                     window.removeWindowListener(focus)
                     java.awt.Toolkit.getDefaultToolkit().removeAWTEventListener(back)
                 }
@@ -153,6 +163,49 @@ private fun handleDropText(text: String) {
     val t = text.trim()
     if (t.startsWith("dshpair://")) AppState.pendingPairText.value = t
     else AppState.pendingShare.value = Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT, t)
+}
+
+// 剪贴板里有图片 / 文件而没有普通文字时接管粘贴，返回 true 表示已处理（不再交给输入框）。
+internal fun handlePaste(): Boolean {
+    val clip = try { java.awt.Toolkit.getDefaultToolkit().systemClipboard.getContents(null) } catch (_: Exception) { null } ?: return false
+    try {
+        val hasText = clip.isDataFlavorSupported(DataFlavor.stringFlavor)
+        val text = if (hasText) (try { clip.getTransferData(DataFlavor.stringFlavor) as? String } catch (_: Exception) { null }) else null
+        // 浏览器「复制图片」常同时带一段 HTML 文本：文本像 <img …> / HTML 时仍按图片处理
+        val textIsMarkup = text != null && text.trimStart().startsWith("<")
+        if (clip.isDataFlavorSupported(DataFlavor.javaFileListFlavor) && (text.isNullOrBlank() || textIsMarkup)) {
+            @Suppress("UNCHECKED_CAST")
+            val files = clip.getTransferData(DataFlavor.javaFileListFlavor) as? List<File>
+            if (!files.isNullOrEmpty()) { handleDrop(files); return true }
+        }
+        if (clip.isDataFlavorSupported(DataFlavor.imageFlavor) && (text.isNullOrBlank() || textIsMarkup)) {
+            val img = clip.getTransferData(DataFlavor.imageFlavor) as? java.awt.Image ?: return false
+            val f = savePastedImage(img) ?: return false
+            handleDrop(listOf(f))
+            return true
+        }
+    } catch (_: Exception) {}
+    return false
+}
+
+// 剪贴板图片存成 PNG（无损；发送时由 DeskImage 按统一上限压缩），放在数据目录 paste/，一天前的旧文件启动时清掉。
+internal fun savePastedImage(img: java.awt.Image): File? {
+    val w = img.getWidth(null); val h = img.getHeight(null)
+    if (w <= 0 || h <= 0) return null
+    val bi = if (img is java.awt.image.BufferedImage) img else java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB).also { b ->
+        val g = b.createGraphics(); g.drawImage(img, 0, 0, null); g.dispose()
+    }
+    val dir = DeskPaths.sub("paste")
+    val f = File(dir, "paste-" + java.text.SimpleDateFormat("yyyyMMdd-HHmmss").format(java.util.Date()) + ".png")
+    javax.imageio.ImageIO.write(bi, "png", f)
+    return f
+}
+
+internal fun cleanPasteDir() {
+    try {
+        val cutoff = System.currentTimeMillis() - 24 * 3600_000L
+        File(DeskPaths.home, "paste").listFiles()?.filter { it.isFile && it.lastModified() < cutoff }?.forEach { it.delete() }
+    } catch (_: Exception) {}
 }
 
 private fun handleDrop(files: List<File>) {

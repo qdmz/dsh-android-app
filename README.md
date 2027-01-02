@@ -179,7 +179,7 @@ QQ 机器人与探测提示（v1.0.11）：
 
 同一仓库的 `desktop/` 提供电脑客户端 **DSH 桌面版**（Compose Multiplatform，复用 `core/` 协议层和大部分界面），功能与安卓版对齐，单独发版（tag `desktop-vX.Y.Z`，Release 标题「DSH 桌面版」，**不是**页面上标 Latest 的那条——Latest 一直是安卓 APK）。详细说明见 [desktop/README.md](desktop/README.md)，更新记录见 [desktop/CHANGELOG.md](desktop/CHANGELOG.md)，与安卓版逐功能对照（已对齐 / 平台替代 / 缺失 / 未验证）见 [desktop/PARITY.md](desktop/PARITY.md)。
 
-当前版本：[desktop-v0.5.0](https://github.com/qdmz/dsh-android-app/releases/tag/desktop-v0.5.0)
+当前版本：[desktop-v0.5.1](https://github.com/qdmz/dsh-android-app/releases/tag/desktop-v0.5.1)
 
 Linux 桌面版实际运行界面（Ubuntu / XFCE，连接宿主后）：
 
@@ -191,21 +191,22 @@ Linux 桌面版实际运行界面（Ubuntu / XFCE，连接宿主后）：
 
 | 系统 | 下载哪个文件 |
 | --- | --- |
-| Windows 10 / 11 x64 | [`DSH-Desktop-0.5.0-windows-x64.msi`](https://github.com/qdmz/dsh-android-app/releases/download/desktop-v0.5.0/DSH-Desktop-0.5.0-windows-x64.msi)（推荐）；或 `-setup.exe` 安装程序、`-portable.zip` 免安装 |
-| Ubuntu / Debian / 统信 UOS / 深度 x64 | [`dsh-desktop_0.5.0_amd64.deb`](https://github.com/qdmz/dsh-android-app/releases/download/desktop-v0.5.0/dsh-desktop_0.5.0_amd64.deb) |
-| Fedora / RHEL / openSUSE x64 | [`dsh-desktop-0.5.0.x86_64.rpm`](https://github.com/qdmz/dsh-android-app/releases/download/desktop-v0.5.0/dsh-desktop-0.5.0.x86_64.rpm) |
-| 其它 Linux x64 | `DSH-Desktop-0.5.0-x86_64.AppImage` 或 `DSH-Desktop-0.5.0-linux-x64.tar.gz`（免安装） |
+| Windows 10 / 11 x64 | [`DSH-Desktop-0.5.1-windows-x64.msi`](https://github.com/qdmz/dsh-android-app/releases/download/desktop-v0.5.1/DSH-Desktop-0.5.1-windows-x64.msi)（推荐）；或 `-setup.exe` 安装程序、`-portable.zip` 免安装 |
+| Ubuntu / Debian / 统信 UOS / 深度 x64 | [`dsh-desktop_0.5.1_amd64.deb`](https://github.com/qdmz/dsh-android-app/releases/download/desktop-v0.5.1/dsh-desktop_0.5.1_amd64.deb) |
+| Fedora / RHEL / openSUSE x64 | [`dsh-desktop-0.5.1.x86_64.rpm`](https://github.com/qdmz/dsh-android-app/releases/download/desktop-v0.5.1/dsh-desktop-0.5.1.x86_64.rpm) |
+| 其它 Linux x64 | `DSH-Desktop-0.5.1-x86_64.AppImage` 或 `DSH-Desktop-0.5.1-linux-x64.tar.gz`（免安装） |
 
 安装包都内置 Java 运行时；`SHA256SUMS.txt` 可核对下载文件（Linux `sha256sum -c SHA256SUMS.txt --ignore-missing`）。
 
 - **Windows 安装 / 卸载**：双击 `.msi`，默认按当前用户安装、无需管理员；未做代码签名，SmartScreen 提示时点「更多信息 → 仍要运行」。卸载在「设置 → 应用 → 已安装的应用」。数据在 `%APPDATA%\DSH-Desktop`，卸载不删，要彻底清除手动删掉。
-- **Linux 安装 / 卸载**：`sudo apt install ./dsh-desktop_0.5.0_amd64.deb`（或 `sudo dnf install ./dsh-desktop-0.5.0.x86_64.rpm`），装到 `/opt/dsh-desktop`，应用菜单里出现 DSH-Desktop；卸载 `sudo apt remove dsh-desktop`（或 `sudo dnf remove dsh-desktop`）。数据在 `~/.config/dsh-desktop`。
+- **Linux 安装 / 卸载**：`sudo apt install ./dsh-desktop_0.5.1_amd64.deb`（或 `sudo dnf install ./dsh-desktop-0.5.1.x86_64.rpm`），装到 `/opt/dsh-desktop`，应用菜单里出现 DSH-Desktop；卸载 `sudo apt remove dsh-desktop`（或 `sudo dnf remove dsh-desktop`）。数据在 `~/.config/dsh-desktop`。
 - **Linux 中文显示成方块**：装中文字体 `sudo apt install fonts-noto-cjk`（Fedora：`sudo dnf install google-noto-sans-cjk-fonts`）后重开程序。
 - **首次配对**：宿主 DSH「移动端」插件面板打开远程控制显示二维码 → 桌面版配对页任选：粘贴 `dshpair://` 邀请文本、「扫描屏幕上的二维码」（截屏识别）、「从图片文件识别」，或把二维码截图拖进窗口。一张码只用一次；桌面版与手机各自配对、互不影响。
 - 0.2.0 起：「本地文件」「本地代码」直接浏览 / 搜索这台电脑的目录，可上传到宿主或从宿主下载；「划词入口」读剪贴板发到新对话或存收藏。
 - 0.3.0 起：**终端**直接在窗口里（JediTerm，多标签、断线重连回放）；**服务器浏览器**画面直接在窗口里操作（内置 VNC 客户端，地址栏、前进后退、中文输入、复制选中文字）；查看凭据前用 **Windows Hello** 或**桌面版保护密码**验证；扩展包支持**多设备**（Companion 1.0.11，服务器上 `sudo dsh-companion add-device` 生成设备码，桌面版输入即可与手机同时使用）。
 - 0.4.0 起：**扩展页与浏览器页直接在窗口里显示**（内嵌 Chromium / JCEF）。Chromium 组件不在安装包里，第一次打开内嵌页时点「下载并启用」才下载（约 150–165 MB，优先国内镜像、SHA-256 校验，解包后约占 460 MB 磁盘）；不下载也可以继续用系统浏览器。浏览器页「公网经 DSH 宿主」开关即时切换线路。已知：窗口上层弹出的菜单 / 对话框可能被网页区盖住。
 - 0.5.0 起：弹出菜单 / 对话框不再被内嵌网页区与终端盖住（弹窗用独立顶层窗口，异常时可设环境变量 `DSH_LAYERS=COMPONENT` 回退）；浏览器页有书签、历史、最近访问；终端可调字号；托盘提示显示运行中 / 待处理数，托盘菜单列出最近会话；界面里「手机」统一读作「本机」；协议层 62 项端到端复核通过。
+- 0.5.1 起：宿主没有语音识别服务时可用**本机离线识别**（Vosk，免费，首次按需下载引擎约 25 MB + 中文或英文模型约 40 MB，国内镜像优先、SHA-256 校验）；聊天图片发送前按安卓同一套上限**压缩**（另转正 EXIF 方向、保留透明），支持 **Ctrl+V 粘贴截图**；Windows 上本机密钥改由 **DPAPI** 保护（旧数据自动迁移，`DSH_DPAPI=off` 可回退）。
 - 与安卓版的差异（平台替代：小组件→托盘提示，选字菜单→剪贴板助手 + 拖放，指纹→Windows Hello / 桌面保护密码，后台服务→托盘，扫码→截图 / 文件识别）与仍缺的功能见 [desktop/PARITY.md](desktop/PARITY.md)。
 
 ## 宿主要求

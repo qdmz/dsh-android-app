@@ -64,6 +64,8 @@ class DeskPrefs(private val file: File, private val encrypted: Boolean) : Shared
 
     private fun save() {
         val text = JsonObject(map.mapValues { encode(it.value) }).toString()
+        // 主密钥只是临时的（Windows 上 DPAPI 密钥解不开）：不落盘，免得把原有加密文件覆盖成永远读不出的内容
+        if (encrypted && !DeskCrypto.persistent) return
         val bytes = if (encrypted) DeskCrypto.seal(text.encodeToByteArray()) else text.encodeToByteArray()
         file.parentFile?.mkdirs()
         val tmp = File(file.parentFile, file.name + ".tmp")
@@ -114,14 +116,17 @@ class DeskPrefs(private val file: File, private val encrypted: Boolean) : Shared
     }
 }
 
-/** 本机密钥（AES-256-GCM）：数据目录 secure.key，0600。 */
+// 本机密钥（AES-256-GCM）。存放方式见 DeskKeyStore：Linux 为数据目录 secure.key（0600）；Windows 为 DPAPI（当前用户）保护的 secure.key.dpapi（0.5.1 起，旧 secure.key 自动迁移）。
 object DeskCrypto {
     private val rnd = SecureRandom()
-    private val key: ByteArray by lazy {
-        val f = java.io.File(DeskPaths.home, "secure.key")
-        if (f.exists() && f.length() == 32L) f.readBytes()
-        else ByteArray(32).also { rnd.nextBytes(it); f.writeBytes(it); DeskPaths.restrict(f, false) }
+    private val loaded: DeskKeyStore.Loaded by lazy {
+        DeskKeyStore.loadDefault().also { if (it.note != "plain" && it.note != "wrapped") System.err.println("[dsh] 本机密钥：${it.scheme}（${it.note}）") }
     }
+    private val key: ByteArray get() = loaded.key
+
+    // 当前方案（file / dpapi / ephemeral）与说明，用于自检和诊断（不含密钥本身）。
+    val scheme: String get() = loaded.scheme + " · " + loaded.note
+    val persistent: Boolean get() = loaded.persistent
 
     fun seal(plain: ByteArray): ByteArray {
         val iv = ByteArray(12).also { rnd.nextBytes(it) }

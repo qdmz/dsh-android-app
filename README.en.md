@@ -172,7 +172,7 @@ Requires Android 8.0 (API 26) or later. Allow "install unknown apps" when instal
 
 The `desktop/` folder of this repo builds **DSH Desktop** (Compose Multiplatform, reusing the `core/` protocol layer and most of the UI) with the same features as the Android app. It is released separately (tag `desktop-vX.Y.Z`, release title "DSH 桌面版") and is **not** the release marked Latest — Latest is always the Android APK. Details: [desktop/README.md](desktop/README.md) (Chinese), changes: [desktop/CHANGELOG.md](desktop/CHANGELOG.md), feature-by-feature comparison with Android (aligned / platform substitute / missing / unverified): [desktop/PARITY.md](desktop/PARITY.md) (Chinese).
 
-Current version: [desktop-v0.5.0](https://github.com/qdmz/dsh-android-app/releases/tag/desktop-v0.5.0)
+Current version: [desktop-v0.5.1](https://github.com/qdmz/dsh-android-app/releases/tag/desktop-v0.5.1)
 
 DSH Desktop running on Linux (Ubuntu / XFCE, connected to a host; UI shown in Chinese):
 
@@ -184,21 +184,22 @@ More screenshots (groups, workspace & files, terminal, app settings) are in [des
 
 | System | File to download |
 | --- | --- |
-| Windows 10 / 11 x64 | [`DSH-Desktop-0.5.0-windows-x64.msi`](https://github.com/qdmz/dsh-android-app/releases/download/desktop-v0.5.0/DSH-Desktop-0.5.0-windows-x64.msi) (recommended); or the `-setup.exe` installer, or the `-portable.zip` |
-| Ubuntu / Debian / UOS / Deepin x64 | [`dsh-desktop_0.5.0_amd64.deb`](https://github.com/qdmz/dsh-android-app/releases/download/desktop-v0.5.0/dsh-desktop_0.5.0_amd64.deb) |
-| Fedora / RHEL / openSUSE x64 | [`dsh-desktop-0.5.0.x86_64.rpm`](https://github.com/qdmz/dsh-android-app/releases/download/desktop-v0.5.0/dsh-desktop-0.5.0.x86_64.rpm) |
-| Other Linux x64 | `DSH-Desktop-0.5.0-x86_64.AppImage` or `DSH-Desktop-0.5.0-linux-x64.tar.gz` (no install) |
+| Windows 10 / 11 x64 | [`DSH-Desktop-0.5.1-windows-x64.msi`](https://github.com/qdmz/dsh-android-app/releases/download/desktop-v0.5.1/DSH-Desktop-0.5.1-windows-x64.msi) (recommended); or the `-setup.exe` installer, or the `-portable.zip` |
+| Ubuntu / Debian / UOS / Deepin x64 | [`dsh-desktop_0.5.1_amd64.deb`](https://github.com/qdmz/dsh-android-app/releases/download/desktop-v0.5.1/dsh-desktop_0.5.1_amd64.deb) |
+| Fedora / RHEL / openSUSE x64 | [`dsh-desktop-0.5.1.x86_64.rpm`](https://github.com/qdmz/dsh-android-app/releases/download/desktop-v0.5.1/dsh-desktop-0.5.1.x86_64.rpm) |
+| Other Linux x64 | `DSH-Desktop-0.5.1-x86_64.AppImage` or `DSH-Desktop-0.5.1-linux-x64.tar.gz` (no install) |
 
 All packages bundle a Java runtime. Verify downloads with `SHA256SUMS.txt` (Linux: `sha256sum -c SHA256SUMS.txt --ignore-missing`).
 
 - **Windows install / uninstall**: double-click the `.msi` (per-user, no admin needed). It is not code-signed yet; if SmartScreen warns, choose *More info → Run anyway*. Uninstall from *Settings → Apps → Installed apps*. Data lives in `%APPDATA%\DSH-Desktop` and is kept on uninstall; delete it manually to wipe everything.
-- **Linux install / uninstall**: `sudo apt install ./dsh-desktop_0.5.0_amd64.deb` (or `sudo dnf install ./dsh-desktop-0.5.0.x86_64.rpm`); it installs to `/opt/dsh-desktop` and adds DSH-Desktop to the app menu. Uninstall with `sudo apt remove dsh-desktop` (or `sudo dnf remove dsh-desktop`). Data: `~/.config/dsh-desktop`.
+- **Linux install / uninstall**: `sudo apt install ./dsh-desktop_0.5.1_amd64.deb` (or `sudo dnf install ./dsh-desktop-0.5.1.x86_64.rpm`); it installs to `/opt/dsh-desktop` and adds DSH-Desktop to the app menu. Uninstall with `sudo apt remove dsh-desktop` (or `sudo dnf remove dsh-desktop`). Data: `~/.config/dsh-desktop`.
 - **Chinese text shows as boxes on Linux**: install a CJK font, e.g. `sudo apt install fonts-noto-cjk` (Fedora: `sudo dnf install google-noto-sans-cjk-fonts`), then restart the app.
 - **First pairing**: enable remote control in the host's dsh-mobile-plugin panel to show the QR code, then on the desktop pairing page either paste the `dshpair://` invite text, use *Scan a QR code on screen* (screen capture), *Recognize from an image file*, or drag a QR screenshot into the window. Each code is single-use; the desktop app and your phone pair independently.
 - Since 0.2.0: *Local files* and *Local code* browse and search this computer's folders directly, with upload to / download from the host; *Clip to DSH* sends clipboard text to a new chat or saves it to Favorites.
 - Since 0.3.0: the **terminal** runs inside the window (JediTerm, tabs, reconnect with replay); the **server browser** display is shown and controlled inside the window (built-in VNC client, address bar, back / forward, Chinese text input, copy selection); viewing credentials requires **Windows Hello** or a **desktop protection password**; the companion supports **multiple devices** (Companion 1.0.11: run `sudo dsh-companion add-device` on the server and enter the code in the desktop app to use it alongside your phone).
 - Since 0.4.0: **extension pages and the browser page open inside the window** (embedded Chromium via JCEF). Chromium is not in the installer: the first time you open an embedded page, click *Download and enable* (about 150–165 MB, domestic mirrors first, SHA-256 checked; about 460 MB on disk after unpacking). You can keep using the system browser instead. The browser page's *Public sites via DSH host* switch changes the route instantly. Known issue: popup menus / dialogs drawn above the page area may be hidden behind it.
 - Since 0.5.0: popup menus / dialogs are no longer hidden behind the embedded page area or the terminal (popups use separate top-level windows; set `DSH_LAYERS=COMPONENT` to revert if something looks wrong); the browser page has bookmarks, history and recent sites; adjustable terminal font size; the tray tooltip shows running / pending counts and the tray menu lists recent sessions; UI text says "this device" instead of "phone"; 62 protocol-level end-to-end checks passed.
+- Since 0.5.1: when the host has no speech recognition service, **on-device offline recognition** (Vosk, free; first use downloads the engine, about 25 MB, plus a Chinese or English model, about 40 MB; domestic mirrors first, SHA-256 checked); chat images are **compressed** before sending with the same limits as Android (plus EXIF rotation and kept transparency), and **Ctrl+V pastes screenshots**; on Windows the local key is protected with **DPAPI** (old data migrates automatically; `DSH_DPAPI=off` reverts).
 - Differences from Android (platform substitutes: widget → tray tooltip, text-selection menu → clipboard helper + drag and drop, fingerprint → Windows Hello / desktop password, background service → tray, QR scanning → screenshot / image file) and what is still missing: see [desktop/PARITY.md](desktop/PARITY.md).
 
 ## Requirements (host side)

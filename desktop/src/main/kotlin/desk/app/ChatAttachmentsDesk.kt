@@ -13,27 +13,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 
-private const val INLINE_IMAGE_MAX = 1_500_000
+private const val INLINE_IMAGE_MAX = com.qdmz.dsh.desktop.DeskImage.INLINE_MAX
 
-/** 文件提供者可能不报告大小或报告错误，最多读上限加一字节。 */
-internal fun readInlineImage(stream: java.io.InputStream): ByteArray? {
-    val out = ByteArrayOutputStream()
-    val buf = ByteArray(16 * 1024)
-    while (out.size() <= INLINE_IMAGE_MAX) {
-        val count = stream.read(buf, 0, minOf(buf.size, INLINE_IMAGE_MAX + 1 - out.size()))
-        if (count < 0) return if (out.size() > 0) out.toByteArray() else null
-        if (count == 0) return null
-        out.write(buf, 0, count)
-    }
-    return null
-}
-
-/** 解码前以 2 的幂次下采样，长边不超过 3072，再缩放到发送尺寸。 */
-internal fun imageSample(width: Int, height: Int): Int {
-    var sample = 1
-    while (maxOf(width, height) > 3072L * sample) sample *= 2
-    return sample
-}
+/** 解码前以 2 的幂次下采样，长边不超过 3072，再缩放到发送尺寸（与安卓同名函数一致）。 */
+internal fun imageSample(width: Int, height: Int): Int = com.qdmz.dsh.desktop.DeskImage.sample(width, height)
 
 fun queryName(ctx: Context, uri: Uri): Pair<String, Long> {
     val f = uri.toFile()
@@ -49,39 +32,25 @@ fun queryName(ctx: Context, uri: Uri): Pair<String, Long> {
 suspend fun prepareAttachment(ctx: Context, api: DshApi, uri: Uri, asImage: Boolean, sessionId: String?, progress: (String) -> Unit): Outgoing =
     withContext(Dispatchers.IO) {
         val (name, size0) = queryName(ctx, uri)
-        val mime = ctx.contentResolver.getType(uri) ?: "application/octet-stream"
+        val probed = ctx.contentResolver.getType(uri)
+        // Windows 上 probeContentType 常认不出 .webp 等：按扩展名补
+        val mime = if (asImage) com.qdmz.dsh.desktop.DeskImage.mimeOf(name, probed) else (probed ?: "application/octet-stream")
         val id = System.nanoTime().toString()
         if (asImage && mime.startsWith("image/")) {
-            fun openImage() = ctx.contentResolver.openInputStream(uri)
-                ?: throw java.io.IOException(L.t("无法打开图片", "Cannot open image"))
-            val original = if (mime in listOf("image/png", "image/jpeg", "image/webp", "image/gif") && size0 <= INLINE_IMAGE_MAX) {
-                openImage().use { readInlineImage(it) }
-            } else null
-            val mediaType = if (original != null) mime else "image/jpeg"
-            val bytes = original ?: run {
-                val img = openImage().use { javax.imageio.ImageIO.read(it) } ?: throw java.io.IOException(L.t("无法解码图片", "Cannot decode image"))
-                val scale = minOf(1.0, 2048.0 / maxOf(img.width, img.height))
-                val w = (img.width * scale).toInt().coerceAtLeast(1); val h = (img.height * scale).toInt().coerceAtLeast(1)
-                val rgb = java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB)
-                val g = rgb.createGraphics()
-                g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR)
-                g.color = java.awt.Color.WHITE; g.fillRect(0, 0, w, h)
-                g.drawImage(img, 0, 0, w, h, null); g.dispose()
-                val out = ByteArrayOutputStream()
-                val writer = javax.imageio.ImageIO.getImageWritersByFormatName("jpeg").next()
-                val param = writer.defaultWriteParam.apply { compressionMode = javax.imageio.ImageWriteParam.MODE_EXPLICIT; compressionQuality = 0.85f }
-                javax.imageio.ImageIO.createImageOutputStream(out).use { ios -> writer.output = ios; writer.write(null, javax.imageio.IIOImage(rgb, null, null), param) }
-                writer.dispose()
-                out.toByteArray()
-            }
+            // 与安卓同一套上限（≤1.5 MB 原样内联；否则长边 ≤2048、JPEG 85），桌面另外转正 EXIF 方向、保留透明（见 DeskImage）
+            val raw = (ctx.contentResolver.openInputStream(uri) ?: throw java.io.IOException(L.t("无法打开图片", "Cannot open image"))).use { it.readBytes() }
+            val prepared = com.qdmz.dsh.desktop.DeskImage.prepare(raw, mime)
+            val mediaType = prepared.mime
+            val bytes = prepared.bytes
+            val outName = if (!prepared.reencoded) name else name.substringBeforeLast('.', name) + (if (mediaType == "image/png") ".png" else ".jpg")
             val preview = bytes.takeIf { it.size < 4_000_000 }
             if (bytes.size <= INLINE_IMAGE_MAX) {
-                return@withContext Outgoing(id, name, mediaType, bytes.size.toLong(), base64 = java.util.Base64.getEncoder().encodeToString(bytes), preview = preview)
+                return@withContext Outgoing(id, outName, mediaType, bytes.size.toLong(), base64 = java.util.Base64.getEncoder().encodeToString(bytes), preview = preview)
             }
-            val r = api.upload(name, bytes.size.toLong(), { off, len -> bytes.copyOfRange(off.toInt(), off.toInt() + len) }, null, sessionId) {
+            val r = api.upload(outName, bytes.size.toLong(), { off, len -> bytes.copyOfRange(off.toInt(), off.toInt() + len) }, null, sessionId) {
                 progress(L.t("上传 ${formatBytes(it)}/${formatBytes(bytes.size.toLong())}", "Uploading ${formatBytes(it)}/${formatBytes(bytes.size.toLong())}"))
             }
-            return@withContext Outgoing(id, name, mediaType, bytes.size.toLong(), uploadId = r.str("uploadId"), preview = preview)
+            return@withContext Outgoing(id, outName, mediaType, bytes.size.toLong(), uploadId = r.str("uploadId"), preview = preview)
         }
         // 普通文件：流式按偏移读
         val size = if (size0 >= 0) size0 else ctx.contentResolver.openInputStream(uri)!!.use { s -> var n = 0L; val buf = ByteArray(65536); while (true) { val k = s.read(buf); if (k < 0) break; n += k }; n }

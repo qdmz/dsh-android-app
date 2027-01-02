@@ -8,7 +8,7 @@ plugins {
 }
 
 // 桌面版版本号：推 tag desktop-vX.Y.Z 时由 CI 经 DSH_DESKTOP_VERSION 传入，本地默认值随发版更新。
-val desktopVersion: String = (System.getenv("DSH_DESKTOP_VERSION") ?: "0.5.0").removePrefix("desktop-v").removePrefix("v")
+val desktopVersion: String = (System.getenv("DSH_DESKTOP_VERSION") ?: "0.5.1").removePrefix("desktop-v").removePrefix("v")
 
 group = "com.qdmz.dsh"
 version = desktopVersion
@@ -100,6 +100,11 @@ dependencies {
     // 内嵌浏览器（扩展页 / 浏览器页）：JCEF（Chromium Embedded Framework 的 Java 绑定）。安装包只带 Java 部分（约 2.5 MB），
     // Chromium 本体（每平台约 150 MB）在用户第一次打开内嵌页时按需下载到数据目录，SHA-256 固定在 DeskCef.kt 里核对。
     implementation("me.friwi:jcefmaven:146.0.10")
+    // JNA：Windows DPAPI（Crypt32）保护本机密钥；本机语音识别（Vosk 原生库按需下载，不随安装包分发）经 JNA 调用。
+    implementation("net.java.dev.jna:jna:5.14.0")
+    implementation("net.java.dev.jna:jna-platform:5.14.0")
+    // 聊天图片压缩：ImageIO 读 WebP（TwelveMonkeys，BSD 许可）
+    implementation("com.twelvemonkeys.imageio:imageio-webp:3.12.0")
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.mockwebserver)
 }
@@ -143,7 +148,11 @@ compose.desktop {
     }
 }
 
-tasks.test { useJUnit() }
+tasks.test {
+    useJUnit()
+    // CI 日志里能看到每个测试通过 / 跳过（例如本机语音识别端到端在下载失败时跳过）
+    testLogging { events("passed", "skipped", "failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+}
 
 // 沙箱/本地快速类型检查用：打印编译类路径
 tasks.register("printCp") {

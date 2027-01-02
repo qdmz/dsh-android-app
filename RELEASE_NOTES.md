@@ -633,3 +633,18 @@ Signed with the same certificate; installs over any 1.0.x (or use "Check for upd
 **未验证**
 
 - 真实 Windows / Linux（含 Wayland）桌面上的独立窗口弹窗、托盘菜单、通知、拖放、截屏识别；真实 IM 账号下的消息通道 / QQ 机器人；中转线路。
+
+## DSH 桌面版 0.5.1（desktop-v0.5.1，Windows / Linux）· 本机语音识别回退、聊天图片压缩、Windows DPAPI
+
+发布页：https://github.com/qdmz/dsh-android-app/releases/tag/desktop-v0.5.1 （非 Latest；安卓 Latest 不受影响）。
+
+- **本机语音识别（离线回退）**：宿主（DSH）没有语音识别服务时，点麦克风会提示下载免费的离线识别组件 Vosk（Apache-2.0），之后在这台电脑上识别，录音不上传，边说边显示半句；宿主识别失败时，若本机已装组件，用同一段录音在本机再识别一次。首次下载引擎约 25 MB（来自 Maven 上的 `com.alphacephei:vosk:0.3.45`，阿里云 / 华为云 / 腾讯云镜像优先，再 Maven Central）和所选语言模型约 40 MB（中文 `vosk-model-small-cn-0.22` 或英文 `vosk-model-small-en-us-0.15`，hf-mirror 优先，再 alphacephei.com / Hugging Face）；大小与 SHA-256 固定在程序里，支持断点续传，不一致一律丢弃。组件放在数据目录 `vosk/` 下，可在同一对话框里一键删除。只支持 Windows x64 与 Linux x64；其它系统 / 架构（Windows ARM、Linux arm64 等）会明确提示改用宿主识别。安装包不变大（引擎不随安装包分发）。
+- **聊天图片发送前压缩**：与安卓同一套上限——PNG / JPEG / WebP / GIF 且不超过 1.5 MB 原样发送；否则按 2 的幂次下采样到长边 ≤ 3072 再缩到长边 ≤ 2048，JPEG 质量 85，仍超过 1.5 MB 走分片上传。桌面另外：按 EXIF 方向把照片转正（带旋转标记的 JPEG 即使很小也会重编码），有透明像素的 PNG 先保持 PNG（透明不丢），超过 1.5 MB 才铺白底转 JPEG，重编码的图不带 EXIF（去掉 GPS 等元数据）；可读 WebP（TwelveMonkeys）。「图片」按钮选文件、拖放、**粘贴**（新增：聊天页里剪贴板是截图 / 图片 / 文件时 Ctrl+V 直接成为附件）都走这一套。
+- **Windows DPAPI**：Windows 上本机主密钥（加密保存凭据、配对身份、桌面保护密码等的 AES-256 密钥）改由 DPAPI（当前用户范围，附加本程序专用熵）保护，保存为 `secure.key.dpapi`，换一个 Windows 用户或把文件拷到别的电脑都解不开。旧版的 `secure.key` 首次启动时自动迁移：写好并读回核对一致后才抹掉旧文件，任何一步失败都继续用旧方式、下次再试。需要降级回 0.5.0 时，先设环境变量 `DSH_DPAPI=off` 启动一次 0.5.1，密钥会还原为 `secure.key`。Linux 保持原方案（`~/.config/dsh-desktop/secure.key`，0600）。
+- [desktop/PARITY.md](desktop/PARITY.md) 把这三项改为已对齐 / 平台替代。
+- 打包后自检新增「key-store」（Windows 上确认 DPAPI 生效且无明文密钥，并做一次迁移 + 回退）、「image-compress」、「vosk」三步；新增 DeskV051Test（DPAPI 真实加解密与迁移只在 Windows runner 上跑；迁移 / 失败保留 / 回退逻辑两平台都跑；EXIF 旋转、长边上限、透明 PNG、WebP）和 DeskVoskE2eTest（CI 两个 runner 上真实下载引擎与英文模型并识别一段英文录音，下载失败时跳过）。安卓版行为与版本号不变。
+
+**未验证**
+
+- 真实 Windows / Linux 桌面上的麦克风录音与本机识别效果（沙箱只用 Linux arm64 的 libvosk 与示例录音测过流程；CI runner 上没有麦克风）、组件在国内网络下的实际下载速度；真实 Windows 用户目录含中文时模型路径（程序会改用 8.3 短路径）。
+- 粘贴截图 / 拖放图片在真实桌面上的表现；DPAPI 在真实 Windows 电脑（含漫游配置文件、域账户）上的迁移。

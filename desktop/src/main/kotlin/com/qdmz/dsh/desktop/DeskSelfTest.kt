@@ -24,7 +24,7 @@ object DeskSelfTest {
         val lines = mutableListOf<String>()
         var ok = true
         fun step(name: String, block: () -> String) {
-            val r = try { "PASS $name ${block()}" } catch (e: Throwable) { ok = false; "FAIL $name ${e.javaClass.simpleName}: ${e.message}" }
+            val r = try { "PASS $name ${block()}" } catch (e: Throwable) { ok = false; "FAIL $name ${e.javaClass.simpleName}: ${e.message}" + (e.cause?.let { c -> " / cause ${c.javaClass.simpleName}: ${c.message}" } ?: "") }
             lines += r
         }
         val tmp = File(System.getProperty("java.io.tmpdir"), "dsh-desktop-selftest-" + System.nanoTime())
@@ -81,6 +81,46 @@ object DeskSelfTest {
             val p = DeskCef.platform ?: throw IllegalStateException("platform unsupported")
             if (DeskCef.PINS[p] == null) throw IllegalStateException("no pin for $p")
             "$p router:${DeskWebRouter.port}"
+        }
+        step("key-store") {
+            // 本机主密钥：Windows 上由 DPAPI（当前用户）保护、不留明文 secure.key；Linux 保持 secure.key（0600）
+            val sch = DeskCrypto.scheme
+            if (DeskPaths.isWindows) {
+                if (!sch.startsWith("dpapi")) throw IllegalStateException(sch)
+                if (!File(DeskPaths.home, DeskKeyStore.WRAPPED).isFile || File(DeskPaths.home, DeskKeyStore.PLAIN).exists()) throw IllegalStateException("files")
+                // 迁移：旧明文密钥 → DPAPI，数据仍可解
+                val d = File(tmp, "mig").apply { mkdirs() }
+                val old = ByteArray(32) { it.toByte() }
+                File(d, DeskKeyStore.PLAIN).writeBytes(old)
+                val m = DeskKeyStore.load(d, DeskKeyStore.Dpapi)
+                if (m.note != "migrated" || !m.key.contentEquals(old) || File(d, DeskKeyStore.PLAIN).exists()) throw IllegalStateException("migrate ${m.note}")
+                val back = DeskKeyStore.load(d, DeskKeyStore.Dpapi, rollback = true)
+                if (!back.key.contentEquals(old) || !File(d, DeskKeyStore.PLAIN).isFile || File(d, DeskKeyStore.WRAPPED).exists()) throw IllegalStateException("rollback")
+            } else if (!sch.startsWith("file")) throw IllegalStateException(sch)
+            sch
+        }
+        step("image-compress") {
+            // 聊天图片发送前压缩：大图 → 长边 2048 JPEG；透明 PNG 保留透明；WebP 可读
+            val big = java.awt.image.BufferedImage(4000, 3000, java.awt.image.BufferedImage.TYPE_INT_RGB)
+            val g = big.createGraphics(); g.paint = java.awt.GradientPaint(0f, 0f, java.awt.Color.RED, 4000f, 3000f, java.awt.Color.BLUE); g.fillRect(0, 0, 4000, 3000); g.dispose()
+            val png = java.io.ByteArrayOutputStream().also { javax.imageio.ImageIO.write(big, "png", it) }.toByteArray()
+            // 渐变图 PNG ≤ 1.5 MB 原样发送；按非内联格式（bmp）强制走压缩路径
+            val r = DeskImage.prepare(png, "image/bmp")
+            // 4000 像素先按 2 下采样到 2000（与安卓 inSampleSize 一致），不再放大
+            if (r.mime != "image/jpeg" || r.width != 2000 || r.height != 1500 || r.bytes.size > DeskImage.INLINE_MAX) throw IllegalStateException("${r.mime} ${r.width}x${r.height} ${r.bytes.size}")
+            val alpha = java.awt.image.BufferedImage(3000, 100, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+            val a = DeskImage.prepare(java.io.ByteArrayOutputStream().also { javax.imageio.ImageIO.write(alpha, "png", it) }.toByteArray().let { it + ByteArray(0) }, "image/bmp")
+            if (a.mime != "image/png") throw IllegalStateException("alpha ${a.mime}")
+            if (!javax.imageio.ImageIO.getImageReadersByFormatName("webp").hasNext()) throw IllegalStateException("no webp reader")
+            "${r.bytes.size}B"
+        }
+        step("vosk") {
+            // 本机语音识别：JNA 可用、本平台有固定校验值的引擎与模型可下（不联网、不加载原生库）
+            com.sun.jna.Native.POINTER_SIZE
+            val arch = System.getProperty("os.arch").orEmpty().lowercase()
+            val p = DeskVosk.platform ?: if (arch == "amd64" || arch == "x86_64") throw IllegalStateException("platform unsupported") else return@step "unsupported $arch (UI says so)"
+            if (DeskVosk.NATIVE_FILES[p] == null || DeskVosk.MODELS.size != 2) throw IllegalStateException("pins")
+            "$p jna:${com.sun.jna.Native.VERSION}"
         }
         step("local-files") {
             // 本地文件页的读写（桌面实现）：根目录、建 / 列 / 读 / 改名 / 删

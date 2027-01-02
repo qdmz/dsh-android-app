@@ -67,6 +67,9 @@ jobs:
         run: python3 scripts/check-kotlin-comments.py app/src core/src desktop/src
 
       - name: Unit tests (desktop compat + core)
+        env:
+          # 本机语音识别端到端：下载引擎与英文小模型并真实识别（下载失败时该测试自动跳过）
+          DSH_VOSK_E2E: '1'
         run: ./gradlew --no-daemon -p desktop test :core:test
 
       - name: Package (Windows msi + exe)

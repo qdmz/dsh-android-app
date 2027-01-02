@@ -24,6 +24,7 @@ import com.qdmz.dsh.core.str
 import com.qdmz.dsh.core.objs
 import com.qdmz.dsh.core.userText
 import com.qdmz.dsh.data.AppState
+import com.qdmz.dsh.ui.L
 import com.qdmz.dsh.ui.components.toast
 import com.qdmz.dsh.ui.screens.*
 import com.qdmz.dsh.ui.theme.DshTheme
@@ -78,6 +79,7 @@ fun DshRoot() {
             } else {
                 MainWithDrawer()
                 ShareTargetDialog()
+                DeskVoiceDialog()
                 com.qdmz.dsh.ui.screens.GlobalApprovalWatcher()
             }
             val upd by UpdateState.available.collectAsState()
@@ -386,4 +388,67 @@ private fun ShareTargetDialog() {
         },
         confirmButton = {},
         dismissButton = { TextButton(onClick = { AppState.pendingShare.value = null }, enabled = busy == null) { Text(L.t("取消", "Cancel")) } })
+}
+
+/**
+ * 本机语音识别组件下载（0.5.1）：宿主没有语音识别服务、本机也还没装离线识别组件时，由聊天页的麦克风按钮打开。
+ * 选语言（中文 / English）→ 下载引擎（约 25 MB，仅首次）+ 模型（约 40 MB），国内镜像优先、SHA-256 校验、断点续传。
+ */
+@Composable
+private fun DeskVoiceDialog() {
+    val vosk = com.qdmz.dsh.desktop.DeskVosk
+    val msg = vosk.prompt ?: return
+    val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
+    var lang by remember { mutableStateOf(com.qdmz.dsh.ui.components.DeskVoicePrefs.lang) }
+    var busy by remember { mutableStateOf(false) }
+    val st = vosk.state
+    fun mb(b: Long) = "%.1f MB".format(b / 1_048_576.0)
+    AlertDialog(onDismissRequest = { if (!busy) vosk.prompt = null },
+        icon = { Icon(Icons.Default.Mic, null) },
+        title = { Text(L.t("本机语音识别", "On-device speech recognition")) },
+        text = {
+            Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
+                Text(msg, style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(8.dp))
+                Text(L.t("离线识别引擎 Vosk（免费、开源，识别在本机完成，录音不上传）。首次需要下载引擎约 25 MB 和所选语言模型约 40 MB；之后离线可用。",
+                    "Uses Vosk (free, open source; audio stays on this computer). First use downloads the engine (~25 MB) and a language model (~40 MB); works offline afterwards."),
+                    style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(8.dp))
+                vosk.MODELS.forEach { m ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = lang == m.lang, onClick = { if (!busy) lang = m.lang })
+                        Text(m.label + if (vosk.modelInstalled(m)) L.t("（已下载）", " (downloaded)") else "  " + mb(m.pin.size), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                when (st) {
+                    is com.qdmz.dsh.desktop.DeskVosk.St.Downloading -> {
+                        Spacer(Modifier.height(8.dp))
+                        LinearProgressIndicator(progress = { if (st.total > 0) st.done.toFloat() / st.total else 0f }, modifier = Modifier.fillMaxWidth())
+                        Text("${st.what} · ${mb(st.done)} / ${mb(st.total)} · ${st.source}", style = MaterialTheme.typography.labelSmall)
+                    }
+                    is com.qdmz.dsh.desktop.DeskVosk.St.Extracting -> { Spacer(Modifier.height(8.dp)); LinearProgressIndicator(Modifier.fillMaxWidth()); Text(L.t("正在解包：", "Unpacking: ") + st.what, style = MaterialTheme.typography.labelSmall) }
+                    is com.qdmz.dsh.desktop.DeskVosk.St.Failed -> { Spacer(Modifier.height(8.dp)); Text(L.t("下载失败：", "Download failed: ") + st.msg, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall) }
+                    else -> {}
+                }
+                val used = remember(st) { vosk.installedBytes() }
+                if (used > 0 && !busy) {
+                    TextButton(onClick = { vosk.uninstall(); toast(ctx, L.t("已删除本机语音组件", "On-device speech components removed")) }) {
+                        Text(L.t("删除已下载的语音组件（", "Delete downloaded speech components (") + mb(used) + L.t("）", ")"))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(enabled = !busy, onClick = {
+                busy = true
+                com.qdmz.dsh.ui.components.DeskVoicePrefs.lang = lang
+                scope.launch {
+                    val ok = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { vosk.install(vosk.modelFor(lang)) }; true } catch (_: Throwable) { false }
+                    busy = false
+                    if (ok) { vosk.prompt = null; toast(ctx, L.t("本机语音识别已就绪，再点一次麦克风开始说话", "On-device recognition ready; click the mic again to speak")) }
+                }
+            }) { Text(if (vosk.readyModel(lang)?.lang == lang) L.t("使用", "Use") else L.t("下载", "Download")) }
+        },
+        dismissButton = { TextButton(enabled = !busy, onClick = { vosk.prompt = null }) { Text(L.t("取消", "Cancel")) } })
 }
