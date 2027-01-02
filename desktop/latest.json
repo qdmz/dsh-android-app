@@ -1,43 +1,43 @@
 {
- "tag": "desktop-v0.3.0",
- "version": "0.3.0",
- "notes": "## 0.3.0（desktop-v0.3.0）· 内置终端、内置服务器浏览器画面、本机验证、扩展包多设备\n\n- **内置终端**：终端页不再交给系统浏览器，直接在窗口里用 JediTerm 3.53（JetBrains 的纯 Java 终端组件）显示，经扩展包终端模块的 WebSocket、走 DSH 加密通道，不开 SSH 端口。支持多个标签页（新建 / 切换 / 关闭并结束会话）、窗口缩放时同步终端尺寸、断线后重新连接并回放之前的输出；同一会话在别处（另一个窗口或浏览器）打开时提示「在别处打开了」。系统浏览器保留为工具条上的备用按钮。\n- **服务器浏览器内置画面**：查看页（6080）映射到本机后，画面由内置 VNC（RFB）客户端直接画在窗口里（RFB 3.3 / 3.7 / 3.8，ZRLE / CopyRect / Raw，服务器分辨率变化自动跟随）。鼠标点击 / 拖动 / 滚轮、键盘直接操作（点一下画面获得键盘焦点）；工具条有后退 / 前进 / 刷新、地址栏、「输入文字」（经 CDP 插入，支持中文）、复制页面上选中的文字；服务器设了 VNC 密码时先输入密码（只用于本次连接，不保存）；画面断开可一键重连。系统浏览器保留为备用按钮。\n- **查看凭据前真实验证身份**：Windows 上优先用 Windows Hello（指纹 / 人脸 / PIN，经 PowerShell 调系统验证）；没有 Windows Hello 或在 Linux 上，用「桌面版保护密码」（至少 4 位，只存本机：PBKDF2-SHA256 加盐哈希，放在加密文件里）。连续输错 5 次锁定 30 秒；「忘记密码」可重置，同时删除这台电脑上保存的凭据本机副本（服务器扩展包里的凭据不受影响）。取代 0.1.0 / 0.2.0 的确认框。\n- **扩展包多设备**（需要扩展包 Companion 1.0.11）：手机已经认领扩展包后，桌面版也能同时使用。在已配对设备上生成一次性设备码（桌面版凭据页「扩展包设备」卡片里有按钮），或在服务器上运行 `sudo dsh-companion add-device`（非 root / 插件形态不加 sudo），10 分钟内在桌面版「需要配对」页输入即可；设备码只存哈希、用一次即作废，连续输错 10 次锁定 10 分钟。「扩展包设备」卡片可查看设备列表、移除设备。安卓版界面不显示这些入口，行为不变。\n- 测试：新增保护密码、Windows Hello 输出解析、终端 WebSocket 通道、VNC 解码（Raw + ZRLE 各子编码、跨消息 zlib 流、鼠标消息）单元测试。\n\n**下一版计划**\n\n- 扩展页与浏览器页改为窗口内嵌 JCEF（Chromium），不再依赖系统浏览器。\n- 逐页对照安卓复核：消息通道、换机同步、产物文件、用量统计、MCP、快照等页面的交互与文案。\n",
- "publishedAt": "2027-01-01T15:57:46Z",
+ "tag": "desktop-v0.4.0",
+ "version": "0.4.0",
+ "notes": "## 0.4.0（desktop-v0.4.0）· 内嵌浏览器（扩展页 / 浏览器页在窗口内显示）\n\n- **内嵌浏览器（JCEF / Chromium 146）**：扩展页与「浏览器（端口映射）」页默认直接在本程序窗口里显示，不再跳系统浏览器。工具条有后退 / 前进 / 刷新或停止、地址栏、缩放、页内查找、开发者工具、「在系统浏览器打开」（备用）。扩展页为受限页：只能停在本扩展的本机地址内，跳到外部的链接与新窗口交给系统浏览器；扩展页 bridge 新增 `close`（内嵌时关闭页面）与 `embedded` 标记（页面可据此隐藏自己的关闭按钮）。\n- **Chromium 组件按需下载**：安装包只多了 JCEF 的 Java 部分（约 2.5 MB）；第一次打开内嵌页时显示「内嵌浏览器」卡片，点「下载并启用」才下载本平台组件（Windows x64 约 162 MB、Linux x64 约 148 MB），依次尝试阿里云 / 华为云 / 腾讯云 Maven 镜像 → Maven Central → GitHub，支持断点续传，大小与 SHA-256 固定在程序里，不一致一律丢弃。解包后与浏览数据合计**占用磁盘约 460 MB**（在数据目录 `jcef/`、`jcef-profile/` 下）。不想下载可以继续用系统浏览器，也可以在卡片里勾选「扩展页与浏览器页总是用系统浏览器打开」；不支持的平台（Windows ARM、32 位系统）自动退回系统浏览器。\n- **公网线路即时切换**：内嵌浏览器经本机路由代理（只绑 127.0.0.1）上网，浏览器页的「公网经 DSH 宿主」开关即时生效、不用重启：打开时公网请求经加密通道转给宿主 HTTP 代理（同安卓「经 DSH 宿主」），关闭时本机直连并沿用系统代理（Windows Internet 设置 / Linux `https_proxy` 等）。映射到本机的端口与扩展页不经代理，不受影响；系统浏览器也不受影响。\n- 打包后自检加「jcef」一步（只检查 Java 侧：JCEF 版本与固定校验值一致、本平台有组件可下、路由代理能启动；不联网下载）。新增 DeskV040Test 7 项（路由代理直连改写 / CONNECT 隧道 / 上游代理原样转发 / 不可达回 502 / 跟随系统代理、组件校验值与镜像地址、扩展页源限制）。\n\n**已知问题**\n\n- 内嵌网页区是原生（Swing）组件，Compose 画在它上层的弹出菜单、下拉框、对话框可能被网页区盖住；遇到时先把网页滚开，或改用系统浏览器打开。\n- Chromium 组件约 150–165 MB 下载、解包后约 460 MB 磁盘，首次使用需要一次联网；离线电脑可设置环境变量 `DSH_JCEF_JAR` 指向事先下载好的组件 jar（仍做 SHA-256 校验）。\n\n**下一版计划**\n\n- 消息通道、QQ 机器人、MCP 等协议层功能逐项做端到端复核（连真实宿主对照安卓版的请求与结果）。\n- 逐页对照安卓复核换机同步、产物文件、用量统计、快照等页面的交互与文案。\n",
+ "publishedAt": "2027-01-02T05:23:07Z",
  "assets": [
   {
-   "name": "DSH-Desktop-0.3.0-linux-x64.tar.gz",
-   "size": 114165048,
-   "sha256": "aa83dce2a96b9fea611e7ce3f767ec631c70f5673e292749e9c6ea718ee7dfa0"
+   "name": "DSH-Desktop-0.4.0-linux-x64.tar.gz",
+   "size": 122462024,
+   "sha256": "0a5024dc07bf2ffbc352b555a98537a36a1df31c4bf1c4e05132fa97720ee8d0"
   },
   {
-   "name": "DSH-Desktop-0.3.0-windows-x64-portable.zip",
-   "size": 107790299,
-   "sha256": "bcb431aca687052bc04e1849134182da56f5603db82df84934abf9fe9e52985d"
+   "name": "DSH-Desktop-0.4.0-windows-x64-portable.zip",
+   "size": 116087018,
+   "sha256": "59dbb9d8384cbb764fd9c678c1ea02bbcda4c0d7272f4f3ad58316eca12c04a7"
   },
   {
-   "name": "DSH-Desktop-0.3.0-windows-x64-setup.exe",
-   "size": 110267392,
-   "sha256": "a6903e3907f05b7f49119f7e6a852e04f9663e68602fcb8252433935376c7b5a"
+   "name": "DSH-Desktop-0.4.0-windows-x64-setup.exe",
+   "size": 118561792,
+   "sha256": "d354a0adfe2f314e6ad83d455a63a4a0f8270f365a97528cc028a92305f3f69f"
   },
   {
-   "name": "DSH-Desktop-0.3.0-windows-x64.msi",
-   "size": 109687592,
-   "sha256": "d8db06c80aeee228e55613f878bcfdea620c3d3da409baa8b28b114d321c4972"
+   "name": "DSH-Desktop-0.4.0-windows-x64.msi",
+   "size": 117982232,
+   "sha256": "b6f9ec951900cc8dbcfb007df34cc49cb31f53e5c643721d5acf97c177ebf727"
   },
   {
-   "name": "DSH-Desktop-0.3.0-x86_64.AppImage",
-   "size": 111151608,
-   "sha256": "5fa647f9bfb4dd33aa8f7221ffdb66a70981dbaa2f718d1fe05a31706a21a95b"
+   "name": "DSH-Desktop-0.4.0-x86_64.AppImage",
+   "size": 119409144,
+   "sha256": "8f3dc795226e45c6093d683e2ec7033bbcabdc0b3bbbadebc79835cb3a669249"
   },
   {
-   "name": "dsh-desktop-0.3.0.x86_64.rpm",
-   "size": 100972948,
-   "sha256": "d72e823fcde95c1bf96ff79188084652eb67bda4e677a77afdc9ce2857634d0d"
+   "name": "dsh-desktop-0.4.0.x86_64.rpm",
+   "size": 109159781,
+   "sha256": "ce4b38b73464f5a2e58a53f38c06087e7b08845fad46dc18e3ae1ab24d73946a"
   },
   {
-   "name": "dsh-desktop_0.3.0_amd64.deb",
-   "size": 100921910,
-   "sha256": "d6cfdcf95e5b42dce6898277310a7c409fc682a7509c4fd077a0b0bd2a6269ba"
+   "name": "dsh-desktop_0.4.0_amd64.deb",
+   "size": 109119450,
+   "sha256": "1549eec918511b7c9a9b6946772df71518cfc119c37c2bb00d0df77154925bf8"
   }
  ]
 }
